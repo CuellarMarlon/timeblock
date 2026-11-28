@@ -15,8 +15,10 @@ namespace Timeblock.Infrastructure.Tests;
 /// y fecha, contiguos permitidos) y clases sin solapar dentro de un horario,
 /// también ante dos transacciones simultáneas. Los datos se confirman para que
 /// las dos conexiones los vean, así que llevan nombres y fechas únicos y se
-/// borran al terminar.
+/// borran al terminar. No corren en paralelo con el resto, para que no los
+/// vean las pruebas que listan bloques de toda la base.
 /// </summary>
+[Collection("Horarios PostgreSQL")]
 public sealed class ImparticionesAulaIntegrationTests
 {
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(10);
