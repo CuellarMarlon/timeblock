@@ -7,6 +7,7 @@
 - [Reglas de horarios para M6](reglas/reglas-negocio-m6.md): generación, validación, revisión y asignación acordadas en #71.
 - [Revisión de cobertura de M5](revisiones/cobertura-diseno-m5.md): comparación del diseño con la versión de M4 revisada en #68.
 - [Bajas y eliminación de M4](revisiones/bajas-y-eliminacion-m4.md): decisiones de #66 y su evolución para M6.
+- [Bloques utilizados en M6](revisiones/bloques-utilizados-m6.md): qué datos de un bloque se conservan cuando ya está en horarios (#109).
 - [Demostración de M4](demos/demo-m4.md): guion, ensayo y registro de observaciones.
 - [Plan de M6](planificacion/plan-m6.md): tareas creadas, dependencias y acuerdos de planificación pendientes en #69.
 - [Evaluaciones](evaluaciones/): documentos de las evaluaciones del proyecto.

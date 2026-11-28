@@ -12,6 +12,7 @@ public sealed class BloqueRepository(TimeblockDbContext db) : IBloqueRepository
 {
     private const string IndiceClaveDuplicidad = "UX_BLOQUE_CONTENIDO_ClaveDuplicidad";
     private const string ClavePrimariaBloquePrograma = "PK_BLOQUE_PROGRAMA";
+    private const string PrefijoBloqueUtilizado = "BLOQUE_UTILIZADO:";
 
     public Task<bool> ExisteAsignaturaAsync(Guid asignaturaId, CancellationToken ct) =>
         db.Asignaturas.AnyAsync(asignatura => asignatura.Id == asignaturaId, ct);
@@ -59,6 +60,9 @@ public sealed class BloqueRepository(TimeblockDbContext db) : IBloqueRepository
         db.Bloques
             .Include(bloque => bloque.Programas)
             .SingleOrDefaultAsync(bloque => bloque.Id == bloqueId, ct);
+
+    public Task<bool> SeUtilizaEnHorariosAsync(Guid bloqueId, CancellationToken ct) =>
+        db.BloquesEnHorario.AnyAsync(asociacion => asociacion.BloqueId == bloqueId, ct);
 
     public async Task<PagedResult<BloqueContenido>> ListarAsync(
         BloqueFilter filter,
@@ -133,13 +137,21 @@ public sealed class BloqueRepository(TimeblockDbContext db) : IBloqueRepository
 
     /// <summary>
     /// La restricción de unicidad de la clave de duplicidad protege los bloques
-    /// aunque dos solicitudes pasen a la vez la comprobación previa.
+    /// aunque dos solicitudes pasen a la vez la comprobación previa. Del mismo
+    /// modo, el trigger de clasificación rechaza cambiar un bloque que otra
+    /// solicitud acaba de incluir en un horario.
     /// </summary>
     private async Task GuardarTraduciendoConflictosAsync(CancellationToken ct)
     {
         try
         {
             await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.CheckViolation } error
+                && error.MessageText.StartsWith(PrefijoBloqueUtilizado, StringComparison.Ordinal))
+        {
+            throw new ResourceConflictException(BloquesService.MensajeBloqueUtilizado, ex);
         }
         catch (DbUpdateException ex)
             when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } error)

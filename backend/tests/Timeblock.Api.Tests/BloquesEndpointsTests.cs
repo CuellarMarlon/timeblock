@@ -562,6 +562,34 @@ public sealed class BloquesEndpointsTests : IClassFixture<TimeblockApiFactory>
         AssertProblema(respuesta, HttpStatusCode.Conflict);
     }
 
+    [Fact]
+    public async Task Actualizar_ComplejidadDeUnBloqueEnHorarios_Responde409()
+    {
+        BloqueContenido bloque = Sembrar(programas: [_programa]);
+        _repositorio.RelacionesEnHorarios.Add((bloque.Id, _programa.Id));
+        using HttpClient cliente = CrearCliente();
+
+        using HttpResponseMessage respuesta = await Put(
+            cliente, $"/api/bloques/{bloque.Id}", """{"nivelComplejidad":"bajo"}""");
+
+        AssertProblema(respuesta, HttpStatusCode.Conflict);
+        Assert.Equal(NivelComplejidad.Medio, bloque.NivelComplejidad);
+    }
+
+    [Fact]
+    public async Task Actualizar_DescripcionDeUnBloqueEnHorarios_Responde200()
+    {
+        BloqueContenido bloque = Sembrar(programas: [_programa]);
+        _repositorio.RelacionesEnHorarios.Add((bloque.Id, _programa.Id));
+        using HttpClient cliente = CrearCliente();
+
+        using HttpResponseMessage respuesta = await Put(
+            cliente, $"/api/bloques/{bloque.Id}", """{"descripcion":"Modelo relacional"}""");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal("Modelo relacional", bloque.Descripcion);
+    }
+
     // ------------------------------------------------------ AsociarPrograma
 
     [Fact]

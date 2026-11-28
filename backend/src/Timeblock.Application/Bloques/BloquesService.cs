@@ -9,6 +9,9 @@ namespace Timeblock.Application.Bloques;
 
 public sealed class BloquesService(IBloqueRepository bloques) : ICasoDeUso
 {
+    public const string MensajeBloqueUtilizado =
+        "El bloque se utiliza en horarios: no se puede cambiar su asignatura, tipo de actividad ni complejidad. Crea un bloque nuevo con la clasificación deseada.";
+
     public async Task<BloqueContenido> CrearAsync(
         CrearBloqueCommand command,
         CancellationToken ct)
@@ -110,16 +113,28 @@ public sealed class BloquesService(IBloqueRepository bloques) : ICasoDeUso
         // dato inválido no deje el bloque a medias.
         ConvertirErrores(() => DescripcionBloque.Limpiar(descripcion));
 
-        if (command.AsignaturaId is { } nuevaAsignaturaId
-            && nuevaAsignaturaId != bloque.AsignaturaId)
+        Guid? nuevaAsignaturaId = command.AsignaturaId is { } pedida && pedida != bloque.AsignaturaId
+            ? pedida
+            : null;
+        if (nuevaAsignaturaId is { } asignaturaNueva)
         {
-            await AsegurarAsignaturaAsync(nuevaAsignaturaId, ct);
+            await AsegurarAsignaturaAsync(asignaturaNueva, ct);
+        }
 
+        if (nuevaAsignaturaId is not null
+            || tipo != bloque.TipoActividad
+            || nivel != bloque.NivelComplejidad)
+        {
+            await AsegurarClasificacionModificableAsync(bloque.Id, ct);
+        }
+
+        if (nuevaAsignaturaId is { } asignaturaCambiada)
+        {
             Guid[] asociados = bloque.Programas.Select(a => a.ProgramaId).ToArray();
             IReadOnlyList<ProgramaAcademico> programas =
                 await ObtenerProgramasExistentesAsync(asociados, ct);
 
-            ConvertirErrores(() => bloque.CambiarAsignatura(nuevaAsignaturaId, programas));
+            ConvertirErrores(() => bloque.CambiarAsignatura(asignaturaCambiada, programas));
         }
 
         ConvertirErrores(() => bloque.ActualizarDatos(descripcion, tipo, nivel));
@@ -180,6 +195,21 @@ public sealed class BloquesService(IBloqueRepository bloques) : ICasoDeUso
         if (!await bloques.ExisteAsignaturaAsync(asignaturaId, ct))
         {
             throw new ResourceNotFoundException($"No existe la asignatura '{asignaturaId}'.");
+        }
+    }
+
+    /// <summary>
+    /// Asignatura, tipo de actividad y complejidad interpretan los horarios y
+    /// reportes en los que el bloque ya se utilizó. El diseño no conserva
+    /// versiones del bloque, así que cambiarlos reescribiría esa historia: para
+    /// otra clasificación se crea un bloque nuevo. La descripción sí puede
+    /// corregirse. PostgreSQL aplica la misma regla ante cambios simultáneos.
+    /// </summary>
+    private async Task AsegurarClasificacionModificableAsync(Guid bloqueId, CancellationToken ct)
+    {
+        if (await bloques.SeUtilizaEnHorariosAsync(bloqueId, ct))
+        {
+            throw new ResourceConflictException(MensajeBloqueUtilizado);
         }
     }
 
