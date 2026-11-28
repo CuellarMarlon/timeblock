@@ -50,6 +50,7 @@ Respuesta `201 Created`:
 - `409`: el estudiante ya está matriculado en ese programa.
 - `204`: matrícula eliminada correctamente; no se devuelve cuerpo.
 - `404`: la matrícula indicada no existe.
+- `409` (baja): el estudiante tiene asignaciones de horario activas en el programa; véase [asignaciones](asignaciones.md#desmatriculación).
 
 En M4 se puede desmatricular eliminando la relación entre estudiante y programa.
 La operación no elimina al estudiante ni al programa y permite volver a matricular

@@ -22,6 +22,35 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Timeblock.Domain.Asignaciones.AsignacionHorario", b =>
+                {
+                    b.Property<Guid>("EstudianteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idEstudiante");
+
+                    b.Property<Guid>("HorarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idHorario");
+
+                    b.Property<DateTimeOffset>("FechaAsignacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fechaAsignacion");
+
+                    b.Property<DateTimeOffset?>("FechaFinAsignacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fechaFinAsignacion");
+
+                    b.HasKey("EstudianteId", "HorarioId", "FechaAsignacion");
+
+                    b.HasIndex("HorarioId")
+                        .HasDatabaseName("IX_HORARIO_ESTUDIANTE_idHorario");
+
+                    b.ToTable("HORARIO_ESTUDIANTE", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HORARIO_ESTUDIANTE_FinPosterior", "\"fechaFinAsignacion\" IS NULL OR \"fechaFinAsignacion\" >= \"fechaAsignacion\"");
+                        });
+                });
+
             modelBuilder.Entity("Timeblock.Domain.Bloques.BloqueContenido", b =>
                 {
                     b.Property<Guid>("Id")
@@ -500,6 +529,21 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                     b.HasKey("IdPersona");
 
                     b.ToTable("PERSONA", (string)null);
+                });
+
+            modelBuilder.Entity("Timeblock.Domain.Asignaciones.AsignacionHorario", b =>
+                {
+                    b.HasOne("Timeblock.Infrastructure.Persistence.EstudiantePerfilRecord", null)
+                        .WithMany()
+                        .HasForeignKey("EstudianteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timeblock.Domain.Horarios.Horario", null)
+                        .WithMany()
+                        .HasForeignKey("HorarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Timeblock.Domain.Bloques.BloqueContenido", b =>

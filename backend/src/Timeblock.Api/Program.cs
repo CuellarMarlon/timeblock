@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Timeblock.Api.Configuration;
 using Timeblock.Api.Errors;
 using Timeblock.Application;
+using Timeblock.Application.Asignaciones;
 using Timeblock.Application.Catalogo;
 using Timeblock.Application.Bloques;
 using Timeblock.Application.Horarios;
@@ -24,6 +25,7 @@ builder.Services.AddScoped<IPersonaRepository, PersonaRepository>();
 builder.Services.AddScoped<IHorarioRepository, HorarioRepository>();
 builder.Services.AddScoped<PersonasService>();
 builder.Services.AddScoped<IMatriculaRepository, MatriculaRepository>();
+builder.Services.AddScoped<IAsignacionRepository, AsignacionRepository>();
 
 builder.Services.AddApplication();
 builder.Services.AddControllers();

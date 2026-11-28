@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timeblock.Application.Common.Exceptions;
+using Timeblock.Domain.Asignaciones;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
 using Timeblock.Domain.Horarios;
@@ -22,6 +23,7 @@ public sealed class TimeblockDbContext(
     public DbSet<BloquePrograma> BloquesProgramas => Set<BloquePrograma>();
     public DbSet<Horario> Horarios => Set<Horario>();
     public DbSet<BloqueEnHorario> BloquesEnHorario => Set<BloqueEnHorario>();
+    public DbSet<AsignacionHorario> Asignaciones => Set<AsignacionHorario>();
 
     // Filas de infraestructura para el esquema relacional normalizado.
     public DbSet<EstudiantePerfilRecord> Estudiantes => Set<EstudiantePerfilRecord>();

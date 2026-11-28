@@ -95,13 +95,17 @@ public sealed class HorarioConfiguration : IEntityTypeConfiguration<Horario>
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
-    private static string EstadoHorarioToDatabase(EstadoHorario estado) =>
-        estado == EstadoHorario.Generado
-            ? "GENERADO"
-            : throw new ArgumentOutOfRangeException(nameof(estado));
+    private static string EstadoHorarioToDatabase(EstadoHorario estado) => estado switch
+    {
+        EstadoHorario.Generado => "GENERADO",
+        EstadoHorario.Aprobado => "APROBADO",
+        _ => throw new ArgumentOutOfRangeException(nameof(estado)),
+    };
 
-    private static EstadoHorario EstadoHorarioFromDatabase(string valor) =>
-        valor == "GENERADO"
-            ? EstadoHorario.Generado
-            : throw new ArgumentOutOfRangeException(nameof(valor));
+    private static EstadoHorario EstadoHorarioFromDatabase(string valor) => valor switch
+    {
+        "GENERADO" => EstadoHorario.Generado,
+        "APROBADO" => EstadoHorario.Aprobado,
+        _ => throw new ArgumentOutOfRangeException(nameof(valor)),
+    };
 }

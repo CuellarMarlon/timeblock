@@ -25,6 +25,7 @@ public sealed class MatriculasController(MatriculasService matriculas) : Control
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Desmatricular(Guid programaId, Guid estudianteId, CancellationToken ct)
     {
         await matriculas.DesmatricularAsync(programaId, estudianteId, ct);
