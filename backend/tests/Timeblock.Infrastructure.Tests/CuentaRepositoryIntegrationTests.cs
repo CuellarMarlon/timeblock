@@ -1,12 +1,144 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Timeblock.Application.Common.Exceptions;
+using Timeblock.Application.Cuentas;
 using Timeblock.Domain.Cuentas;
+using Timeblock.Domain.Personas;
 using Timeblock.Infrastructure.Persistence;
+using Timeblock.Infrastructure.Seguridad;
 
 namespace Timeblock.Infrastructure.Tests;
 
 public sealed class CuentaRepositoryIntegrationTests
 {
+    [PostgreSqlFact]
+    public async Task CrearCuentaMientrasSeInactivaPersona_NoCreaRelacionConPersonaInactiva()
+    {
+        string conexion = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CONNECTION")!;
+        var options = new DbContextOptionsBuilder<TimeblockDbContext>()
+            .UseNpgsql(conexion)
+            .Options;
+        Guid personaId = Guid.NewGuid();
+
+        await using (var preparacion = new TimeblockDbContext(options))
+        {
+            await preparacion.Database.MigrateAsync();
+            preparacion.Personas.Add(new PersonaRecord { IdPersona = personaId, NombrePersona = "Prueba" });
+            preparacion.JefesDepartamento.Add(new JefeDepartamentoPerfilRecord { IdJefeDepartamento = personaId });
+            await preparacion.SaveChangesAsync();
+        }
+
+        try
+        {
+            await using var inactivacion = new TimeblockDbContext(options);
+            await using var creacion = new TimeblockDbContext(options);
+            await using var transaccion = await inactivacion.Database.BeginTransactionAsync();
+            await inactivacion.Personas.Where(persona => persona.IdPersona == personaId)
+                .ExecuteUpdateAsync(cambios => cambios.SetProperty(persona => persona.Activo, false));
+
+            await creacion.Database.OpenConnectionAsync();
+            int pid = ((NpgsqlConnection)creacion.Database.GetDbConnection()).ProcessID;
+            var cuenta = Cuenta.CrearParaPersona(Guid.NewGuid(), $"carrera-{Guid.NewGuid():N}", "hash", personaId);
+            Task guardar = new CuentaRepository(creacion).AgregarAsync(cuenta, CancellationToken.None);
+
+            await using var monitor = new NpgsqlConnection(conexion);
+            await monitor.OpenAsync();
+            DateTime limite = DateTime.UtcNow.AddSeconds(10);
+            bool bloqueada = false;
+            while (!guardar.IsCompleted && DateTime.UtcNow < limite)
+            {
+                await using var comando = new NpgsqlCommand(
+                    "SELECT wait_event_type = 'Lock' FROM pg_stat_activity WHERE pid = @pid", monitor);
+                comando.Parameters.AddWithValue("pid", pid);
+                bloqueada = await comando.ExecuteScalarAsync() is true;
+                if (bloqueada) break;
+                await Task.Delay(20);
+            }
+
+            Assert.True(bloqueada, "La creación debía esperar el resultado de la inactivación.");
+            await transaccion.CommitAsync();
+            await Assert.ThrowsAsync<ResourceConflictException>(() => guardar);
+            Assert.False(await inactivacion.Cuentas.AnyAsync(c => c.PersonaId == personaId));
+        }
+        finally
+        {
+            await using var limpieza = new TimeblockDbContext(options);
+            await limpieza.Cuentas.Where(cuenta => cuenta.PersonaId == personaId).ExecuteDeleteAsync();
+            await limpieza.JefesDepartamento.Where(perfil => perfil.IdJefeDepartamento == personaId).ExecuteDeleteAsync();
+            await limpieza.Personas.Where(persona => persona.IdPersona == personaId).ExecuteDeleteAsync();
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task CrearParaPersona_GuardaHashRealYRechazaPersonaInactiva()
+    {
+        string conexion = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CONNECTION")!;
+        var options = new DbContextOptionsBuilder<TimeblockDbContext>()
+            .UseNpgsql(conexion)
+            .Options;
+
+        await using var db = new TimeblockDbContext(options);
+        await db.Database.MigrateAsync();
+        await using var transaccion = await db.Database.BeginTransactionAsync();
+
+        Guid personaId = Guid.NewGuid();
+        Guid otraPersonaId = Guid.NewGuid();
+        db.Personas.AddRange(
+            new PersonaRecord { IdPersona = personaId, NombrePersona = "Ana" },
+            new PersonaRecord { IdPersona = otraPersonaId, NombrePersona = "Luis" });
+        db.JefesDepartamento.AddRange(
+            new JefeDepartamentoPerfilRecord { IdJefeDepartamento = personaId },
+            new JefeDepartamentoPerfilRecord { IdJefeDepartamento = otraPersonaId });
+        await db.SaveChangesAsync();
+
+        var cuentas = new CuentaRepository(db);
+        var hasher = new Contrasenas();
+        var service = new CuentasService(cuentas, new PersonaRepository(db), hasher);
+        string usuario = $"usuario-{Guid.NewGuid():N}";
+        const string clave = " clave de prueba ";
+
+        CuentaCreada creada = await service.CrearParaPersonaAsync(personaId, usuario, clave, CancellationToken.None);
+        db.ChangeTracker.Clear();
+        Cuenta guardada = (await cuentas.ObtenerPorIdAsync(creada.Id, CancellationToken.None))!;
+        Assert.NotEqual(clave, guardada.HashContrasena);
+        Assert.Equal(ResultadoVerificacionContrasena.Correcta, hasher.Verificar(guardada.HashContrasena, clave));
+        Assert.Equal(ResultadoVerificacionContrasena.Incorrecta, hasher.Verificar(guardada.HashContrasena, "otra"));
+
+        await Assert.ThrowsAsync<ResourceConflictException>(() =>
+            service.CrearParaPersonaAsync(personaId, $"otro-{Guid.NewGuid():N}", clave, CancellationToken.None));
+
+        // Si otra solicitud llegara después de las comprobaciones del servicio,
+        // los índices siguen rechazando duplicados y el repositorio los traduce.
+        await transaccion.CreateSavepointAsync("antes_duplicado");
+        await Assert.ThrowsAsync<ResourceConflictException>(() =>
+            cuentas.AgregarAsync(
+                Cuenta.CrearParaPersona(Guid.NewGuid(), usuario, "hash", otraPersonaId),
+                CancellationToken.None));
+        await transaccion.RollbackToSavepointAsync("antes_duplicado");
+        await transaccion.CreateSavepointAsync("antes_persona_repetida");
+        await Assert.ThrowsAsync<ResourceConflictException>(() =>
+            cuentas.AgregarAsync(
+                Cuenta.CrearParaPersona(Guid.NewGuid(), $"repetida-{Guid.NewGuid():N}", "hash", personaId),
+                CancellationToken.None));
+        await transaccion.RollbackToSavepointAsync("antes_persona_repetida");
+
+        Guid personaInactivaId = Guid.NewGuid();
+        db.Personas.Add(new PersonaRecord { IdPersona = personaInactivaId, NombrePersona = "Inactiva", Activo = false });
+        db.JefesDepartamento.Add(new JefeDepartamentoPerfilRecord { IdJefeDepartamento = personaInactivaId });
+        await db.SaveChangesAsync();
+
+        // La base también rechaza la operación si se evita la validación del servicio.
+        await transaccion.CreateSavepointAsync("antes_inactiva");
+        Cuenta paraInactiva = Cuenta.CrearParaPersona(
+            Guid.NewGuid(), $"inactiva-{Guid.NewGuid():N}", "hash", personaInactivaId);
+        await Assert.ThrowsAsync<ResourceConflictException>(() =>
+            cuentas.AgregarAsync(paraInactiva, CancellationToken.None));
+        await transaccion.RollbackToSavepointAsync("antes_inactiva");
+        Assert.False(await db.Cuentas.AnyAsync(cuenta => cuenta.Id == paraInactiva.Id));
+
+        await transaccion.RollbackAsync();
+    }
+
     [PostgreSqlFact]
     public async Task Cuentas_SeGuardanYLaBaseProtegeSusRelacionesYUnicidad()
     {
