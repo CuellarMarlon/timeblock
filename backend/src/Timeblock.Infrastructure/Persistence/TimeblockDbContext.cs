@@ -3,6 +3,7 @@ using Npgsql;
 using Timeblock.Application.Common.Exceptions;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
+using Timeblock.Domain.Cuentas;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Matriculas;
 using Timeblock.Domain.Personas;
@@ -22,6 +23,7 @@ public sealed class TimeblockDbContext(
     public DbSet<BloquePrograma> BloquesProgramas => Set<BloquePrograma>();
     public DbSet<Horario> Horarios => Set<Horario>();
     public DbSet<BloqueEnHorario> BloquesEnHorario => Set<BloqueEnHorario>();
+    public DbSet<Cuenta> Cuentas => Set<Cuenta>();
 
     // Filas de infraestructura para el esquema relacional normalizado.
     public DbSet<EstudiantePerfilRecord> Estudiantes => Set<EstudiantePerfilRecord>();
