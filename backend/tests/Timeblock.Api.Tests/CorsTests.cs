@@ -23,6 +23,7 @@ public sealed class CorsTests(TimeblockApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
         Assert.Equal(OrigenFrontend, ValorDe(respuesta, "Access-Control-Allow-Origin"));
+        Assert.Equal("true", ValorDe(respuesta, "Access-Control-Allow-Credentials"));
     }
 
     [Fact]
@@ -38,6 +39,7 @@ public sealed class CorsTests(TimeblockApiFactory factory)
         using HttpResponseMessage respuesta = await client.SendAsync(solicitud);
 
         Assert.Null(ValorDe(respuesta, "Access-Control-Allow-Origin"));
+        Assert.Null(ValorDe(respuesta, "Access-Control-Allow-Credentials"));
     }
 
     [Fact]

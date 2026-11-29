@@ -276,9 +276,10 @@ unset TIMEBLOCK_ADMIN_CONTRASENA
 ```
 
 La recuperación conserva el usuario, cambia el hash, reactiva la cuenta si
-estaba inactiva y cambia su versión de seguridad. La invalidación efectiva de
-sesiones se comprobará cuando se implemente el inicio de sesión. Si no existe
-una administradora, la recuperación da error; no crea otra cuenta.
+estaba inactiva y cambia su versión de seguridad. Las sesiones anteriores se
+rechazan en la siguiente petición. Si no existe una administradora, la
+recuperación da error; no crea otra cuenta. El contrato de inicio y cierre de
+sesión está en [Sesión](docs/api/endpoints/sesion.md).
 
 ### Decisiones de esquema M4
 

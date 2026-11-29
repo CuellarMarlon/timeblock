@@ -4,7 +4,7 @@ Este documento contiene las convenciones que comparten los grupos de endpoints; 
 
 **Estado:** borrador para revisión conjunta de backend y frontend. Las decisiones de IDs, perfiles, normalización de bloques, autorización para horarios y autenticación ya fueron acordadas. Las convenciones HTTP, paginación y formas exactas de los DTO deben mantenerse sincronizadas con OpenAPI durante la implementación.
 
-Este contrato describe la API de M4. Los [acuerdos de identidad](../reglas/identidad-y-permisos-m6.md) y las [reglas de horarios de M6](../reglas/reglas-negocio-m6.md) aún no están implementados; al hacerlo deberán actualizarse las rutas, los campos y los errores correspondientes.
+Los endpoints de [sesión](endpoints/sesion.md) y [cuentas](endpoints/cuentas.md) implementan la autenticación de #83. Los permisos para los endpoints académicos existentes se aplicarán en #85; las [reglas de horarios de M6](../reglas/reglas-negocio-m6.md) siguen pendientes de implementación.
 
 ## Convenciones
 
@@ -45,7 +45,8 @@ Las respuestas de error usan Problem Details (`application/problem+json`). Los e
 |  `201` | Recurso creado.                                                                                             |
 |  `204` | Asociación idempotente completada sin cuerpo.                                                               |
 |  `400` | JSON, parámetros o datos inválidos.                                                                         |
-|  `403` | La autorización de negocio del coordinador no permite la operación; no representa autenticación de usuario. |
+|  `401` | Falta una sesión válida o las credenciales son incorrectas.                                                |
+|  `403` | La cuenta autenticada no tiene permiso, o la autorización de negocio del coordinador no permite la operación. |
 |  `404` | El recurso indicado no existe.                                                                              |
 |  `409` | Duplicado o conflicto con una regla de integridad.                                                          |
 |  `500` | Error inesperado; no incluir detalles internos ni secretos.                                                 |
@@ -93,6 +94,8 @@ No incluye generación automática, completar horas/periodo/aula de las impartic
 - [Matrículas](endpoints/matriculas.md)
 - [Bloques de contenido](endpoints/bloques.md)
 - [Horarios de armado manual](endpoints/horarios.md)
+- [Sesión](endpoints/sesion.md)
+- [Cuentas](endpoints/cuentas.md)
 
 ## Decisiones de modelo que afectan al contrato
 

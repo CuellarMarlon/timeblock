@@ -58,6 +58,44 @@ public sealed class CuentasService(
         // No se entrega el hash en el resultado que podrán usar los endpoints.
         return new CuentaCreada(cuenta.Id, cuenta.Usuario, personaId, cuenta.Activa);
     }
+
+    public async Task CambiarEstadoAsync(Guid cuentaId, bool activa, CancellationToken ct)
+    {
+        Cuenta cuenta = await ObtenerCuentaAsync(cuentaId, ct);
+        cuenta.CambiarEstado(activa);
+        await cuentas.GuardarCambiosAsync(ct);
+    }
+
+    public async Task<CuentaResumen> ObtenerAsync(Guid cuentaId, CancellationToken ct)
+    {
+        Cuenta cuenta = await ObtenerCuentaAsync(cuentaId, ct);
+        return new CuentaResumen(cuenta.Id, cuenta.Usuario, cuenta.PersonaId, cuenta.Activa, cuenta.EsAdministradora);
+    }
+
+    public async Task RestablecerContrasenaAsync(Guid cuentaId, string? nueva, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(nueva))
+        {
+            throw new InvalidRequestException("La contraseña nueva es obligatoria.");
+        }
+
+        Cuenta cuenta = await ObtenerCuentaAsync(cuentaId, ct);
+        cuenta.CambiarHashContrasena(contrasenas.GenerarHash(nueva));
+        await cuentas.GuardarCambiosAsync(ct);
+    }
+
+    private async Task<Cuenta> ObtenerCuentaAsync(Guid cuentaId, CancellationToken ct)
+    {
+        if (cuentaId == Guid.Empty)
+        {
+            throw new InvalidRequestException("El identificador de la cuenta no es válido.");
+        }
+
+        return await cuentas.ObtenerPorIdAsync(cuentaId, ct)
+            ?? throw new ResourceNotFoundException("La cuenta indicada no existe.");
+    }
 }
 
 public sealed record CuentaCreada(Guid Id, string Usuario, Guid PersonaId, bool Activa);
+
+public sealed record CuentaResumen(Guid Id, string Usuario, Guid? PersonaId, bool Activa, bool EsAdministradora);

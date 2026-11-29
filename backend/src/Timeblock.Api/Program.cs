@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Timeblock.Api.Authentication;
 using Timeblock.Api.Configuration;
 using Timeblock.Api.Commands;
 using Timeblock.Api.Errors;
@@ -40,6 +41,7 @@ builder.Services.AddScoped<IMatriculaRepository, MatriculaRepository>();
 
 builder.Services.AddApplication();
 builder.Services.AddControllers();
+builder.Services.AddTimeblockAutenticacion(builder.Environment);
 builder.Services.AddAuthorization();
 
 builder.Services.AddTimeblockJson();
@@ -68,6 +70,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors(CorsConfiguration.PolicyName);
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
