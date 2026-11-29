@@ -93,6 +93,7 @@ No incluye generación automática, revisión y validación completa, asignació
 - [Matrículas](endpoints/matriculas.md)
 - [Bloques de contenido](endpoints/bloques.md)
 - [Horarios de armado manual](endpoints/horarios.md)
+- [Aulas](endpoints/aulas.md) (M6-06, API y pantalla implementadas; permisos pendientes en #85)
 
 ## Decisiones de modelo que afectan al contrato
 
