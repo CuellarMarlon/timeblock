@@ -17,6 +17,9 @@ public sealed class CuentaRepository(TimeblockDbContext db) : ICuentaRepository
     public Task<Cuenta?> ObtenerPorPersonaAsync(Guid personaId, CancellationToken cancellationToken) =>
         db.Cuentas.SingleOrDefaultAsync(cuenta => cuenta.PersonaId == personaId, cancellationToken);
 
+    public Task<Cuenta?> ObtenerAdministradoraAsync(CancellationToken cancellationToken) =>
+        db.Cuentas.SingleOrDefaultAsync(cuenta => cuenta.PersonaId == null, cancellationToken);
+
     public async Task AgregarAsync(Cuenta cuenta, CancellationToken cancellationToken)
     {
         db.Cuentas.Add(cuenta);
@@ -49,6 +52,15 @@ public sealed class CuentaRepository(TimeblockDbContext db) : ICuentaRepository
         }
     }
 
-    public async Task GuardarCambiosAsync(CancellationToken cancellationToken) =>
-        await db.SaveChangesAsync(cancellationToken);
+    public async Task GuardarCambiosAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ResourceConflictException("La cuenta cambió durante la operación. Vuelve a intentarlo.", ex);
+        }
+    }
 }

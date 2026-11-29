@@ -14,6 +14,8 @@ public interface ICuentaRepository
 
     Task<Cuenta?> ObtenerPorPersonaAsync(Guid personaId, CancellationToken cancellationToken);
 
+    Task<Cuenta?> ObtenerAdministradoraAsync(CancellationToken cancellationToken);
+
     Task AgregarAsync(Cuenta cuenta, CancellationToken cancellationToken);
 
     Task GuardarCambiosAsync(CancellationToken cancellationToken);

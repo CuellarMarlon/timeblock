@@ -145,6 +145,9 @@ public sealed class CuentasServiceTests
         public Task<Cuenta?> ObtenerPorPersonaAsync(Guid personaId, CancellationToken ct) =>
             Task.FromResult(Guardadas.SingleOrDefault(cuenta => cuenta.PersonaId == personaId));
 
+        public Task<Cuenta?> ObtenerAdministradoraAsync(CancellationToken ct) =>
+            Task.FromResult(Guardadas.SingleOrDefault(cuenta => cuenta.EsAdministradora));
+
         public Task AgregarAsync(Cuenta cuenta, CancellationToken ct)
         {
             Guardadas.Add(cuenta);

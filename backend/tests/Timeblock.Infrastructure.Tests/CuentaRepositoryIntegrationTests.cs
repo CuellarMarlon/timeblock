@@ -12,6 +12,46 @@ namespace Timeblock.Infrastructure.Tests;
 public sealed class CuentaRepositoryIntegrationTests
 {
     [PostgreSqlFact]
+    public async Task Administradora_InicializacionYRecuperacion_ConservanUnaCuentaEInvalidanVersion()
+    {
+        string conexion = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CONNECTION")!;
+        var options = new DbContextOptionsBuilder<TimeblockDbContext>()
+            .UseNpgsql(conexion)
+            .Options;
+
+        await using var db = new TimeblockDbContext(options);
+        await db.Database.MigrateAsync();
+        await using var transaccion = await db.Database.BeginTransactionAsync();
+        var cuentas = new CuentaRepository(db);
+        var hasher = new Contrasenas();
+        var administradora = new AdministradoraService(cuentas, hasher);
+
+        Assert.True(await administradora.InicializarAsync("admin-prueba", "clave-inicial", CancellationToken.None));
+        Cuenta creada = (await cuentas.ObtenerAdministradoraAsync(CancellationToken.None))!;
+        Guid id = creada.Id;
+        Assert.Equal(ResultadoVerificacionContrasena.Correcta, hasher.Verificar(creada.HashContrasena, "clave-inicial"));
+        Assert.False(await administradora.InicializarAsync("otro", "no-debe-cambiar", CancellationToken.None));
+        Assert.Equal(ResultadoVerificacionContrasena.Incorrecta, hasher.Verificar(creada.HashContrasena, "no-debe-cambiar"));
+
+        creada.CambiarEstado(false);
+        await cuentas.GuardarCambiosAsync(CancellationToken.None);
+        Guid versionAnterior = creada.VersionSeguridad;
+        db.ChangeTracker.Clear();
+
+        await administradora.RecuperarAccesoAsync("clave-nueva", CancellationToken.None);
+        db.ChangeTracker.Clear();
+        Cuenta recuperada = (await cuentas.ObtenerAdministradoraAsync(CancellationToken.None))!;
+        Assert.Equal(id, recuperada.Id);
+        Assert.True(recuperada.Activa);
+        Assert.NotEqual(versionAnterior, recuperada.VersionSeguridad);
+        Assert.Equal(ResultadoVerificacionContrasena.Incorrecta, hasher.Verificar(recuperada.HashContrasena, "clave-inicial"));
+        Assert.Equal(ResultadoVerificacionContrasena.Correcta, hasher.Verificar(recuperada.HashContrasena, "clave-nueva"));
+        Assert.Equal(1, await db.Cuentas.CountAsync(cuenta => cuenta.PersonaId == null));
+
+        await transaccion.RollbackAsync();
+    }
+
+    [PostgreSqlFact]
     public async Task CrearCuentaMientrasSeInactivaPersona_NoCreaRelacionConPersonaInactiva()
     {
         string conexion = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CONNECTION")!;
@@ -202,7 +242,7 @@ public sealed class CuentaRepositoryIntegrationTests
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"UPDATE \"CUENTA\" SET \"versionSeguridad\" = {nuevaVersion} WHERE \"idCuenta\" = {cuenta.Id}");
         desactualizada.CambiarHashContrasena("hash-desactualizado");
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+        await Assert.ThrowsAsync<ResourceConflictException>(() =>
             repository.GuardarCambiosAsync(CancellationToken.None));
 
         await transaccion.RollbackAsync();
