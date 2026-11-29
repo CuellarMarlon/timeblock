@@ -93,6 +93,7 @@ No incluye generación automática, completar horas/periodo/aula de las impartic
 - [Matrículas](endpoints/matriculas.md)
 - [Bloques de contenido](endpoints/bloques.md)
 - [Horarios de armado manual](endpoints/horarios.md)
+- [Generación de horarios](endpoints/generacion-horarios.md)
 
 ## Decisiones de modelo que afectan al contrato
 

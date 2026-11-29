@@ -25,6 +25,35 @@ export interface BloqueEnHorario {
   bloqueActivo?: boolean;
 }
 
+export interface Proporciones {
+  teoria: number;
+  practica: number;
+  laboratorio: number;
+}
+
+export interface ParametrosHorario {
+  cantidadImparticiones: number;
+  proporciones: Proporciones;
+  coberturaMinima: number;
+  nivelComplejidad: NivelComplejidad;
+}
+
+export interface CoberturaAsignatura {
+  asignaturaId: string;
+  bloquesSeleccionados: number;
+  bloquesRequeridos: number;
+  bloquesUtilizados: number;
+}
+
+export interface ResumenHorario {
+  imparticiones: number;
+  bloquesDistintos: number;
+  porTipo: Proporciones;
+  complejidadPromedio: number;
+  nivelComplejidad: NivelComplejidad;
+  cobertura: CoberturaAsignatura[] | null;
+}
+
 export interface Horario {
   id: string;
   programaId: string;
@@ -34,6 +63,8 @@ export interface Horario {
   fechaCreacion: string;
   estado: EstadoHorario;
   cantTotalBloques: number;
+  parametros?: ParametrosHorario | null;
+  resumen?: ResumenHorario | null;
   bloques: BloqueEnHorario[];
 }
 
