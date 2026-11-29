@@ -1,12 +1,17 @@
 import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import { AppLayout } from "./layouts/AppLayout";
+import { AulaEditarPage } from "./pages/AulaEditarPage";
+import { AulaNuevaPage } from "./pages/AulaNuevaPage";
+import { AulasPage } from "./pages/AulasPage";
 import { BloqueDetallePage } from "./pages/BloqueDetallePage";
 import { BloqueEditarPage } from "./pages/BloqueEditarPage";
 import { BloqueNuevoPage } from "./pages/BloqueNuevoPage";
 import { BloquesPage } from "./pages/BloquesPage";
 import { HomePage } from "./pages/HomePage";
 import { HorarioDetallePage } from "./pages/HorarioDetallePage";
+import { HorarioGenerarPage } from "./pages/HorarioGenerarPage";
 import { HorarioNuevoPage } from "./pages/HorarioNuevoPage";
+import { HorarioRegenerarPage } from "./pages/HorarioRegenerarPage";
 import { HorariosPage } from "./pages/HorariosPage";
 import { MatriculaPage } from "./pages/MatriculaPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -29,7 +34,12 @@ export const routes: RouteObject[] = [
       { path: "bloques/:bloqueId/editar", element: <BloqueEditarPage /> },
       { path: "horarios", element: <HorariosPage /> },
       { path: "horarios/nuevo", element: <HorarioNuevoPage /> },
+      { path: "horarios/generar", element: <HorarioGenerarPage /> },
       { path: "horarios/:horarioId", element: <HorarioDetallePage /> },
+      { path: "horarios/:horarioId/regenerar", element: <HorarioRegenerarPage /> },
+      { path: "aulas", element: <AulasPage /> },
+      { path: "aulas/nueva", element: <AulaNuevaPage /> },
+      { path: "aulas/:aulaId/editar", element: <AulaEditarPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

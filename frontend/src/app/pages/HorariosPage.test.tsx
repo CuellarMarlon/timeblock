@@ -107,4 +107,18 @@ describe("HorariosPage", () => {
     expect(filtros).toEqual({ programaId: "p1", periodoAcademico: "2026-2027" });
     expect(paginacion).toEqual({ page: 1, pageSize: 20 });
   });
+  it("ofrece generar un horario y mantiene el armado manual", async () => {
+    mocks.listarHorarios.mockResolvedValue(pagina([horario]));
+    renderPagina();
+
+    expect(screen.getByRole("link", { name: "Generar horario" })).toHaveAttribute(
+      "href",
+      "/horarios/generar",
+    );
+    expect(screen.getByRole("link", { name: "+ Nuevo horario" })).toHaveAttribute(
+      "href",
+      "/horarios/nuevo",
+    );
+    await screen.findByRole("row", { name: /Ingeniería Informática/ });
+  });
 });

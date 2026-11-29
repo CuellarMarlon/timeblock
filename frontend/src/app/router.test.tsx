@@ -47,4 +47,26 @@ describe("navegación", () => {
     expect(screen.queryByRole("heading", { name: "Horarios" })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Navegación principal" })).toBeInTheDocument();
   });
+  it("lleva de los horarios a la pantalla de generación y de vuelta", async () => {
+    const user = userEvent.setup();
+    renderAt("/horarios");
+
+    await user.click(screen.getByRole("link", { name: "Generar horario" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Generar horario" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "← Volver a los horarios" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Horarios" })).toBeInTheDocument();
+  });
+
+  it("abre la regeneración de un horario concreto y su enlace de vuelta", () => {
+    renderAt("/horarios/h1/regenerar");
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Regenerar horario" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "← Volver al horario" })).toHaveAttribute(
+      "href",
+      "/horarios/h1",
+    );
+  });
 });

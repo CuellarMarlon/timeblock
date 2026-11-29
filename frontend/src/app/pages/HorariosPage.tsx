@@ -45,11 +45,16 @@ export function HorariosPage() {
       <header className="page-header">
         <div>
           <h1 id={headingId}>Horarios</h1>
-          <p>Consulta y creación manual de horarios docentes.</p>
+          <p>Generación, consulta y creación manual de horarios docentes.</p>
         </div>
-        <Link className="btn btn-primary" to="/horarios/nuevo">
-          + Nuevo horario
-        </Link>
+        <div className="header-actions">
+          <Link className="btn btn-primary" to="/horarios/generar">
+            Generar horario
+          </Link>
+          <Link className="btn" to="/horarios/nuevo">
+            + Nuevo horario
+          </Link>
+        </div>
       </header>
 
       {catalogosQuery.status === "error" && (
