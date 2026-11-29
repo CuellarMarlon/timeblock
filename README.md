@@ -299,6 +299,10 @@ sesión está en [Sesión](docs/api/endpoints/sesion.md).
   `INSERT … ON CONFLICT DO NOTHING` y en la misma transacción que el resto de
   los cambios. Dos guardados simultáneos con la misma fecha nueva no fallan, y
   si el guardado se rechaza la fecha tampoco queda.
+- Las imparticiones completas no pueden solaparse en la misma aula y fecha
+  (RII04) ni dentro del mismo horario. Lo garantizan dos restricciones de
+  exclusión con la extensión `btree_gist`, también ante altas simultáneas; los
+  intervalos contiguos se permiten.
 
 ### Pruebas PostgreSQL de Infrastructure
 
