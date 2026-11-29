@@ -3,7 +3,7 @@
 **Requisitos relacionados:** RI16 (§7.2.13 del diseño de la base de datos).  
 **Tarea:** M6-06, issue #87.  
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).  
-**Estado:** API y pantalla implementadas (`AulasController`, `AulasService`, `AulaRepository` en el backend; listado, alta y edición en el frontend), con los topes propuestos de 100 caracteres y capacidad 1000. Quedan pendientes los permisos reales (#85, que depende de #83) y las decisiones abiertas al final, en [Decisiones pendientes](#decisiones-pendientes). Mientras #85 no exista, la pantalla oculta las acciones de gestión a los roles sin permiso, pero el backend no aplica autorización; ese control no sustituye al del servidor.
+**Estado:** API, pantalla y permisos implementados; permanecen los topes propuestos de 100 caracteres y capacidad 1000 y las decisiones abiertas al final, en [Decisiones pendientes](#decisiones-pendientes).
 
 Un aula se describe con el edificio donde está y su capacidad. La tabla `AULA` ya existe en la base de datos (`idAula`, `edificio`, `capacidad`, con la restricción `CK_AULA_CapacidadPositiva`); esta tarea añade la API y la pantalla para registrarlas, editarlas y consultarlas.
 
@@ -87,12 +87,12 @@ Consultar aula (`GET /api/aulas/{aulaId}`) responde `200 OK` con el mismo objeto
 ```
 
 - `404`: el aula no existe. Un identificador con formato inválido no coincide con la ruta y también responde `404`, como en el resto de la API.
-- `401` y `403`: ver [Permisos](#permisos). No se producen hasta que existan cuentas y sesión.
+- `401` y `403`: ver [Permisos](#permisos).
 - No hay `409` propio de las aulas en esta tarea, porque no hay unicidad ni eliminación.
 
 ## Permisos
 
-Propuesta, pendiente de la implementación de cuentas y sesión (#83), de su aplicación a la API (#85) y de que se reflejen en [identidad y permisos](../../reglas/identidad-y-permisos-m6.md):
+Los permisos comprobados en la API son:
 
 | Operación | Quién puede |
 |---|---|
@@ -101,9 +101,7 @@ Propuesta, pendiente de la implementación de cuentas y sesión (#83), de su apl
 
 Los coordinadores necesitan ver las aulas al completar las imparticiones de un horario (M6-07), y los estudiantes y coordinadores consultan la disponibilidad de aulas (M6-12). Sin sesión válida la API responde `401`; con sesión pero sin permiso, `403`. Los permisos se comprueban en el servidor, no solo ocultando opciones en la interfaz.
 
-Mientras #83 y #85 no existan, estos endpoints no comprueban permisos, igual que el resto de la API de M4. Queda registrado en `AulasController` para activarlos después, y las pruebas de acceso permitido y denegado (401 y 403) se añadirán entonces.
-
-La pantalla consulta `/api/sesion` de forma provisional: con `401` muestra el aviso de inicio de sesión y, mientras el endpoint no exista, interpreta el `404` como acceso de gestión para no bloquear la funcionalidad. Ese comportamiento deberá retirarse al activar #83 y #85; no es un control de seguridad.
+La pantalla consulta `/api/sesion` para mostrar las acciones. Si no puede comprobar la sesión, no habilita la gestión; en cualquier caso, el servidor vuelve a comprobar el acceso.
 
 ## Fuera de alcance de esta tarea
 
@@ -116,5 +114,5 @@ La pantalla consulta `/api/sesion` de forma provisional: con `401` muestra el av
 
 1. **Cómo se distingue un aula de otra.** `AULA` solo tiene `idAula`, `edificio` y `capacidad`: no hay nombre ni número. Dos aulas del mismo edificio y capacidad se ven iguales en pantalla y en los selectores de M6-07. Si el diseño se amplía con un nombre o número, habrá que añadirlo a este contrato (y decidir entonces si su duplicado en un edificio da `409`).
 2. **Topes de validación.** Los valores de 100 caracteres y capacidad 1000 son propuestas.
-3. **Permisos.** Quién crea y edita, y quién consulta (tabla de arriba).
+3. **Permisos.** Se aplica la tabla anterior en #85.
 4. **Estado `activo`.** Los demás recursos lo tienen, pero `AULA` no lo incluye en el diseño y añadirlo exige una migración. Se propone dejarlo fuera de M6-06.

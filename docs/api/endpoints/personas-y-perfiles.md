@@ -3,6 +3,10 @@
 **Requisitos relacionados:** RF01–RF04, RI01–RI04.  
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).
 
+## Acceso
+
+Se requiere sesión. El administrador gestiona personas y autorizaciones. Cada persona puede consultar su propio perfil. Un coordinador puede consultar estudiantes matriculados en sus programas atendidos y coordinadores con quienes comparte un programa vigente; el listado se filtra antes de paginar. El jefe puede listar coordinadores para identificar creadores, pero no el directorio completo. Los coordinadores pueden consultar solo sus propias autorizaciones; los cambios corresponden al administrador.
+
 ## Crear una persona con un perfil
 
 `POST /api/personas`

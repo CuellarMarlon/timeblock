@@ -35,7 +35,16 @@ export function AulasPage() {
     setPage(1);
   }
 
-  if (permisos.sinSesion) {
+  if (permisos.cargando) {
+    return (
+      <section className="module" aria-labelledby={headingId}>
+        <h1 id={headingId}>Aulas</h1>
+        <p>Cargando aulas…</p>
+      </section>
+    );
+  }
+
+  if (permisos.sinSesion || !permisos.puedeConsultar) {
     return (
       <section className="module" aria-labelledby={headingId}>
         <header className="page-header">
@@ -43,7 +52,7 @@ export function AulasPage() {
             <h1 id={headingId}>Aulas</h1>
           </div>
         </header>
-        <ErrorMessage error={new ApiError(401)} />
+        <ErrorMessage error={new ApiError(permisos.sinSesion ? 401 : 403)} />
       </section>
     );
   }

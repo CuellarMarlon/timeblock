@@ -3,6 +3,8 @@
 **Requisitos relacionados:** parte de RF14 para el registro del horario; RF16 y RF17 (M6-07, #88) para programar imparticiones completas sin solapes de aula. La generación automática (RF12–RF13) queda para M6-09 y M6-10.
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).
 
+Se requiere sesión. El jefe consulta todos los horarios; el coordinador consulta únicamente los de programas que atiende, incluidos los creados por otros coordinadores. El listado se filtra antes de paginar y una consulta directa fuera del alcance responde `403`. El coordinador de una creación debe coincidir con la persona autenticada y cumplir RII01. La consulta de horarios asignados a estudiantes se implementará con #96.
+
 ## Alcance M4
 
 En M4, el horario se arma manualmente. “Borrador” describe conceptualmente que su programación todavía está incompleta; no es un estado persistido. El horario registra programa, periodo académico, coordinador creador, autorización utilizada, fecha de creación y estado `GENERADO`, que significa que está constituido. No se distingue si se armó manualmente o mediante el algoritmo.
@@ -101,7 +103,7 @@ Respuesta `201 Created`:
 - La fecha de creación la determina el servidor en UTC.
 - El estado lo establece el servidor como `GENERADO`. En M4 significa que el horario está constituido; no indica si se creó manualmente o mediante el algoritmo. El cliente no envía el estado.
 - La creación del horario y sus asociaciones debe ser atómica: si un bloque no es válido, no debe quedar un horario parcialmente creado.
-- El `coordinadorId` identifica la atribución funcional. Sin autenticación, no verifica quién envió la solicitud.
+- El `coordinadorId` debe coincidir con la persona autenticada; indicar el de otra persona responde `403`.
 
 ## Relación con el esquema normalizado
 
@@ -120,7 +122,7 @@ Se mantiene el índice único `UX_BLOQUE_EN_HORARIO_AulaFechaHoraInicio`, que co
 
 ## Notas de implementación
 
-- La API valida en este orden: formato de la solicitud (`400`), programa y coordinador (`404`), autorización del coordinador (`403`), existencia de los bloques y de las aulas (`404`) y reglas de composición y solapamiento (`409`). Si hay varios problemas, se informa el primero.
+- Después de la autenticación y la comprobación de identidad, la API valida el formato (`400`), programa y coordinador (`404`), autorización de negocio (`403`), existencia de bloques y aulas (`404`) y reglas de composición y solapamiento (`409`). Si hay varios problemas, se informa el primero.
 - La autorización se resuelve con la fecha actual del servidor (UTC): se usa una vigente con `puedeGenerar = true` y, si hay varias, la de inicio más reciente. Una que vence hoy sigue vigente hoy.
 - `GET /api/horarios` usa la paginación común y devuelve cada horario con sus bloques, igual que la consulta individual, del más reciente al más antiguo. El filtro `periodoAcademico` compara el texto exacto, sin espacios en los extremos.
 - Dentro de un horario, los bloques se devuelven ordenados por fecha y descripción.
@@ -130,6 +132,7 @@ Se mantiene el índice único `UX_BLOQUE_EN_HORARIO_AulaFechaHoraInicio`, que co
 ## Errores esperados
 
 - `400`: periodo vacío, lista vacía, UUID inválido, fecha ausente, programación incompleta (`horaInicio`, `horaFin` y `aulaId` no van juntos), hora mal formada o `horaInicio` no anterior a `horaFin`.
+- `401`: falta una sesión válida.
 - `404`: programa, coordinador, bloque o aula inexistente.
 - `403`: el coordinador no tiene autorización vigente o permiso de generación para el programa.
 - `409`: bloque no asociado al programa, duplicación de la combinación horario-bloque-fecha, impartición solapada con otra del mismo horario, aula ocupada en ese intervalo o conflicto con las reglas de integridad.

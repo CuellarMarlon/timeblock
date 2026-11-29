@@ -50,4 +50,4 @@ El almacenamiento en memoria es para el alcance actual de una sola instancia: re
 
 En desarrollo, el navegador debe enviar credenciales y el origen del frontend debe estar en `Cors:AllowedOrigins`. Usar el mismo nombre de host para frontend y API, por ejemplo `localhost` en ambos; mezclar `localhost` y `127.0.0.1` impide enviar una cookie `SameSite=Strict`. El cliente común usa `credentials: "include"`.
 
-Los endpoints de sesión y cuentas ya comprueban autenticación cuando corresponde. **Los endpoints académicos existentes todavía no aplican toda la matriz de permisos**; eso corresponde a #85.
+Los endpoints existentes aplican los permisos descritos en sus respectivos contratos. Las funciones que todavía no existen, como la consulta de horarios asignados a estudiantes, incorporarán sus permisos al implementarse.

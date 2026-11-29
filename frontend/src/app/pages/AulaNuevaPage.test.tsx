@@ -186,11 +186,12 @@ describe("AulaNuevaPage", () => {
     expect(screen.queryByLabelText("Edificio")).not.toBeInTheDocument();
   });
 
-  it("deja crear mientras el servidor no tenga el endpoint de sesión", async () => {
+  it("no deja crear si no se puede comprobar la sesión", async () => {
     mocks.obtenerSesion.mockRejectedValue(new ApiError(404));
-    await renderConFormulario();
+    renderPagina();
 
-    expect(screen.getByRole("button", { name: "Crear aula" })).toBeEnabled();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear aula" })).not.toBeInTheDocument();
   });
 
   it("muestra el mensaje y conserva lo escrito cuando la API responde 403 al crear", async () => {

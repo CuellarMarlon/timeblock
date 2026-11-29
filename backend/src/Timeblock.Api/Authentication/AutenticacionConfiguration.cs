@@ -10,6 +10,7 @@ public static class AutenticacionConfiguration
 {
     public const string VersionClaim = "timeblock:version";
     public const string SesionRechazada = "timeblock:sesion-rechazada";
+    public const string SesionValidada = "timeblock:sesion-validada";
 
     public static IServiceCollection AddTimeblockAutenticacion(
         this IServiceCollection services,
@@ -66,6 +67,9 @@ public static class AutenticacionConfiguration
             contexto.HttpContext.Items[SesionRechazada] = true;
             contexto.RejectPrincipal();
             await contexto.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return;
         }
+
+        contexto.HttpContext.Items[SesionValidada] = actual;
     }
 }

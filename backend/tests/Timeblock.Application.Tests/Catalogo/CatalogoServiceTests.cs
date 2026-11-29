@@ -196,7 +196,8 @@ public sealed class CatalogoServiceTests
         public Task<ProgramaAcademico?> ObtenerProgramaAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Programas.GetValueOrDefault(id));
 
-        public Task<PagedResult<ProgramaAcademico>> ListarProgramasAsync(string? nombre, PageRequest page, CancellationToken ct) =>
+        public Task<PagedResult<ProgramaAcademico>> ListarProgramasAsync(string? nombre, PageRequest page, CancellationToken ct,
+            Guid? coordinadorConAcceso = null, DateOnly? vigenteEn = null) =>
             Task.FromResult(Paginate(Programas.Values.Where(x => Matches(x.Nombre, nombre)), page));
 
         public Task GuardarProgramaAsync(CancellationToken ct) => Task.CompletedTask;

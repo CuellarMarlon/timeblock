@@ -20,7 +20,7 @@ public sealed class SesionesEndpointsTests
     public async Task Sesion_CaducaPorInactividadYSeRenuevaConUso()
     {
         var entorno = new Entorno();
-        using var factory = new TimeblockApiFactory();
+        using var factory = TimeblockApiFactory.ConSesionReal();
         using var app = CrearAplicacion(factory, entorno);
         using var cliente = CrearCliente(app);
         string cookie = await IniciarAsync(cliente, "admin", "clave-admin");
@@ -42,7 +42,7 @@ public sealed class SesionesEndpointsTests
     public async Task CerrarSesion_InvalidaLaCookieAnteriorYNoPermiteCambiarDeIdentidadSinCerrar()
     {
         var entorno = new Entorno();
-        using var factory = new TimeblockApiFactory();
+        using var factory = TimeblockApiFactory.ConSesionReal();
         using var app = CrearAplicacion(factory, entorno);
         using var cliente = CrearCliente(app);
 
@@ -89,7 +89,7 @@ public sealed class SesionesEndpointsTests
     public async Task Cuentas_ExigenAdministradorYLosCambiosInvalidanSesionesEnLaSiguientePeticion()
     {
         var entorno = new Entorno();
-        using var factory = new TimeblockApiFactory();
+        using var factory = TimeblockApiFactory.ConSesionReal();
         using var app = CrearAplicacion(factory, entorno);
         using var cliente = CrearCliente(app);
 

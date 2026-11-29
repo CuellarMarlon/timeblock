@@ -5,6 +5,8 @@
 
 Un bloque contiene una descripción, una asignatura, el coordinador creador, un tipo de actividad, una complejidad y cero o más programas donde puede utilizarse.
 
+Se requiere sesión de coordinador. El listado incluye sus propios bloques y los asociados a programas que atiende, con filtrado previo a la paginación. Solo el creador puede editar, cambiar el estado o eliminar su bloque; para asociarlo o desasociarlo también debe atender el programa. Al crear, `coordinadorId` debe coincidir con la persona autenticada. Un recurso o programa fuera de alcance responde `403`.
+
 ## Endpoints
 
 | Método y ruta | Resultado |
@@ -51,7 +53,7 @@ Respuesta `201 Created`:
 - Descripción, asignatura, coordinador y tipo de actividad son obligatorios.
 - La asignatura y el coordinador deben existir; el coordinador debe tener el perfil correspondiente.
 - Para asociar un bloque a un programa, la asignatura del bloque debe pertenecer al programa (RII03).
-- El creador se guarda para atribución funcional. Como M4 no implementa autenticación, el `coordinadorId` recibido no autentica a quien envía la solicitud.
+- El creador se guarda para atribución funcional y el `coordinadorId` recibido debe coincidir con la persona autenticada.
 - Bloques creados por otro coordinador se pueden utilizar si están asociados al programa (RF15).
 
 ## Duplicidad técnica
@@ -71,12 +73,14 @@ La normalización y la restricción de unicidad deben aplicarse en el dominio/pe
 - `DELETE /api/bloques/{bloqueId}` responde `204` al eliminar, `404` si no existe y `409` si tiene relaciones. Un UUID vacío responde `400`.
 - `DELETE /api/bloques/{bloqueId}/programas/{programaId}` responde `204` al desvincular, `404` si la relación no existe y `409` si un horario del programa utiliza el bloque. No elimina el bloque ni el programa. UUID vacíos responden `400`.
 - `PUT /api/bloques/{bloqueId}` acepta cualquiera de `descripcion`, `tipoActividad`, `nivelComplejidad` y `asignaturaId`. Los datos que no se envíen se conservan y debe enviarse al menos uno. Cambiar la asignatura exige que todos los programas asociados al bloque la incluyan (RII03).
-- `GET /api/bloques` usa la paginación común (`page`, `pageSize`) y ordena por descripción normalizada. Los filtros informados se combinan con "y". Un `programaId` sin bloques devuelve una página vacía.
+- `GET /api/bloques` usa la paginación común (`page`, `pageSize`) y ordena por descripción normalizada. Los filtros informados se combinan con "y". Un `programaId` atendido sin bloques devuelve una página vacía; uno fuera del alcance responde `403`.
 - La asignatura se valida antes que los programas, y estos antes que la duplicidad.
-- Una persona sin perfil de coordinador se trata como coordinador inexistente (`404`).
+- La identidad y el perfil del coordinador se comprueban antes de ejecutar el caso de uso.
 
 ## Errores esperados
 
 - `400`: enum inválido, descripción vacía o asociación incompatible.
+- `401`: falta una sesión válida.
+- `403`: el perfil, la autoría o el programa no permiten la operación.
 - `404`: asignatura, coordinador, programa o bloque inexistente.
 - `409`: bloque duplicado o relación duplicada/conflictiva.

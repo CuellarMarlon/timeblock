@@ -1,12 +1,16 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { useSesionActual } from "../useSesionActual";
 import "./AppLayout.css";
 
 /**
  * Estructura visual común de Timeblock: barra lateral con la marca y la
  * navegación, y un área de contenido donde se muestra la página activa.
- * No contiene lógica de negocio ni llamadas a la API.
+ * La navegación se adapta al perfil de la sesión validada por la API.
  */
 export function AppLayout() {
+  const sesion = useSesionActual();
+  const rol = sesion.status === "success" ? sesion.data.rol : null;
+
   return (
     <div className="app-layout">
       <aside className="app-sidebar">
@@ -24,24 +28,36 @@ export function AppLayout() {
                 Inicio
               </NavLink>
             </li>
-            <li>
-              <NavLink to="/personas">Personas y perfiles</NavLink>
-            </li>
-            <li>
-              <NavLink to="/programas">Programas y asignaturas</NavLink>
-            </li>
-            <li>
-              <NavLink to="/matricula">Matrícula</NavLink>
-            </li>
-            <li>
-              <NavLink to="/bloques">Bloques de contenido</NavLink>
-            </li>
-            <li>
-              <NavLink to="/horarios">Horarios</NavLink>
-            </li>
-            <li>
-              <NavLink to="/aulas">Aulas</NavLink>
-            </li>
+            {rol === "administrador" && (
+              <li>
+                <NavLink to="/personas">Personas y perfiles</NavLink>
+              </li>
+            )}
+            {rol === "administrador" && (
+              <li>
+                <NavLink to="/programas">Programas y asignaturas</NavLink>
+              </li>
+            )}
+            {rol === "administrador" && (
+              <li>
+                <NavLink to="/matricula">Matrícula</NavLink>
+              </li>
+            )}
+            {rol === "coordinador" && (
+              <li>
+                <NavLink to="/bloques">Bloques de contenido</NavLink>
+              </li>
+            )}
+            {(rol === "coordinador" || rol === "jefeDepartamento") && (
+              <li>
+                <NavLink to="/horarios">Horarios</NavLink>
+              </li>
+            )}
+            {rol && (
+              <li>
+                <NavLink to="/aulas">Aulas</NavLink>
+              </li>
+            )}
           </ul>
         </nav>
 

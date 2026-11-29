@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Timeblock.Api.Tests.Support;
+using Timeblock.Api.Authentication;
 using Timeblock.Application.Horarios;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
@@ -42,6 +43,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
             {
                 services.Replace(ServiceDescriptor.Scoped<IHorarioRepository>(_ => _repositorio));
                 services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new RelojFijo(ahora ?? Ahora)));
+                services.Replace(ServiceDescriptor.Scoped<IActorActual>(_ => new ActorDePrueba(_coordinador)));
             }))
             .CreateClient();
 
@@ -242,13 +244,13 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     }
 
     [Fact]
-    public async Task Crear_CoordinadorInexistente_Responde404()
+    public async Task Crear_ComoOtroCoordinador_Responde403()
     {
         using HttpClient cliente = CrearCliente();
 
         using HttpResponseMessage respuesta = await Post(cliente, Cuerpo(coordinadorId: Guid.NewGuid()));
 
-        AssertProblema(respuesta, HttpStatusCode.NotFound);
+        AssertProblema(respuesta, HttpStatusCode.Forbidden);
     }
 
     [Fact]

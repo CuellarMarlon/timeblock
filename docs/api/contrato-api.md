@@ -4,7 +4,7 @@ Este documento contiene las convenciones que comparten los grupos de endpoints; 
 
 **Estado:** borrador para revisión conjunta de backend y frontend. Las decisiones de IDs, perfiles, normalización de bloques, autorización para horarios y autenticación ya fueron acordadas. Las convenciones HTTP, paginación y formas exactas de los DTO deben mantenerse sincronizadas con OpenAPI durante la implementación.
 
-Los endpoints de [sesión](endpoints/sesion.md) y [cuentas](endpoints/cuentas.md) implementan la autenticación de #83. Los permisos para los endpoints académicos existentes se aplicarán en #85; las [reglas de horarios de M6](../reglas/reglas-negocio-m6.md) siguen pendientes de implementación.
+Los endpoints de [sesión](endpoints/sesion.md) y [cuentas](endpoints/cuentas.md) implementan la autenticación de #83. Los módulos existentes comprueban identidad y permisos según #85; las [reglas de horarios de M6](../reglas/reglas-negocio-m6.md), las asignaciones y las consultas de horarios del estudiante siguen pendientes de implementación.
 
 ## Convenciones
 
@@ -96,7 +96,7 @@ No incluye generación automática, revisión y validación completa, asignació
 - [Horarios de armado manual](endpoints/horarios.md)
 - [Sesión](endpoints/sesion.md)
 - [Cuentas](endpoints/cuentas.md)
-- [Aulas](endpoints/aulas.md) (M6-06, API y pantalla implementadas; permisos pendientes en #85)
+- [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)
 
 ## Decisiones de modelo que afectan al contrato
 
