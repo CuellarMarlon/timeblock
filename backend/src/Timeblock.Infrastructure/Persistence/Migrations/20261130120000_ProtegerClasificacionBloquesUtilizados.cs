@@ -15,7 +15,7 @@ namespace Timeblock.Infrastructure.Persistence.Migrations;
 /// cambio confirma primero, el horario recibe el bloque ya modificado.
 /// </remarks>
 [DbContext(typeof(TimeblockDbContext))]
-[Migration("20261128200000_ProtegerClasificacionBloquesUtilizados")]
+[Migration("20261130120000_ProtegerClasificacionBloquesUtilizados")]
 public sealed class ProtegerClasificacionBloquesUtilizados : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
