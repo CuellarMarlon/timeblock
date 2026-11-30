@@ -23,7 +23,7 @@ describe("createApiClient", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       "http://api.test/api/personas?page=2&pageSize=20",
-      expect.objectContaining({ method: "GET", body: undefined }),
+      expect.objectContaining({ method: "GET", body: undefined, credentials: "include" }),
     );
   });
 

@@ -20,6 +20,7 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Timeblock.Domain.Bloques.BloqueContenido", b =>
@@ -161,6 +162,55 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                     b.HasIndex("AsignaturaId");
 
                     b.ToTable("PROGRAMA_ASIGNATURA", (string)null);
+                });
+
+            modelBuilder.Entity("Timeblock.Domain.Cuentas.Cuenta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idCuenta");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
+                    b.Property<string>("HashContrasena")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("hashContrasena");
+
+                    b.Property<Guid?>("PersonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idPersona");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario");
+
+                    b.Property<Guid>("VersionSeguridad")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("versionSeguridad");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonaId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CUENTA_Persona");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("PersonaId"), false);
+
+                    b.HasIndex("Usuario")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CUENTA_Usuario");
+
+                    b.ToTable("CUENTA", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CUENTA_HashNoVacio", "btrim(\"hashContrasena\") <> ''");
+
+                            t.HasCheckConstraint("CK_CUENTA_UsuarioNoVacio", "btrim(\"usuario\") <> ''");
+                        });
                 });
 
             modelBuilder.Entity("Timeblock.Domain.Horarios.BloqueEnHorario", b =>
@@ -545,6 +595,14 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProgramaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Timeblock.Domain.Cuentas.Cuenta", b =>
+                {
+                    b.HasOne("Timeblock.Infrastructure.Persistence.PersonaRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PersonaId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Timeblock.Domain.Horarios.BloqueEnHorario", b =>

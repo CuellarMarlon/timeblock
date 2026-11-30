@@ -46,18 +46,22 @@ public sealed class MatriculasService(IMatriculaRepository matriculas) : ICasoDe
     }
 
     public async Task<PagedResult<Matricula>> ListarPorEstudianteAsync(
-        Guid estudianteId, int? page, int? pageSize, CancellationToken ct)
+        Guid estudianteId, int? page, int? pageSize, CancellationToken ct,
+        Guid? coordinadorConAcceso = null, DateOnly? vigenteEn = null)
     {
         PageRequest pagina = CrearPagina(page, pageSize);
         await AsegurarEstudianteAsync(estudianteId, ct);
-        return await matriculas.ListarPorEstudianteAsync(estudianteId, pagina, ct);
+        return coordinadorConAcceso is null
+            ? await matriculas.ListarPorEstudianteAsync(estudianteId, pagina, ct)
+            : await matriculas.ListarAsync(estudianteId, null, pagina, ct, coordinadorConAcceso, vigenteEn);
     }
 
-    public async Task<PagedResult<Matricula>> ListarAsync(Guid? estudianteId, Guid? programaId, int? page, int? pageSize, CancellationToken ct)
+    public async Task<PagedResult<Matricula>> ListarAsync(Guid? estudianteId, Guid? programaId, int? page, int? pageSize,
+        CancellationToken ct, Guid? coordinadorConAcceso = null, DateOnly? vigenteEn = null)
     {
         PageRequest pagina = CrearPagina(page, pageSize);
 
-        return await matriculas.ListarAsync(estudianteId, programaId, pagina, ct);
+        return await matriculas.ListarAsync(estudianteId, programaId, pagina, ct, coordinadorConAcceso, vigenteEn);
     }
 
     private async Task AsegurarEstudianteAsync(Guid estudianteId, CancellationToken ct)

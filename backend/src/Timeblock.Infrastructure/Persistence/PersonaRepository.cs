@@ -31,6 +31,18 @@ public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepositor
     public async Task<PagedResult<Persona>> ListarAsync(PersonaFilter filter, CancellationToken ct)
     {
         IQueryable<PersonaRecord> query = db.Personas.AsNoTracking();
+        if (filter.CoordinadorConAcceso is { } coordinador)
+        {
+            DateOnly fecha = filter.VigenteEn ?? throw new InvalidOperationException("La fecha de autorización es obligatoria.");
+            query = query.Where(p => p.IdPersona == coordinador ||
+                db.Matriculas.Any(m => m.EstudianteId == p.IdPersona &&
+                    db.Autorizaciones.Any(a => a.CoordinadorId == coordinador && a.ProgramaId == m.ProgramaId &&
+                        a.FechaInicio <= fecha && (a.FechaFin == null || a.FechaFin >= fecha))) ||
+                (db.Coordinadores.Any(c => c.IdCoordinador == p.IdPersona) && db.Autorizaciones.Any(otra => otra.CoordinadorId == p.IdPersona &&
+                    otra.FechaInicio <= fecha && (otra.FechaFin == null || otra.FechaFin >= fecha) &&
+                    db.Autorizaciones.Any(propia => propia.CoordinadorId == coordinador && propia.ProgramaId == otra.ProgramaId &&
+                        propia.FechaInicio <= fecha && (propia.FechaFin == null || propia.FechaFin >= fecha)))));
+        }
         if (!string.IsNullOrWhiteSpace(filter.Nombre))
         {
             string name = filter.Nombre.Trim();

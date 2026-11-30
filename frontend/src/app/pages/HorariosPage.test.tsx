@@ -8,7 +8,9 @@ import { HorariosPage } from "./HorariosPage";
 const mocks = vi.hoisted(() => ({
   cargarCatalogos: vi.fn(),
   listarHorarios: vi.fn(),
+  sesion: vi.fn(),
 }));
+vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
 
 vi.mock("../../api/catalogos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/catalogos")>()),
@@ -53,6 +55,10 @@ describe("HorariosPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.cargarCatalogos.mockResolvedValue(catalogos);
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { rol: "coordinador", personaId: "c1" },
+    });
   });
 
   it("muestra la carga y después los horarios con su estado GENERADO", async () => {
@@ -78,6 +84,18 @@ describe("HorariosPage", () => {
     expect(
       await screen.findByText("No hay horarios que coincidan con los filtros."),
     ).toBeInTheDocument();
+  });
+
+  it("no muestra creación de horarios al jefe de departamento", async () => {
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { rol: "jefeDepartamento", personaId: "j1" },
+    });
+    mocks.listarHorarios.mockResolvedValue(pagina([horario]));
+    renderPagina();
+
+    await screen.findByRole("row", { name: /2026-2027/ });
+    expect(screen.queryByRole("link", { name: "+ Nuevo horario" })).not.toBeInTheDocument();
   });
 
   it("muestra el error de la API y permite reintentar", async () => {

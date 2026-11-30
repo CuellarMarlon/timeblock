@@ -8,6 +8,7 @@ import { useApiQuery } from "../../api/useApiQuery";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { QueryContent } from "../components/QueryContent";
 import { SelectField } from "../components/SelectField";
+import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -33,7 +34,11 @@ export function HorarioForm({ catalogos }: HorarioFormProps) {
   const navigate = useNavigate();
   const [programaId, setProgramaId] = useState("");
   const [periodoAcademico, setPeriodoAcademico] = useState("");
-  const [coordinadorId, setCoordinadorId] = useState("");
+  const sesion = useSesionActual();
+  const coordinadorId =
+    sesion.status === "success" && sesion.data.rol === "coordinador"
+      ? (sesion.data.personaId ?? "")
+      : "";
   const [seleccion, setSeleccion] = useState<Seleccion>({});
   const [errores, setErrores] = useState<Errores>({});
   const [intentado, setIntentado] = useState(false);
@@ -120,16 +125,11 @@ export function HorarioForm({ catalogos }: HorarioFormProps) {
         )}
       </div>
 
-      <SelectField
-        label="Coordinador"
-        placeholder="Selecciona un coordinador"
-        value={coordinadorId}
-        options={catalogos.coordinadores
-          .filter((c) => c.activo !== false)
-          .map((c) => ({ value: c.id, label: c.nombre }))}
-        error={errores.coordinadorId}
-        onChange={setCoordinadorId}
-      />
+      <p>
+        Coordinador:{" "}
+        <strong>{sesion.status === "success" ? sesion.data.nombre : "Cargando sesión…"}</strong>
+      </p>
+      {errores.coordinadorId && <p className="field-error">{errores.coordinadorId}</p>}
 
       <fieldset className="fieldset--plano">
         <legend>Bloques y fechas</legend>
@@ -152,13 +152,14 @@ export function HorarioForm({ catalogos }: HorarioFormProps) {
         )}
       </fieldset>
 
+      {sesion.status === "error" && <ErrorMessage error={sesion.error} onRetry={sesion.reload} />}
       {crear.state.status === "error" && <ErrorMessage error={crear.state.error} />}
 
       <div className="form-actions">
         <Link className="btn" to="/horarios">
           Cancelar
         </Link>
-        <button type="submit" className="btn btn-primary" disabled={enviando}>
+        <button type="submit" className="btn btn-primary" disabled={enviando || !coordinadorId}>
           {enviando ? "Guardando…" : "Crear horario"}
         </button>
       </div>

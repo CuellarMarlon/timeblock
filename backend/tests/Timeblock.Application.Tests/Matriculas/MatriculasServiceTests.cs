@@ -249,7 +249,8 @@ public sealed class MatriculasServiceTests
         public Task<PagedResult<Matricula>> ListarPorEstudianteAsync(Guid estudianteId, PageRequest page, CancellationToken ct) =>
             Paginar(Matriculas.Where(m => m.EstudianteId == estudianteId).ToList(), page);
 
-        public Task<PagedResult<Matricula>> ListarAsync(Guid? estudianteId, Guid? programaId, PageRequest page, CancellationToken ct) =>
+        public Task<PagedResult<Matricula>> ListarAsync(Guid? estudianteId, Guid? programaId, PageRequest page, CancellationToken ct,
+            Guid? coordinadorConAcceso = null, DateOnly? vigenteEn = null) =>
             Paginar(Matriculas.Where(m => (!estudianteId.HasValue || m.EstudianteId == estudianteId)
                 && (!programaId.HasValue || m.ProgramaId == programaId))
                 .OrderBy(m => m.EstudianteId).ThenBy(m => m.ProgramaId).ToList(), page);

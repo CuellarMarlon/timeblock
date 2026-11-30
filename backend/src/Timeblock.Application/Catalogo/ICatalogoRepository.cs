@@ -8,7 +8,8 @@ public interface ICatalogoRepository
     Task AgregarProgramaAsync(ProgramaAcademico programa, CancellationToken cancellationToken);
     Task<ProgramaAcademico?> ObtenerProgramaAsync(Guid programaId, CancellationToken cancellationToken);
     Task<PagedResult<ProgramaAcademico>> ListarProgramasAsync(
-        string? nombre, PageRequest page, CancellationToken cancellationToken);
+        string? nombre, PageRequest page, CancellationToken cancellationToken,
+        Guid? coordinadorConAcceso = null, DateOnly? vigenteEn = null);
     Task GuardarProgramaAsync(CancellationToken cancellationToken);
     Task<bool> EliminarProgramaAsync(Guid programaId, CancellationToken cancellationToken);
 

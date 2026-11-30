@@ -73,6 +73,15 @@ public sealed class BloqueRepository(TimeblockDbContext db) : IBloqueRepository
             .AsNoTracking()
             .Include(bloque => bloque.Programas);
 
+        if (filter.CoordinadorConAcceso is { } coordinador)
+        {
+            DateOnly fecha = filter.VigenteEn ?? throw new InvalidOperationException("La fecha de autorización es obligatoria.");
+            consulta = consulta.Where(bloque => bloque.CoordinadorCreadorId == coordinador ||
+                bloque.Programas.Any(bp => db.Autorizaciones.Any(a =>
+                    a.CoordinadorId == coordinador && a.ProgramaId == bp.ProgramaId &&
+                    a.FechaInicio <= fecha && (a.FechaFin == null || a.FechaFin >= fecha))));
+        }
+
         if (filter.ProgramaId is { } programaId)
         {
             consulta = consulta.Where(bloque =>

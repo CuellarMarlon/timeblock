@@ -247,6 +247,40 @@ Para aplicar la migración M4 a la base configurada:
 dotnet ef database update --project backend/src/Timeblock.Infrastructure/Timeblock.Infrastructure.csproj --startup-project backend/src/Timeblock.Api/Timeblock.Api.csproj
 ```
 
+### Cuenta administrativa inicial
+
+Con PostgreSQL configurado y las migraciones aplicadas, se puede crear la
+cuenta administrativa independiente desde la raíz del proyecto. En Bash:
+
+```bash
+export TIMEBLOCK_ADMIN_USUARIO="admin"
+read -r -s -p "Contraseña inicial: " TIMEBLOCK_ADMIN_CONTRASENA
+export TIMEBLOCK_ADMIN_CONTRASENA
+dotnet run --project backend/src/Timeblock.Api/Timeblock.Api.csproj --launch-profile http -- admin-inicializar
+unset TIMEBLOCK_ADMIN_USUARIO TIMEBLOCK_ADMIN_CONTRASENA
+```
+
+Introduce la contraseña cuando se solicite; no se muestra en pantalla ni es un
+argumento del comando. El perfil `http` carga la configuración de desarrollo,
+incluidos los User Secrets de la cadena de conexión. El comando no inicia el
+servidor HTTP. Si ya existe una administradora, informa de ello y no cambia sus
+datos ni su contraseña.
+
+Para recuperar su acceso, indica una nueva contraseña de la misma forma:
+
+```bash
+read -r -s -p "Nueva contraseña: " TIMEBLOCK_ADMIN_CONTRASENA
+export TIMEBLOCK_ADMIN_CONTRASENA
+dotnet run --project backend/src/Timeblock.Api/Timeblock.Api.csproj --launch-profile http -- admin-recuperar
+unset TIMEBLOCK_ADMIN_CONTRASENA
+```
+
+La recuperación conserva el usuario, cambia el hash, reactiva la cuenta si
+estaba inactiva y cambia su versión de seguridad. Las sesiones anteriores se
+rechazan en la siguiente petición. Si no existe una administradora, la
+recuperación da error; no crea otra cuenta. El contrato de inicio y cierre de
+sesión está en [Sesión](docs/api/endpoints/sesion.md).
+
 ### Decisiones de esquema M4
 
 - `ESQUEMA_LLAVE` (R16) se crea físicamente con sus nueve columnas obligatorias
@@ -268,6 +302,10 @@ dotnet ef database update --project backend/src/Timeblock.Infrastructure/Timeblo
   `INSERT … ON CONFLICT DO NOTHING` y en la misma transacción que el resto de
   los cambios. Dos guardados simultáneos con la misma fecha nueva no fallan, y
   si el guardado se rechaza la fecha tampoco queda.
+- Las imparticiones completas no pueden solaparse en la misma aula y fecha
+  (RII04) ni dentro del mismo horario. Lo garantizan dos restricciones de
+  exclusión con la extensión `btree_gist`, también ante altas simultáneas; los
+  intervalos contiguos se permiten.
 
 ### Pruebas PostgreSQL de Infrastructure
 

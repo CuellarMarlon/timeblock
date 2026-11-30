@@ -23,6 +23,7 @@ public static class CorsConfiguration
                 .WithOrigins(origenes)
                 .AllowAnyHeader()
                 .AllowAnyMethod()
+                .AllowCredentials()
                 // Las respuestas 201 indican el recurso creado en Location.
                 .WithExposedHeaders("Location")));
 

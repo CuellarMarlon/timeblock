@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Timeblock.Api.Tests.Support;
+using Timeblock.Api.Authentication;
 using Timeblock.Application.Bloques;
 using Timeblock.Application.Tests.Bloques;
 using Timeblock.Domain.Bloques;
@@ -31,7 +32,10 @@ public sealed class BloquesEndpointsTests : IClassFixture<TimeblockApiFactory>
 
     private HttpClient CrearCliente() =>
         _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-                services.Replace(ServiceDescriptor.Scoped<IBloqueRepository>(_ => _repositorio))))
+        {
+            services.Replace(ServiceDescriptor.Scoped<IBloqueRepository>(_ => _repositorio));
+            services.Replace(ServiceDescriptor.Scoped<IActorActual>(_ => new ActorDePrueba(_coordinador)));
+        }))
             .CreateClient();
 
     [Fact]
@@ -274,14 +278,14 @@ public sealed class BloquesEndpointsTests : IClassFixture<TimeblockApiFactory>
     }
 
     [Fact]
-    public async Task Crear_CoordinadorInexistente_Responde404()
+    public async Task Crear_ComoOtroCoordinador_Responde403()
     {
         using HttpClient cliente = CrearCliente();
 
         using HttpResponseMessage respuesta = await cliente.PostAsync(
             "/api/bloques", RespuestaExtensions.Json(CuerpoCrear(coordinadorId: Guid.NewGuid())));
 
-        AssertProblema(respuesta, HttpStatusCode.NotFound);
+        AssertProblema(respuesta, HttpStatusCode.Forbidden);
     }
 
     [Fact]
