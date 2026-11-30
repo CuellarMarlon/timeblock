@@ -2,7 +2,7 @@
 
 Este documento recoge los acuerdos de la [issue #67](https://github.com/CuellarMarlon/timeblock/issues/67). Se basan en el [diseño de la base de datos](../Diseño%20de%20la%20Base%20de%20Datos.pdf), especialmente en RF21, RF25–RF34, RF45 y RII01–RII08.
 
-Son reglas para implementar en M6, no una descripción de funcionalidades que ya estén terminadas. En M4 existen personas, perfiles y autorizaciones de coordinadores, pero la API todavía no comprueba quién envía cada solicitud. Por ejemplo, al crear un horario comprueba la autorización del `coordinadorId` recibido, pero no verifica que ese coordinador sea el usuario conectado.
+La autenticación de #83 y los permisos de los módulos existentes de #85 se describen en el [contrato de la API](../api/contrato-api.md). Las funciones de M6 que todavía no existen, como asistencia y solicitudes, deberán implementar estos mismos acuerdos al desarrollarse.
 
 ## Cuentas e inicio de sesión
 
@@ -94,7 +94,7 @@ Cuando vence o se retira una autorización, el coordinador pierde el acceso que 
 
 ## Trabajo posterior
 
-- Implementar las cuentas, el inicio y cierre de sesión, la recuperación de la cuenta administrativa y las comprobaciones de permisos en backend y frontend. Definir la duración de inactividad y los detalles técnicos de sesión durante la implementación.
+- Mantener las comprobaciones de permisos al implementar las funciones restantes y sus pantallas. El inicio y cierre de sesión, las cuentas y la recuperación de la administradora se implementaron en #83.
 - Actualizar el contrato de la API y los endpoints existentes cuando se aplique la identidad autenticada. El contrato de M4 describe el comportamiento anterior y no debe interpretarse como una protección ya implementada.
 - Implementar el ciclo de estados, validación, revisión y asignación recogido en las [reglas de horarios de #71](reglas-negocio-m6.md).
 - Planificar y distribuir las tareas de M6 en [#69](https://github.com/CuellarMarlon/timeblock/issues/69). La concurrencia de RII01 se trata en [#77](https://github.com/CuellarMarlon/timeblock/issues/77); RII02 deberá protegerse al implementar la validación.

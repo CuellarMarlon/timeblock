@@ -15,6 +15,7 @@ import { FilterSelect } from "../components/FilterSelect";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { SuccessMessage } from "../components/SuccessMessage";
+import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -25,6 +26,7 @@ const PAGE_SIZE = 20;
 export function BloquesPage() {
   const headingId = useId();
   const aviso = (useLocation().state as { aviso?: string } | null)?.aviso;
+  const sesion = useSesionActual();
   const [filtros, setFiltros] = useState<FiltrosBloques>({});
   const [page, setPage] = useState(1);
 
@@ -50,9 +52,11 @@ export function BloquesPage() {
           <h1 id={headingId}>Bloques de contenido</h1>
           <p>Gestión y clasificación de los bloques de contenido a impartir.</p>
         </div>
-        <Link className="btn btn-primary" to="/bloques/nuevo">
-          + Nuevo bloque
-        </Link>
+        {sesion.status === "success" && sesion.data.rol === "coordinador" && (
+          <Link className="btn btn-primary" to="/bloques/nuevo">
+            + Nuevo bloque
+          </Link>
+        )}
       </header>
 
       {aviso && <SuccessMessage message={aviso} />}
@@ -144,13 +148,16 @@ export function BloquesPage() {
                         : "Sin programas"}
                     </td>
                     <td className="cell-actions">
-                      <Link
-                        className="btn-icon"
-                        to={`/bloques/${bloque.id}/editar`}
-                        aria-label={`Editar ${bloque.descripcion}`}
-                      >
-                        ✎
-                      </Link>
+                      {sesion.status === "success" &&
+                        sesion.data.personaId === bloque.coordinadorId && (
+                          <Link
+                            className="btn-icon"
+                            to={`/bloques/${bloque.id}/editar`}
+                            aria-label={`Editar ${bloque.descripcion}`}
+                          >
+                            ✎
+                          </Link>
+                        )}
                     </td>
                   </tr>
                 ))}

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Timeblock.Api.Contracts.Aulas;
 using Timeblock.Api.Contracts.Common;
@@ -10,17 +11,13 @@ namespace Timeblock.Api.Controllers;
 /// <summary>
 /// Catálogo de aulas (M6-06). Contrato: <c>docs/api/endpoints/aulas.md</c>.
 /// </summary>
-/// <remarks>
-/// Pendiente de #84: aún no existen cuentas ni sesión, así que estos
-/// endpoints no comprueban permisos. Cuando existan, crear y editar serán de
-/// administrador y consultar, de cualquier usuario con sesión (401 y 403 según
-/// el contrato).
-/// </remarks>
 [ApiController]
+[Authorize]
 [Route("api/aulas")]
 public sealed class AulasController(AulasService aulas) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType<AulaResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<AulaResponse>> Crear(
@@ -62,6 +59,7 @@ public sealed class AulasController(AulasService aulas) : ControllerBase
         Ok(AulaResponse.FromDomain(await aulas.ObtenerAsync(aulaId, ct)));
 
     [HttpPut("{aulaId:guid}")]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType<AulaResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

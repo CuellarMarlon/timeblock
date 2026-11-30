@@ -5,4 +5,6 @@ namespace Timeblock.Application.Horarios;
 public sealed record HorarioFilter(
     Guid? ProgramaId = null,
     string? PeriodoAcademico = null,
-    EstadoHorario? Estado = null);
+    EstadoHorario? Estado = null,
+    Guid? CoordinadorConAcceso = null,
+    DateOnly? VigenteEn = null);

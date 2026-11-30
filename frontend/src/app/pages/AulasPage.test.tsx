@@ -151,11 +151,12 @@ describe("AulasPage", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("mantiene las acciones mientras el servidor no tenga el endpoint de sesión", async () => {
+  it("no muestra acciones si no se puede comprobar la sesión", async () => {
     mocks.obtenerSesion.mockRejectedValue(new ApiError(404));
     mocks.listarAulas.mockResolvedValue(pagina([aula]));
     renderPagina();
 
-    expect(await screen.findByRole("link", { name: "+ Nueva aula" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "+ Nueva aula" })).not.toBeInTheDocument();
   });
 });

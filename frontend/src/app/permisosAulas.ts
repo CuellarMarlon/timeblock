@@ -31,9 +31,5 @@ export function usePermisosAulas(): PermisosAulas {
     return { cargando: false, sinSesion: true, puedeConsultar: false, puedeGestionar: false };
   }
 
-  if (estado === 404) {
-    return { cargando: false, sinSesion: false, puedeConsultar: true, puedeGestionar: true };
-  }
-
-  return { cargando: false, sinSesion: false, puedeConsultar: true, puedeGestionar: false };
+  return { cargando: false, sinSesion: false, puedeConsultar: false, puedeGestionar: false };
 }

@@ -18,6 +18,12 @@ vi.mock("../../api/bloques", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/bloques")>()),
   crearBloque: mocks.crearBloque,
 }));
+vi.mock("../useSesionActual", () => ({
+  useSesionActual: () => ({
+    status: "success",
+    data: { rol: "coordinador", personaId: "c1", nombre: "Ana Pérez" },
+  }),
+}));
 
 const catalogos = {
   programas: [{ id: "p1", nombre: "Ingeniería Informática", planEstudio: "2024" }],
@@ -41,7 +47,7 @@ async function rellenarFormulario(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(screen.getByLabelText("Asignatura"), "a1");
   await user.selectOptions(screen.getByLabelText("Tipo de actividad"), "teoria");
   await user.selectOptions(screen.getByLabelText("Complejidad"), "medio");
-  await user.selectOptions(screen.getByLabelText("Coordinador creador"), "c1");
+  expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
 }
 
 describe("BloqueNuevoPage", () => {

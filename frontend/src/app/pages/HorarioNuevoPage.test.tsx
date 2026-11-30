@@ -23,6 +23,12 @@ vi.mock("../../api/horarios", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/horarios")>()),
   crearHorario: mocks.crearHorario,
 }));
+vi.mock("../useSesionActual", () => ({
+  useSesionActual: () => ({
+    status: "success",
+    data: { rol: "coordinador", personaId: "c1", nombre: "Ana Pérez" },
+  }),
+}));
 
 const catalogos = {
   programas: [{ id: "p1", nombre: "Ingeniería Informática", planEstudio: "2024" }],
@@ -55,7 +61,7 @@ function renderPagina() {
 async function rellenarCabecera(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(await screen.findByLabelText("Programa"), "p1");
   await user.type(screen.getByLabelText("Periodo académico"), "2026-2027");
-  await user.selectOptions(screen.getByLabelText("Coordinador"), "c1");
+  expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
   await screen.findByLabelText("Incluir Derivadas");
 }
 
@@ -114,7 +120,6 @@ describe("HorarioNuevoPage", () => {
 
     expect(screen.getByText("Selecciona un programa.")).toBeInTheDocument();
     expect(screen.getByText("El periodo académico es obligatorio.")).toBeInTheDocument();
-    expect(screen.getByText("Selecciona el coordinador.")).toBeInTheDocument();
     expect(screen.getByText("Selecciona al menos un bloque.")).toBeInTheDocument();
     expect(mocks.crearHorario).not.toHaveBeenCalled();
   });

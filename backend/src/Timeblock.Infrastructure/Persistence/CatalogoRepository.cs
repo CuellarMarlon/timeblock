@@ -19,9 +19,17 @@ public sealed class CatalogoRepository(TimeblockDbContext db) : ICatalogoReposit
         db.Programas.SingleOrDefaultAsync(x => x.Id == id, ct);
 
     public async Task<PagedResult<ProgramaAcademico>> ListarProgramasAsync(
-        string? nombre, PageRequest page, CancellationToken ct)
+        string? nombre, PageRequest page, CancellationToken ct,
+        Guid? coordinadorConAcceso = null, DateOnly? vigenteEn = null)
     {
         IQueryable<ProgramaAcademico> query = db.Programas.AsNoTracking();
+        if (coordinadorConAcceso is { } coordinador)
+        {
+            DateOnly fecha = vigenteEn ?? throw new InvalidOperationException("La fecha de autorización es obligatoria.");
+            query = query.Where(programa => db.Autorizaciones.Any(a =>
+                a.CoordinadorId == coordinador && a.ProgramaId == programa.Id &&
+                a.FechaInicio <= fecha && (a.FechaFin == null || a.FechaFin >= fecha)));
+        }
         if (!string.IsNullOrWhiteSpace(nombre))
         {
             string pattern = $"%{EscapeLike(nombre.Trim())}%";

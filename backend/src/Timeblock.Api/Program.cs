@@ -11,6 +11,7 @@ using Timeblock.Application.Bloques;
 using Timeblock.Application.Horarios;
 using Timeblock.Application.Matriculas;
 using Timeblock.Application.Personas;
+using Timeblock.Application.Seguridad;
 using Timeblock.Infrastructure.Persistence;
 using Timeblock.Infrastructure.Seguridad;
 
@@ -33,6 +34,9 @@ builder.Services.AddDbContext<TimeblockDbContext>(options =>
 
 builder.Services.AddScoped<ICuentaRepository, CuentaRepository>();
 builder.Services.AddScoped<IContrasenas, Contrasenas>();
+builder.Services.AddScoped<IAccesoRepository, AccesoRepository>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IActorActual, ActorActual>();
 builder.Services.AddScoped<ICatalogoRepository, CatalogoRepository>();
 builder.Services.AddScoped<IAulaRepository, AulaRepository>();
 builder.Services.AddScoped<IBloqueRepository, BloqueRepository>();

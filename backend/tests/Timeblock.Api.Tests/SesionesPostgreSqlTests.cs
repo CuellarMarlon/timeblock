@@ -45,7 +45,7 @@ public sealed class SesionesPostgreSqlTests
                 await preparar.SaveChangesAsync();
             }
 
-            using var factory = new TimeblockApiFactory();
+            using var factory = TimeblockApiFactory.ConSesionReal();
             using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<TimeblockDbContext>();

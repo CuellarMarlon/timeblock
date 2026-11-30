@@ -131,6 +131,14 @@ public sealed class HorarioRepository(TimeblockDbContext db) : IHorarioRepositor
             .AsNoTracking()
             .Include(horario => horario.Bloques);
 
+        if (filter.CoordinadorConAcceso is { } coordinador)
+        {
+            DateOnly fecha = filter.VigenteEn ?? throw new InvalidOperationException("La fecha de autorización es obligatoria.");
+            consulta = consulta.Where(horario => db.Autorizaciones.Any(a =>
+                a.CoordinadorId == coordinador && a.ProgramaId == horario.ProgramaId &&
+                a.FechaInicio <= fecha && (a.FechaFin == null || a.FechaFin >= fecha)));
+        }
+
         if (filter.ProgramaId is { } programaId)
         {
             consulta = consulta.Where(horario => horario.ProgramaId == programaId);

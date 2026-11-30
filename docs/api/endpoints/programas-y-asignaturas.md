@@ -1,7 +1,9 @@
 # Programas académicos y asignaturas
 
-**Requisitos relacionados:** RF05–RF06, RI05–RI06, RI08.  
+**Requisitos relacionados:** RF05–RF06, RI05–RI06.
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).
+
+Se requiere sesión. El administrador gestiona el catálogo; coordinadores y jefes pueden consultarlo. El listado de programas de un coordinador se limita a los programas que atiende antes de paginar; una consulta directa o de asignaturas de otro programa responde `403`. El estudiante no tiene acceso general al catálogo.
 
 ## Programas académicos
 
