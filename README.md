@@ -295,6 +295,9 @@ sesión está en [Sesión](docs/api/endpoints/sesion.md).
 - En `BLOQUE_EN_HORARIO`, la fecha es obligatoria; hora, periodo de impartición
   y aula son nulos en M4, o se informan juntos con horas válidas cuando exista
   una impartición completa.
+- Un bloque incluido en algún horario conserva su asignatura, tipo de actividad
+  y complejidad, que interpretan esos horarios y sus reportes; un trigger lo
+  impide también ante altas simultáneas. La descripción puede corregirse.
 - Las fechas que se referencian se dan de alta en `FECHA` al guardar, con
   `INSERT … ON CONFLICT DO NOTHING` y en la misma transacción que el resto de
   los cambios. Dos guardados simultáneos con la misma fecha nueva no fallan, y

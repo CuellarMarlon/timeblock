@@ -108,6 +108,12 @@ public sealed class FakeBloqueRepository : IBloqueRepository
         return Task.FromResult(Bloques.FirstOrDefault(bloque => bloque.Id == bloqueId));
     }
 
+    public Task<bool> SeUtilizaEnHorariosAsync(Guid bloqueId, CancellationToken ct)
+    {
+        Consultas++;
+        return Task.FromResult(RelacionesEnHorarios.Any(relacion => relacion.BloqueId == bloqueId));
+    }
+
     public Task<PagedResult<BloqueContenido>> ListarAsync(
         BloqueFilter filter,
         PageRequest page,
