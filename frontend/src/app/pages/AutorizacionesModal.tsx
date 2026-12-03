@@ -182,7 +182,7 @@ export function AutorizacionesModal({ coordinador, onClose }: AutorizacionesModa
                           <button
                             type="button"
                             className="btn-icon"
-                            aria-label={`Editar autorización de ${nombrePrograma(a.programaId)}`}
+                            aria-label={`Editar autorización de ${nombrePrograma(a.programaId)} desde ${a.fechaInicio}`}
                             onClick={() => {
                               setNotice(null);
                               setEditor({ autorizacion: a });

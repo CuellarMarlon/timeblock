@@ -242,8 +242,7 @@ public sealed class SesionesEndpointsTests
         public Task<bool> EliminarAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<AutorizacionCoordinador>> ListarAutorizacionesAsync(Guid id, AutorizacionFilter filter, CancellationToken ct) => throw new NotSupportedException();
         public Task AgregarAutorizacionAsync(AutorizacionCoordinador autorizacion, CancellationToken ct) => throw new NotSupportedException();
-        public Task<AutorizacionCoordinador?> ObtenerAutorizacionAsync(Guid id, Guid programa, DateOnly inicio, CancellationToken ct) => throw new NotSupportedException();
-        public Task GuardarAutorizacionAsync(AutorizacionCoordinador autorizacion, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> EliminarAutorizacionAsync(Guid id, Guid programa, DateOnly inicio, CancellationToken ct) => throw new NotSupportedException();
+        public Task<AutorizacionCoordinador> CambiarAutorizacionPorDiaAsync(Guid id, Guid programa, DateOnly inicio, DateOnly hoy, DateOnly? fin, bool generar, bool validar, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> EliminarAutorizacionAsync(Guid id, Guid programa, DateOnly inicio, DateOnly hoy, CancellationToken ct) => throw new NotSupportedException();
     }
 }
