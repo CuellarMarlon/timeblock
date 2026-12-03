@@ -58,6 +58,11 @@ export function AppLayout() {
                 <NavLink to="/aulas">Aulas</NavLink>
               </li>
             )}
+            {rol && (
+              <li>
+                <NavLink to="/disponibilidad">Disponibilidad</NavLink>
+              </li>
+            )}
           </ul>
         </nav>
 
