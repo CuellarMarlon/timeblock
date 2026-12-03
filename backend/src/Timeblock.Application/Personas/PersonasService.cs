@@ -4,7 +4,7 @@ using Timeblock.Domain.Personas;
 
 namespace Timeblock.Application.Personas;
 
-public sealed class PersonasService(IPersonaRepository personas)
+public sealed class PersonasService(IPersonaRepository personas, TimeProvider? reloj = null)
 {
     public async Task<Persona> CrearAsync(CrearPersonaCommand command, CancellationToken ct)
     {
@@ -109,12 +109,20 @@ public sealed class PersonasService(IPersonaRepository personas)
         Guid coordinadorId, Guid programaId, DateOnly fechaInicio, DateOnly? fechaFin,
         bool puedeGenerar, bool puedeValidar, CancellationToken ct)
     {
-        var autorizacion = await personas.ObtenerAutorizacionAsync(coordinadorId, programaId, fechaInicio, ct)
-            ?? throw new ResourceNotFoundException("No existe la autorización indicada.");
-        try { autorizacion.Actualizar(fechaFin, puedeGenerar, puedeValidar); }
-        catch (DomainException ex) { throw new InvalidRequestException(ex.Message, ex); }
-        await personas.GuardarAutorizacionAsync(autorizacion, ct);
-        return autorizacion;
+        DateOnly hoy = DateOnly.FromDateTime((reloj ?? TimeProvider.System).GetUtcNow().UtcDateTime);
+        try
+        {
+            return await personas.CambiarAutorizacionPorDiaAsync(
+                coordinadorId, programaId, fechaInicio, hoy, fechaFin, puedeGenerar, puedeValidar, ct);
+        }
+        catch (DomainException ex) when (ex.Tipo == TipoErrorDominio.Conflicto)
+        {
+            throw new ResourceConflictException(ex.Message, ex);
+        }
+        catch (DomainException ex)
+        {
+            throw new InvalidRequestException(ex.Message, ex);
+        }
     }
 
     public async Task EliminarAutorizacionAsync(Guid coordinadorId, Guid programaId, DateOnly fechaInicio, CancellationToken ct)
@@ -122,7 +130,8 @@ public sealed class PersonasService(IPersonaRepository personas)
         if (coordinadorId == Guid.Empty || programaId == Guid.Empty)
             throw new InvalidRequestException("Los identificadores de coordinador y programa deben ser válidos.");
 
-        if (!await personas.EliminarAutorizacionAsync(coordinadorId, programaId, fechaInicio, ct))
+        DateOnly hoy = DateOnly.FromDateTime((reloj ?? TimeProvider.System).GetUtcNow().UtcDateTime);
+        if (!await personas.EliminarAutorizacionAsync(coordinadorId, programaId, fechaInicio, hoy, ct))
             throw new ResourceNotFoundException("No existe la autorización indicada.");
     }
 

@@ -14,8 +14,9 @@ public interface IPersonaRepository
     Task<IReadOnlyList<AutorizacionCoordinador>> ListarAutorizacionesAsync(
         Guid coordinadorId, AutorizacionFilter filter, CancellationToken cancellationToken);
     Task AgregarAutorizacionAsync(AutorizacionCoordinador autorizacion, CancellationToken cancellationToken);
-    Task<AutorizacionCoordinador?> ObtenerAutorizacionAsync(
-        Guid coordinadorId, Guid programaId, DateOnly fechaInicio, CancellationToken cancellationToken);
-    Task GuardarAutorizacionAsync(AutorizacionCoordinador autorizacion, CancellationToken cancellationToken);
-    Task<bool> EliminarAutorizacionAsync(Guid coordinadorId, Guid programaId, DateOnly fechaInicio, CancellationToken cancellationToken);
+    Task<AutorizacionCoordinador> CambiarAutorizacionPorDiaAsync(
+        Guid coordinadorId, Guid programaId, DateOnly fechaInicio, DateOnly hoy, DateOnly? fechaFin,
+        bool puedeGenerar, bool puedeValidar, CancellationToken cancellationToken);
+    Task<bool> EliminarAutorizacionAsync(Guid coordinadorId, Guid programaId, DateOnly fechaInicio,
+        DateOnly hoy, CancellationToken cancellationToken);
 }
