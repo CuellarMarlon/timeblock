@@ -27,6 +27,9 @@ public interface IBloqueRepository
 
     Task<BloqueContenido?> ObtenerAsync(Guid bloqueId, CancellationToken cancellationToken);
 
+    /// <summary>Indica si el bloque forma parte de algún horario.</summary>
+    Task<bool> SeUtilizaEnHorariosAsync(Guid bloqueId, CancellationToken cancellationToken);
+
     Task<PagedResult<BloqueContenido>> ListarAsync(
         BloqueFilter filter,
         PageRequest page,
