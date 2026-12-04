@@ -17,9 +17,10 @@ import { PersonasPage } from "./pages/PersonasPage";
 import { ProgramasPage } from "./pages/ProgramasPage";
 import { CuentasPage } from "./pages/CuentasPage";
 import { DisponibilidadPage } from "./pages/DisponibilidadPage";
-
+import { LoginPage } from "./pages/LoginPage";
 /** Definición de rutas de la aplicación. Se exporta para poder probarla. */
 export const routes: RouteObject[] = [
+  { path: "/login", element: <LoginPage /> },
   {
     path: "/",
     element: <AppLayout />,

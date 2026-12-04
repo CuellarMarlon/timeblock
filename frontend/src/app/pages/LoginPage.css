@@ -1,0 +1,18 @@
+/* Pantalla de acceso: tarjeta centrada, sin barra lateral. */
+.login {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+.login__card {
+  width: 100%;
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  box-sizing: border-box;
+}
