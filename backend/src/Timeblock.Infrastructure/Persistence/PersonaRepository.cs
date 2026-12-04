@@ -1,13 +1,37 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timeblock.Application.Common.Exceptions;
+using Timeblock.Application.Cuentas;
 using Timeblock.Application.Personas;
+using Timeblock.Domain.Cuentas;
 using Timeblock.Domain.Personas;
 
 namespace Timeblock.Infrastructure.Persistence;
 
-public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepository
+public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepository, IPanelCuentasRepository
 {
+    public async Task<PagedResult<CuentaResumen>> ListarAsync(Guid? personaId, int page, int pageSize, CancellationToken ct)
+    {
+        IQueryable<Cuenta> query = db.Cuentas.AsNoTracking();
+        if (personaId.HasValue) query = query.Where(c => c.PersonaId == personaId.Value);
+        int total = await query.CountAsync(ct);
+        var items = await query.OrderBy(c => c.Usuario).ThenBy(c => c.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(c => new CuentaResumen(c.Id, c.Usuario, c.PersonaId, c.Activa, c.PersonaId == null))
+            .ToListAsync(ct);
+        return new PagedResult<CuentaResumen>(items, page, pageSize, total);
+    }
+
+    public async Task AgregarPersonaYCuentaAsync(Persona persona, Cuenta cuenta, CancellationToken ct)
+    {
+        PersonaPersistenceRows rows = PersonaPersistenceMapper.ToRows(persona);
+        db.Personas.Add(rows.Persona);
+        AddProfile(rows);
+        db.Cuentas.Add(cuenta);
+        // EF Core envuelve el SaveChanges en una transacción y ordena las claves foráneas.
+        await SaveWithConflictTranslationAsync(ct);
+    }
+
     public Task<bool> ExisteCoordinadorAsync(Guid id, CancellationToken ct) =>
         db.Coordinadores.AnyAsync(x => x.IdCoordinador == id, ct);
 

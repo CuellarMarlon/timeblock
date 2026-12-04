@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timeblock.Application.Common.Exceptions;
 using Timeblock.Application.Cuentas;
+using Timeblock.Application.Personas;
 using Timeblock.Domain.Cuentas;
 using Timeblock.Domain.Personas;
 using Timeblock.Infrastructure.Persistence;
@@ -11,6 +12,43 @@ namespace Timeblock.Infrastructure.Tests;
 
 public sealed class CuentaRepositoryIntegrationTests
 {
+    [PostgreSqlFact]
+    public async Task Panel_AltaConjuntaYListado_SonAtomicosYFiltranAntesDePaginar()
+    {
+        var options = new DbContextOptionsBuilder<TimeblockDbContext>()
+            .UseNpgsql(Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CONNECTION")!).Options;
+        await using var db = new TimeblockDbContext(options);
+        await db.Database.MigrateAsync();
+        await using var transaccion = await db.Database.BeginTransactionAsync();
+        var repo = new PersonaRepository(db);
+        var cuentas = new CuentaRepository(db);
+        var hasher = new Contrasenas();
+        var panel = new PanelCuentasService(repo, cuentas, new PersonasService(repo), hasher);
+        string usuario = $"panel-{Guid.NewGuid():N}";
+        var command = new CrearPersonaCommand("Ana panel", new PerfilJefeDepartamentoCrearCommand());
+
+        PersonaYCuentaCreada creada = await panel.CrearAsync(command, usuario, "clave", CancellationToken.None);
+        db.ChangeTracker.Clear();
+        Assert.NotNull(await repo.ObtenerAsync(creada.Persona.Id, CancellationToken.None));
+        Cuenta guardada = (await cuentas.ObtenerPorIdAsync(creada.Cuenta.Id, CancellationToken.None))!;
+        Assert.Equal(ResultadoVerificacionContrasena.Correcta, hasher.Verificar(guardada.HashContrasena, "clave"));
+        var pagina = await panel.ListarAsync(creada.Persona.Id, 1, 1, CancellationToken.None);
+        Assert.Equal(1, pagina.TotalItems);
+        Assert.Equal(creada.Cuenta.Id, Assert.Single(pagina.Items).Id);
+        Assert.Empty((await panel.ListarAsync(creada.Persona.Id, 2, 1, CancellationToken.None)).Items);
+        Assert.Equal(0, (await panel.ListarAsync(Guid.NewGuid(), 1, 1, CancellationToken.None)).TotalItems);
+
+        // Simula una carrera después de la comprobación del usuario en el servicio.
+        Persona otra = Persona.Crear("No debe persistirse", new PerfilJefeDepartamento());
+        Cuenta duplicada = Cuenta.CrearParaPersona(Guid.NewGuid(), usuario, hasher.GenerarHash("clave"), otra.Id);
+        await Assert.ThrowsAsync<ResourceConflictException>(() => repo.AgregarPersonaYCuentaAsync(otra, duplicada, CancellationToken.None));
+        db.ChangeTracker.Clear();
+        Assert.Null(await repo.ObtenerAsync(otra.Id, CancellationToken.None));
+        Assert.Null(await cuentas.ObtenerPorIdAsync(duplicada.Id, CancellationToken.None));
+        Assert.False(await db.JefesDepartamento.AnyAsync(p => p.IdJefeDepartamento == otra.Id));
+        await transaccion.RollbackAsync();
+    }
+
     [PostgreSqlFact]
     public async Task Administradora_InicializacionYRecuperacion_ConservanUnaCuentaEInvalidanVersion()
     {

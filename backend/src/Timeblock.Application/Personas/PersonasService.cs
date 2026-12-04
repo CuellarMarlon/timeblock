@@ -8,6 +8,14 @@ public sealed class PersonasService(IPersonaRepository personas, TimeProvider? r
 {
     public async Task<Persona> CrearAsync(CrearPersonaCommand command, CancellationToken ct)
     {
+        Persona persona = await PrepararAsync(command, ct);
+        await personas.AgregarAsync(persona, ct);
+        return persona;
+    }
+
+    /// <summary>Valida y construye una persona sin persistirla.</summary>
+    public async Task<Persona> PrepararAsync(CrearPersonaCommand command, CancellationToken ct)
+    {
         ArgumentNullException.ThrowIfNull(command);
         try
         {
@@ -18,9 +26,7 @@ public sealed class PersonasService(IPersonaRepository personas, TimeProvider? r
                 PerfilJefeDepartamentoCrearCommand => new PerfilJefeDepartamento(),
                 _ => throw new InvalidRequestException("El tipo de perfil no está soportado.")
             };
-            Persona persona = Persona.Crear(command.Nombre, perfil);
-            await personas.AgregarAsync(persona, ct);
-            return persona;
+            return Persona.Crear(command.Nombre, perfil);
         }
         catch (DomainException ex) { throw new InvalidRequestException(ex.Message, ex); }
     }
