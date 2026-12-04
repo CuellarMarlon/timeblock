@@ -109,6 +109,10 @@ export function BuscadorSelect({
         placeholder={`${searchLabel}…`}
         value={texto}
         onChange={(event) => setTexto(event.target.value)}
+        onKeyDown={(event) => {
+          // Enter en el buscador no debe enviar el formulario que lo contiene.
+          if (event.key === "Enter") event.preventDefault();
+        }}
       />
       {variant === "filter" ? (
         select

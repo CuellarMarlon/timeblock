@@ -43,6 +43,11 @@ export function AppLayout() {
                 <NavLink to="/matricula">Matrícula</NavLink>
               </li>
             )}
+            {rol === "administrador" && (
+              <li>
+                <NavLink to="/cuentas">Cuentas</NavLink>
+              </li>
+            )}
             {rol === "coordinador" && (
               <li>
                 <NavLink to="/bloques">Bloques de contenido</NavLink>
