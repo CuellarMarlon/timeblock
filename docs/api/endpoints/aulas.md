@@ -108,7 +108,7 @@ La pantalla consulta `/api/sesion` para mostrar las acciones. Si no puede compro
 - Eliminar o inactivar aulas.
 - Tipo de aula y capacidad como límite de estudiantes.
 - Asignar aulas a imparticiones y evitar solapamientos (M6-07).
-- Disponibilidad y ocupación de aulas (M6-12).
+- [Disponibilidad y ocupación de aulas y horarios](disponibilidad.md) (M6-12).
 
 ## Decisiones pendientes
 

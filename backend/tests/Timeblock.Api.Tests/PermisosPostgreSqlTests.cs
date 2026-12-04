@@ -1,4 +1,5 @@
 using System.Net;
+using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -67,6 +68,8 @@ public sealed class PermisosPostgreSqlTests
             var aOtro1 = new AutorizacionCoordinador(otroCoordinador, p1.Id, hoy.AddDays(-10), null, true, false);
             var aOtro2 = new AutorizacionCoordinador(otroCoordinador, p2.Id, hoy.AddDays(-10), null, true, false);
             var hasher = new Contrasenas();
+            Guid aulaDisponibilidad = Guid.NewGuid();
+            string edificioDisponibilidad = $"Perf-{Guid.NewGuid():N}";
             Guid horario1 = Guid.NewGuid(), horario2 = Guid.NewGuid();
             var bloque1 = BloqueContenido.Crear(Guid.NewGuid(), "Bloque visible", TipoActividad.Teoria, NivelComplejidad.Bajo, asignaturaId, otroCoordinador);
             var bloque2 = BloqueContenido.Crear(Guid.NewGuid(), "Bloque privado", TipoActividad.Practica, NivelComplejidad.Medio, asignaturaId, otroCoordinador);
@@ -104,10 +107,13 @@ public sealed class PermisosPostgreSqlTests
                 await db.SaveChangesAsync();
 
                 db.Bloques.AddRange(bloque1, bloque2, propio);
+                db.Aulas.Add(new AulaRecord { IdAula = aulaDisponibilidad, Edificio = edificioDisponibilidad, Capacidad = 30 });
+                db.Aulas.AddRange(Enumerable.Range(0, 200).Select(i => new AulaRecord
+                    { IdAula = Guid.NewGuid(), Edificio = edificioDisponibilidad, Capacidad = 50 + i }));
                 await db.SaveChangesAsync();
                 Horario h1 = Horario.Crear(horario1, DateTimeOffset.UtcNow, "2026", p1.Id, otroCoordinador, aOtro1);
                 Horario h2 = Horario.Crear(horario2, DateTimeOffset.UtcNow, "2026", p2.Id, otroCoordinador, aOtro2);
-                h1.AgregarBloque(bloque1, hoy.AddDays(1));
+                h1.AgregarBloque(bloque1, hoy.AddDays(1), new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(10, 0), aulaDisponibilidad));
                 h2.AgregarBloque(bloque2, hoy.AddDays(1));
                 db.Horarios.AddRange(h1, h2);
                 await db.SaveChangesAsync();
@@ -129,6 +135,48 @@ public sealed class PermisosPostgreSqlTests
             string coord = await EntrarAsync(cliente, "coord");
             string alumno = await EntrarAsync(cliente, "estudiante");
             string jefa = await EntrarAsync(cliente, "jefe");
+
+            // RF27: todos los perfiles consultan ocupación general sin datos personales.
+            string rutaDisponibilidad = $"/api/disponibilidad/aulas?fecha={hoy.AddDays(1):yyyy-MM-dd}&horaInicio=08:00&horaFin=10:00&edificio={edificioDisponibilidad}";
+            foreach (string cookie in new[] { admin, coord, alumno, jefa })
+            {
+                HttpResponseMessage vista = await PedirAsync(cliente, HttpMethod.Get, rutaDisponibilidad, cookie);
+                Assert.Equal(HttpStatusCode.OK, vista.StatusCode);
+                string texto = await vista.Content.ReadAsStringAsync();
+                Assert.Contains("Programa A", texto);
+                Assert.DoesNotContain("Estudiante A", texto);
+                Assert.DoesNotContain("Coordinador B", texto);
+                Assert.DoesNotContain("asistencia", texto, StringComparison.OrdinalIgnoreCase);
+            }
+            Assert.Equal(HttpStatusCode.OK, (await PedirAsync(cliente, HttpMethod.Get,
+                $"/api/disponibilidad/horarios?fecha={hoy.AddDays(1):yyyy-MM-dd}&horaInicio=08:00&horaFin=10:00", alumno)).StatusCode);
+
+            // Medición HTTP con API, sesiones reales y PostgreSQL, diez clientes concurrentes.
+            async Task<double[]> MedirDisponibilidad(bool caliente)
+            {
+                var tiempos = new List<double>();
+                for (int lote = 0; lote < 10; lote++)
+                {
+                    var grupo = await Task.WhenAll(Enumerable.Range(0, 10).Select(async i =>
+                    {
+                        int n = lote * 10 + i;
+                        DateOnly fecha = caliente ? hoy.AddDays(1) : hoy.AddDays(2 + n);
+                        string ruta = $"/api/disponibilidad/aulas?fecha={fecha:yyyy-MM-dd}&horaInicio=08:00&horaFin=10:00&edificio={edificioDisponibilidad}";
+                        var reloj = Stopwatch.StartNew();
+                        using HttpResponseMessage respuesta = await PedirAsync(cliente, HttpMethod.Get, ruta, alumno);
+                        await respuesta.Content.LoadIntoBufferAsync();
+                        reloj.Stop();
+                        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+                        return reloj.Elapsed.TotalMilliseconds;
+                    }));
+                    tiempos.AddRange(grupo);
+                }
+                return tiempos.Order().ToArray();
+            }
+            double[] sinCache = await MedirDisponibilidad(false);
+            double[] conCache = await MedirDisponibilidad(true);
+            Console.WriteLine($"DISPONIBILIDAD HTTP sin-cache: n=100 concurrencia=10 p50={sinCache[49]:F1}ms p95={sinCache[94]:F1}ms max={sinCache[^1]:F1}ms");
+            Console.WriteLine($"DISPONIBILIDAD HTTP con-cache: n=100 concurrencia=10 p50={conCache[49]:F1}ms p95={conCache[94]:F1}ms max={conCache[^1]:F1}ms");
 
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, "/api/horarios", admin)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Post, "/api/bloques", admin, new { })).StatusCode);
