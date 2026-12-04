@@ -64,7 +64,7 @@ public sealed class HorariosServiceTests
 
     private CrearHorarioCommand Comando(
         params BloqueEnHorarioCommand[] bloques) =>
-        new(_programa.Id, "2026-2027", _coordinador, bloques);
+        new(_programa.Id, "01-01-2026 - 31-12-2027", _coordinador, bloques);
 
     private Task<HorarioDetalle> Crear(params BloqueEnHorarioCommand[] bloques) =>
         _servicio.CrearAsync(Comando(bloques), CancellationToken.None);
@@ -82,7 +82,7 @@ public sealed class HorariosServiceTests
         Assert.Same(horario, detalle.Horario);
         Assert.Equal(EstadoHorario.Generado, horario.Estado);
         Assert.Equal(Ahora, horario.FechaCreacion);
-        Assert.Equal("2026-2027", horario.PeriodoAcademico);
+        Assert.Equal("01-01-2026 - 31-12-2027", horario.PeriodoAcademico);
         Assert.Equal(_programa.Id, horario.ProgramaId);
         Assert.Equal(_coordinador, horario.CoordinadorId);
         Assert.Equal(InicioAutorizacion, horario.FechaInicioAutorizacion);
@@ -106,12 +106,12 @@ public sealed class HorariosServiceTests
     }
 
     [Fact]
-    public async Task Crear_MismoBloqueEnFechasDistintas_EsValidoYCuentaUnaSolaVez()
+    public async Task Crear_MismoBloqueEnFechasDistintas_CuentaCadaImparticion()
     {
         HorarioDetalle detalle = await Crear(En(_teoria, Fecha1), En(_teoria, Fecha2));
 
         Assert.Equal(2, detalle.Bloques.Count);
-        Assert.Equal(1, detalle.CantTotalBloques);
+        Assert.Equal(2, detalle.CantTotalBloques);
     }
 
     [Fact]
@@ -152,12 +152,25 @@ public sealed class HorariosServiceTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
+    [InlineData("2026-2027")]
+    [InlineData("31-02-2026 - 01-03-2026")]
     public async Task Crear_PeriodoVacio_LanzaSolicitudInvalidaSinConsultar(string periodo)
     {
         await Assert.ThrowsAsync<InvalidRequestException>(() => _servicio.CrearAsync(
             Comando(En(_teoria, Fecha1)) with { PeriodoAcademico = periodo },
             CancellationToken.None));
 
+        Assert.Equal(0, _repositorio.Consultas);
+    }
+
+    [Fact]
+    public async Task Crear_FechaFueraDelPeriodo_RechazaSinConsultar()
+    {
+        var comando = Comando(En(_teoria, Fecha1)) with
+        {
+            PeriodoAcademico = "21-10-2026 - 31-10-2026"
+        };
+        await Assert.ThrowsAsync<InvalidRequestException>(() => _servicio.CrearAsync(comando, CancellationToken.None));
         Assert.Equal(0, _repositorio.Consultas);
     }
 
@@ -366,7 +379,7 @@ public sealed class HorariosServiceTests
         HorarioDetalle informatica = await Crear(En(_teoria, Fecha1));
         HorarioDetalle matematica = await _servicio.CrearAsync(
             new CrearHorarioCommand(
-                otroPrograma.Id, "2027-2028", _coordinador, [En(bloqueOtro, Fecha2)]),
+                otroPrograma.Id, "01-01-2026 - 31-12-2028", _coordinador, [En(bloqueOtro, Fecha2)]),
             CancellationToken.None);
 
         Assert.Equal(
@@ -374,7 +387,7 @@ public sealed class HorariosServiceTests
             Assert.Single((await Listar(new(ProgramaId: _programa.Id))).Items).Horario.Id);
         Assert.Equal(
             matematica.Horario.Id,
-            Assert.Single((await Listar(new(PeriodoAcademico: "  2027-2028 "))).Items).Horario.Id);
+            Assert.Single((await Listar(new(PeriodoAcademico: "  01-01-2026 - 31-12-2028 "))).Items).Horario.Id);
         Assert.Equal(2, (await Listar(new(Estado: EstadoHorario.Generado))).TotalItems);
         Assert.Empty((await Listar(new(PeriodoAcademico: "2030-2031"))).Items);
     }
@@ -436,7 +449,7 @@ public sealed class HorariosServiceTests
         Assert.Equal(Ocho, imparticion.HoraInicio);
         Assert.Equal(Diez, imparticion.HoraFin);
         Assert.Equal(aula, imparticion.AulaId);
-        Assert.Equal("2026-2027", imparticion.PeriodoImp);
+        Assert.Equal("01-01-2026 - 31-12-2027", imparticion.PeriodoImp);
     }
 
     public static TheoryData<TimeOnly?, TimeOnly?, bool> ProgramacionesParciales => new()

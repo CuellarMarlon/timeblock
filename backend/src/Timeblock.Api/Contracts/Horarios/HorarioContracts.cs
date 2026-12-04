@@ -58,7 +58,8 @@ public sealed record HorarioResponse(
     DateTimeOffset FechaCreacion,
     EstadoHorario Estado,
     int CantTotalBloques,
-    IReadOnlyList<BloqueEnHorarioResponse> Bloques)
+    IReadOnlyList<BloqueEnHorarioResponse> Bloques,
+    ParametrosGeneracion? ParametrosGeneracion)
 {
     public static HorarioResponse FromDetalle(HorarioDetalle detalle)
     {
@@ -88,6 +89,12 @@ public sealed record HorarioResponse(
                     item.Asociacion.PeriodoImp,
                     item.Asociacion.AulaId,
                     item.Bloque.Activo))
-                .ToArray());
+                .ToArray(),
+            horario.CantidadImparticionesSolicitada is { } cantidad &&
+            horario.ProporcionTeoria is { } teoria && horario.ProporcionPractica is { } practica &&
+            horario.ProporcionLaboratorio is { } laboratorio && horario.CoberturaSolicitada is { } cobertura &&
+            horario.ComplejidadSolicitada is { } complejidad
+                ? new ParametrosGeneracion(cantidad, teoria, practica, laboratorio, cobertura, complejidad)
+                : null);
     }
 }

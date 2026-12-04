@@ -71,7 +71,7 @@ export function HorariosPage() {
         <input
           type="text"
           aria-label="Filtrar por periodo académico"
-          placeholder="Periodo académico (2026-2027)"
+          placeholder="Periodo académico (DD-MM-AAAA - DD-MM-AAAA)"
           value={periodo}
           onChange={(event) => setPeriodo(event.target.value)}
         />

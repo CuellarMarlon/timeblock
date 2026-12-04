@@ -111,7 +111,7 @@ export function HorarioForm({ catalogos }: HorarioFormProps) {
           Periodo académico
           <input
             type="text"
-            placeholder="2026-2027"
+            placeholder="DD-MM-AAAA - DD-MM-AAAA"
             value={periodoAcademico}
             aria-invalid={errores.periodoAcademico ? true : undefined}
             aria-describedby={errores.periodoAcademico ? "horario-periodo-error" : undefined}

@@ -12,6 +12,23 @@ public sealed class HorarioTests
         new(2026, 10, 12, 14, 30, 0, TimeSpan.Zero);
 
     [Fact]
+    public void CrearGenerado_GuardaParametrosYRechazaFechasFueraDelPeriodo()
+    {
+        var (manual, bloque) = CrearHorarioYBloqueAsociado();
+        var autorizacion = CrearAutorizacion(manual.CoordinadorId, manual.ProgramaId, manual.FechaInicioAutorizacion);
+        var periodo = new PeriodoAcademico(new DateOnly(2026, 9, 7), new DateOnly(2026, 12, 18));
+        var criterios = new ParametrosGeneracion(2, 1, 0, 0, .5m, NivelComplejidad.Medio);
+        Horario generado = Horario.CrearGenerado(Guid.NewGuid(), FechaCreacion, periodo,
+            manual.ProgramaId, manual.CoordinadorId, autorizacion, criterios);
+
+        generado.AgregarBloque(bloque, periodo.Inicio);
+        generado.AgregarBloque(bloque, periodo.Fin);
+        Assert.Equal("07-09-2026 - 18-12-2026", generado.PeriodoAcademico);
+        Assert.Equal(2, generado.CantidadImparticionesSolicitada);
+        Assert.Throws<DomainException>(() => generado.AgregarBloque(bloque, periodo.Fin.AddDays(1)));
+    }
+
+    [Fact]
     public void Crear_ConAutorizacionValida_ConservaDatosYEstadoGenerado()
     {
         Guid programaId = Guid.NewGuid();
