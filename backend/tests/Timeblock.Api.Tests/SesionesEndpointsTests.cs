@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -16,6 +17,52 @@ namespace Timeblock.Api.Tests;
 
 public sealed class SesionesEndpointsTests
 {
+    [Fact]
+    public async Task PanelCuentas_RestringeAccesoYExponeListadoYAltaConjunta()
+    {
+        var entorno = new Entorno();
+        using var factory = TimeblockApiFactory.ConSesionReal();
+        using var app = CrearAplicacion(factory, entorno);
+        using var cliente = CrearCliente(app);
+        var solicitud = new { persona = new { nombre = "Ana", perfil = new { tipo = "jefeDepartamento" } }, usuario = "ana", contrasena = "clave" };
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync("/api/cuentas")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.PostAsJsonAsync("/api/cuentas/persona", solicitud)).StatusCode);
+        string admin = await IniciarAsync(cliente, "admin", "clave-admin");
+        string jefe = await IniciarAsync(cliente, "jefe", "clave-jefe");
+        Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Get, "/api/cuentas", jefe)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await EnviarJsonAsync(cliente, HttpMethod.Post, "/api/cuentas/persona", jefe, solicitud)).StatusCode);
+
+        HttpResponseMessage creada = await EnviarJsonAsync(cliente, HttpMethod.Post, "/api/cuentas/persona", admin, solicitud);
+        Assert.Equal(HttpStatusCode.Created, creada.StatusCode);
+        Assert.NotNull(creada.Headers.Location);
+        string json = await creada.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("clave", json);
+        Assert.DoesNotContain("hash", json, StringComparison.OrdinalIgnoreCase);
+        using var datos = JsonDocument.Parse(json);
+        Guid personaId = datos.RootElement.GetProperty("persona").GetProperty("id").GetGuid();
+        Assert.Equal(personaId, datos.RootElement.GetProperty("cuenta").GetProperty("personaId").GetGuid());
+        Assert.Equal(HttpStatusCode.OK, (await EnviarAsync(cliente, HttpMethod.Get, creada.Headers.Location!.ToString(), admin)).StatusCode);
+
+        HttpResponseMessage listado = await EnviarAsync(cliente, HttpMethod.Get, $"/api/cuentas?personaId={personaId}&page=1&pageSize=1", admin);
+        Assert.Equal(HttpStatusCode.OK, listado.StatusCode);
+        using var pagina = JsonDocument.Parse(await listado.Content.ReadAsStringAsync());
+        Assert.Equal(1, pagina.RootElement.GetProperty("totalItems").GetInt32());
+        Assert.Equal("ana", pagina.RootElement.GetProperty("items")[0].GetProperty("usuario").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await EnviarAsync(cliente, HttpMethod.Get, "/api/cuentas?pageSize=101", admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await EnviarAsync(cliente, HttpMethod.Get, "/api/cuentas?page=2147483647&pageSize=100", admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await EnviarAsync(cliente, HttpMethod.Get, $"/api/cuentas?personaId={Guid.Empty}", admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await EnviarJsonAsync(cliente, HttpMethod.Post, "/api/cuentas/persona", admin, new { usuario = "sin-persona", contrasena = "clave" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await EnviarJsonAsync(cliente, HttpMethod.Post, "/api/cuentas/persona", admin,
+            new { persona = new { nombre = "", perfil = new { tipo = "jefeDepartamento" } }, usuario = "otro", contrasena = "clave" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await EnviarJsonAsync(cliente, HttpMethod.Post, "/api/cuentas/persona", admin,
+            new { persona = new { nombre = "Otra", perfil = new { tipo = "jefeDepartamento" } }, usuario = " ", contrasena = "clave" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await EnviarJsonAsync(cliente, HttpMethod.Post, "/api/cuentas/persona", admin,
+            new { persona = new { nombre = "Estudiante", perfil = new { tipo = "estudiante", edad = 20, grupo = "C1", coordinadorId = Guid.NewGuid() } }, usuario = "estudiante", contrasena = "clave" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await EnviarJsonAsync(cliente, HttpMethod.Post, "/api/cuentas/persona", admin, solicitud)).StatusCode);
+        Assert.Single(entorno.Personas.Guardadas, p => p.Nombre == "Ana");
+    }
+
     [Fact]
     public async Task Sesion_CaducaPorInactividadYSeRenuevaConUso()
     {
@@ -149,9 +196,11 @@ public sealed class SesionesEndpointsTests
         {
             services.RemoveAll<ICuentaRepository>();
             services.RemoveAll<IPersonaRepository>();
+            services.RemoveAll<IPanelCuentasRepository>();
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<ICuentaRepository>(entorno.Cuentas);
             services.AddSingleton<IPersonaRepository>(entorno.Personas);
+            services.AddSingleton<IPanelCuentasRepository>(new FakePanel(entorno.Personas, entorno.Cuentas));
             services.AddSingleton<TimeProvider>(entorno.Reloj);
             services.PostConfigure<CookieAuthenticationOptions>(
                 CookieAuthenticationDefaults.AuthenticationScheme, options => options.TimeProvider = entorno.Reloj);
@@ -230,11 +279,29 @@ public sealed class SesionesEndpointsTests
         public Task GuardarCambiosAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
+    private sealed class FakePanel(FakePersonas personas, FakeCuentas cuentas) : IPanelCuentasRepository
+    {
+        public Task<PagedResult<CuentaResumen>> ListarAsync(Guid? personaId, int page, int pageSize, CancellationToken ct)
+        {
+            var query = cuentas.Guardadas.Where(c => personaId is null || c.PersonaId == personaId).OrderBy(c => c.Usuario).ToList();
+            var items = query.Skip((page - 1) * pageSize).Take(pageSize)
+                .Select(c => new CuentaResumen(c.Id, c.Usuario, c.PersonaId, c.Activa, c.EsAdministradora)).ToList();
+            return Task.FromResult(new PagedResult<CuentaResumen>(items, page, pageSize, query.Count));
+        }
+
+        public Task AgregarPersonaYCuentaAsync(Persona persona, Cuenta cuenta, CancellationToken ct)
+        {
+            personas.Guardadas.Add(persona);
+            cuentas.Guardadas.Add(cuenta);
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class FakePersonas : IPersonaRepository
     {
         public List<Persona> Guardadas { get; } = [];
         public Task<Persona?> ObtenerAsync(Guid id, CancellationToken ct) => Task.FromResult(Guardadas.SingleOrDefault(p => p.Id == id));
-        public Task<bool> ExisteCoordinadorAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> ExisteCoordinadorAsync(Guid id, CancellationToken ct) => Task.FromResult(false);
         public Task<bool> ExisteProgramaAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task AgregarAsync(Persona persona, CancellationToken ct) => throw new NotSupportedException();
         public Task<PagedResult<Persona>> ListarAsync(PersonaFilter filter, CancellationToken ct) => throw new NotSupportedException();
@@ -242,8 +309,7 @@ public sealed class SesionesEndpointsTests
         public Task<bool> EliminarAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<AutorizacionCoordinador>> ListarAutorizacionesAsync(Guid id, AutorizacionFilter filter, CancellationToken ct) => throw new NotSupportedException();
         public Task AgregarAutorizacionAsync(AutorizacionCoordinador autorizacion, CancellationToken ct) => throw new NotSupportedException();
-        public Task<AutorizacionCoordinador?> ObtenerAutorizacionAsync(Guid id, Guid programa, DateOnly inicio, CancellationToken ct) => throw new NotSupportedException();
-        public Task GuardarAutorizacionAsync(AutorizacionCoordinador autorizacion, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> EliminarAutorizacionAsync(Guid id, Guid programa, DateOnly inicio, CancellationToken ct) => throw new NotSupportedException();
+        public Task<AutorizacionCoordinador> CambiarAutorizacionPorDiaAsync(Guid id, Guid programa, DateOnly inicio, DateOnly hoy, DateOnly? fin, bool generar, bool validar, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> EliminarAutorizacionAsync(Guid id, Guid programa, DateOnly inicio, DateOnly hoy, CancellationToken ct) => throw new NotSupportedException();
     }
 }

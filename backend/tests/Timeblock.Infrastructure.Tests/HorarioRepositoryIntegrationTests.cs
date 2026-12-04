@@ -209,15 +209,17 @@ public sealed class HorarioRepositoryIntegrationTests
             e.Coordinador, e.Programa.Id, e.InicioAutorizacion, Hoy.AddDays(-1), true, false, CancellationToken.None));
         await transaction.RollbackToSavepointAsync("antes_cambios");
         db.ChangeTracker.Clear();
-        await Assert.ThrowsAsync<ResourceConflictException>(() => personas.ActualizarAutorizacionAsync(
-            e.Coordinador, e.Programa.Id, e.InicioAutorizacion, null, false, false, CancellationToken.None));
-        await transaction.RollbackToSavepointAsync("antes_cambios");
+        var siguiente = await personas.ActualizarAutorizacionAsync(
+            e.Coordinador, e.Programa.Id, e.InicioAutorizacion, null, false, false, CancellationToken.None);
+        Assert.Equal(Hoy.AddDays(1), siguiente.FechaInicio);
+        Assert.False(siguiente.PuedeGenerar);
+        Assert.False(siguiente.PuedeValidar);
         db.ChangeTracker.Clear();
         var actualizada = await personas.ActualizarAutorizacionAsync(
-            e.Coordinador, e.Programa.Id, e.InicioAutorizacion, Hoy, true, true, CancellationToken.None);
+            e.Coordinador, e.Programa.Id, e.InicioAutorizacion, Hoy, true, false, CancellationToken.None);
         Assert.Equal(Hoy, actualizada.FechaFin);
         Assert.True(actualizada.PuedeGenerar);
-        Assert.True(actualizada.PuedeValidar);
+        Assert.False(actualizada.PuedeValidar);
         await transaction.RollbackAsync();
     }
 
@@ -230,7 +232,7 @@ public sealed class HorarioRepositoryIntegrationTests
         Escenario e = await CrearEscenarioAsync(db);
         var personas = new PersonasService(new PersonaRepository(db));
         var fechaSinUso = e.InicioAutorizacion.AddDays(-1);
-        await personas.CrearAutorizacionAsync(e.Coordinador, e.Programa.Id, fechaSinUso, null, true, false, CancellationToken.None);
+        await personas.CrearAutorizacionAsync(e.Coordinador, e.Programa.Id, fechaSinUso, fechaSinUso, true, false, CancellationToken.None);
         await personas.EliminarAutorizacionAsync(e.Coordinador, e.Programa.Id, fechaSinUso, CancellationToken.None);
         await Assert.ThrowsAsync<ResourceNotFoundException>(() =>
             personas.EliminarAutorizacionAsync(e.Coordinador, e.Programa.Id, fechaSinUso, CancellationToken.None));

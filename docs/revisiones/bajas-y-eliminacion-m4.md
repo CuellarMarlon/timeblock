@@ -4,6 +4,8 @@ Acuerdos de la [issue #66](https://github.com/CuellarMarlon/timeblock/issues/66)
 
 **Evolución para M6:** se acordó cerrar las asignaciones activas de un estudiante antes de desmatricularlo y conservar su historial. También se acordó una limpieza puntual de los horarios de prueba de M4 al pasar a generación automática; eso no añade una operación general para borrar horarios históricos de M6. Véanse las [reglas de horarios](../reglas/reglas-negocio-m6.md).
 
+En #86, una autorización vigente deja de poder eliminarse directamente: para terminarla se cierra con fecha de hoy, que sigue incluida en la vigencia. Los cambios de permisos entran en vigor desde el día siguiente y conservan el período anterior; véase el [contrato de autorizaciones](../api/endpoints/personas-y-perfiles.md#autorizaciones-de-coordinador-por-programa). Las reglas de M4 que se describen abajo son el punto de partida histórico.
+
 ## Matrículas
 
 Se podrá desmatricular a un estudiante de un programa eliminando la relación entre ambos. No se elimina al estudiante ni al programa y se permitirá matricular de nuevo a la misma pareja.

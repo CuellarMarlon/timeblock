@@ -1,13 +1,37 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timeblock.Application.Common.Exceptions;
+using Timeblock.Application.Cuentas;
 using Timeblock.Application.Personas;
+using Timeblock.Domain.Cuentas;
 using Timeblock.Domain.Personas;
 
 namespace Timeblock.Infrastructure.Persistence;
 
-public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepository
+public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepository, IPanelCuentasRepository
 {
+    public async Task<PagedResult<CuentaResumen>> ListarAsync(Guid? personaId, int page, int pageSize, CancellationToken ct)
+    {
+        IQueryable<Cuenta> query = db.Cuentas.AsNoTracking();
+        if (personaId.HasValue) query = query.Where(c => c.PersonaId == personaId.Value);
+        int total = await query.CountAsync(ct);
+        var items = await query.OrderBy(c => c.Usuario).ThenBy(c => c.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(c => new CuentaResumen(c.Id, c.Usuario, c.PersonaId, c.Activa, c.PersonaId == null))
+            .ToListAsync(ct);
+        return new PagedResult<CuentaResumen>(items, page, pageSize, total);
+    }
+
+    public async Task AgregarPersonaYCuentaAsync(Persona persona, Cuenta cuenta, CancellationToken ct)
+    {
+        PersonaPersistenceRows rows = PersonaPersistenceMapper.ToRows(persona);
+        db.Personas.Add(rows.Persona);
+        AddProfile(rows);
+        db.Cuentas.Add(cuenta);
+        // EF Core envuelve el SaveChanges en una transacción y ordena las claves foráneas.
+        await SaveWithConflictTranslationAsync(ct);
+    }
+
     public Task<bool> ExisteCoordinadorAsync(Guid id, CancellationToken ct) =>
         db.Coordinadores.AnyAsync(x => x.IdCoordinador == id, ct);
 
@@ -156,31 +180,108 @@ public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepositor
             throw new ResourceConflictException("Ya existe una autorización con esa clave.");
 
         db.Autorizaciones.Add(authorization);
-        await SaveWithConflictTranslationAsync(ct);
-    }
-
-    public Task<AutorizacionCoordinador?> ObtenerAutorizacionAsync(
-        Guid coordinatorId, Guid programId, DateOnly start, CancellationToken ct) =>
-        db.Autorizaciones.SingleOrDefaultAsync(x => x.CoordinadorId == coordinatorId &&
-            x.ProgramaId == programId && x.FechaInicio == start, ct);
-
-    public async Task GuardarAutorizacionAsync(AutorizacionCoordinador authorization, CancellationToken ct)
-    {
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException error &&
-            error.SqlState == PostgresErrorCodes.CheckViolation &&
-            error.MessageText.StartsWith("AUTORIZACION_HORARIO:", StringComparison.Ordinal))
+        try
         {
-            throw new ResourceConflictException("El cambio invalidaría horarios que utilizan esta autorización.", ex);
+            await SaveWithConflictTranslationAsync(ct);
+        }
+        catch
+        {
+            // La entidad rechazada no debe volver a insertarse en el mismo contexto.
+            db.Entry(authorization).State = EntityState.Detached;
+            throw;
         }
     }
 
-    public async Task<bool> EliminarAutorizacionAsync(Guid coordinadorId, Guid programaId, DateOnly fechaInicio, CancellationToken ct)
+    public async Task<AutorizacionCoordinador> CambiarAutorizacionPorDiaAsync(
+        Guid coordinadorId, Guid programaId, DateOnly fechaInicio, DateOnly hoy, DateOnly? fechaFin,
+        bool puedeGenerar, bool puedeValidar, CancellationToken ct)
+    {
+        // Evitar que una entidad previamente consultada aporte datos antiguos al plan.
+        foreach (var entry in db.ChangeTracker.Entries<AutorizacionCoordinador>()
+            .Where(e => e.Entity.CoordinadorId == coordinadorId && e.Entity.ProgramaId == programaId))
+        {
+            if (entry.State != EntityState.Unchanged)
+                throw new ResourceConflictException("Hay cambios pendientes en la autorización.");
+            entry.State = EntityState.Detached;
+        }
+
+        var existente = db.Database.CurrentTransaction;
+        await using var propia = existente is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        var transaccion = existente ?? propia!;
+        const string savepoint = "cambiar_autorizacion_por_dia";
+        if (existente is not null) await transaccion.CreateSavepointAsync(savepoint, ct);
+
+        try
+        {
+            // Bloquear todos los períodos del par serializa cambios concurrentes.
+            List<AutorizacionCoordinador> periodos = await db.Autorizaciones
+                .FromSqlInterpolated($"""
+                    SELECT * FROM "COORDINADOR_EN_PROGRAMA"
+                    WHERE "idCoordinador" = {coordinadorId} AND "idPrograma" = {programaId}
+                    ORDER BY "fechaInicio" FOR UPDATE
+                    """)
+                .ToListAsync(ct);
+
+            AutorizacionCoordinador actual = periodos.SingleOrDefault(a => a.FechaInicio == fechaInicio)
+                ?? throw new ResourceNotFoundException("No existe la autorización indicada.");
+            PlanCambioAutorizacion plan = PlanCambioAutorizacion.Calcular(
+                actual, hoy, fechaFin, puedeGenerar, puedeValidar);
+
+            if (plan.NuevaAutorizacion is { } programada &&
+                periodos.Any(a => a.FechaInicio == programada.FechaInicio))
+                throw new ResourceConflictException(
+                    "Ya existe una autorización desde mañana; edita ese período para cambiar sus permisos.");
+
+            actual.Actualizar(plan.FechaFinOriginal, plan.PuedeGenerarOriginal, plan.PuedeValidarOriginal);
+            await db.SaveChangesAsync(ct);
+
+            AutorizacionCoordinador resultado = actual;
+            if (plan.NuevaAutorizacion is { } nueva)
+            {
+                db.Autorizaciones.Add(nueva);
+                await db.SaveChangesAsync(ct);
+                resultado = nueva;
+            }
+
+            if (propia is not null) await propia.CommitAsync(ct);
+            else await transaccion.ReleaseSavepointAsync(savepoint, ct);
+            return resultado;
+        }
+        catch (Exception ex)
+        {
+            if (propia is not null) await propia.RollbackAsync(CancellationToken.None);
+            else await transaccion.RollbackToSavepointAsync(savepoint, CancellationToken.None);
+
+            // La transacción pudo deshacer un primer SaveChanges ya aceptado por EF.
+            foreach (var entry in db.ChangeTracker.Entries<AutorizacionCoordinador>()
+                .Where(e => e.Entity.CoordinadorId == coordinadorId && e.Entity.ProgramaId == programaId))
+                entry.State = EntityState.Detached;
+
+            if (ex is DbUpdateException { InnerException: PostgresException error } &&
+                ((error.SqlState == PostgresErrorCodes.ExclusionViolation && error.ConstraintName == "EX_AUTORIZACION_SinSolapes") ||
+                 (error.SqlState == PostgresErrorCodes.UniqueViolation && error.ConstraintName == "PK_COORDINADOR_EN_PROGRAMA")))
+                throw new ResourceConflictException("Ya existe una autorización que se cruza con el período solicitado.", ex);
+            if (ex is DbUpdateException { InnerException: PostgresException restriccion } &&
+                restriccion.SqlState == PostgresErrorCodes.CheckViolation &&
+                restriccion.MessageText.StartsWith("AUTORIZACION_HORARIO:", StringComparison.Ordinal))
+                throw new ResourceConflictException("El cambio invalidaría horarios que utilizan esta autorización.", ex);
+            throw;
+        }
+    }
+
+    public async Task<bool> EliminarAutorizacionAsync(Guid coordinadorId, Guid programaId, DateOnly fechaInicio, DateOnly hoy, CancellationToken ct)
     {
         try
         {
-            return await db.Autorizaciones.Where(x => x.CoordinadorId == coordinadorId &&
-                x.ProgramaId == programaId && x.FechaInicio == fechaInicio).ExecuteDeleteAsync(ct) > 0;
+            int eliminadas = await db.Autorizaciones.Where(x => x.CoordinadorId == coordinadorId &&
+                x.ProgramaId == programaId && x.FechaInicio == fechaInicio &&
+                (x.FechaInicio > hoy || (x.FechaFin != null && x.FechaFin < hoy))).ExecuteDeleteAsync(ct);
+            if (eliminadas > 0) return true;
+
+            if (await db.Autorizaciones.AnyAsync(x => x.CoordinadorId == coordinadorId &&
+                x.ProgramaId == programaId && x.FechaInicio == fechaInicio, ct))
+                throw new ResourceConflictException("Una autorización vigente no se elimina; ciérrala con fecha de hoy.");
+            return false;
         }
         catch (PostgresException ex) when (
             (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation || ex.SqlState == "23001") &&
@@ -225,6 +326,14 @@ public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepositor
     private async Task SaveWithConflictTranslationAsync(CancellationToken ct)
     {
         try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.ExclusionViolation,
+            ConstraintName: "EX_AUTORIZACION_SinSolapes"
+        })
+        {
+            throw new ResourceConflictException("Ya existe una autorización que se cruza con el período solicitado.", ex);
+        }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new ResourceConflictException("El recurso ya existe o la clave indicada está duplicada.", ex);

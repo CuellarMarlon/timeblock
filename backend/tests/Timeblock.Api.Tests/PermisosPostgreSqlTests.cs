@@ -177,6 +177,10 @@ public sealed class PermisosPostgreSqlTests
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, $"/api/matriculas?estudianteId={otroEstudiante}", alumno)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, "/api/horarios", alumno)).StatusCode);
 
+            // Una autorización vigente no se puede borrar para saltarse la vigencia hasta hoy.
+            Assert.Equal(HttpStatusCode.Conflict, (await PedirAsync(cliente, HttpMethod.Delete,
+                $"/api/coordinadores/{coordinador}/autorizaciones/{p1.Id}/{a1.FechaInicio:yyyy-MM-dd}", admin)).StatusCode);
+
             // El extremo final de vigencia es inclusivo.
             await using (var db = new TimeblockDbContext(opciones))
             {
@@ -201,6 +205,30 @@ public sealed class PermisosPostgreSqlTests
             Assert.Equal(1, await TotalAsync(await PedirAsync(cliente, HttpMethod.Get, "/api/bloques", coord)));
             Assert.Equal(HttpStatusCode.OK, (await PedirAsync(cliente, HttpMethod.Get, $"/api/bloques/{propio.Id}", coord)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, $"/api/bloques/{bloque1.Id}", coord)).StatusCode);
+
+            string rutaAutorizacion = $"/api/coordinadores/{otroCoordinador}/autorizaciones/{p1.Id}/{aOtro1.FechaInicio:yyyy-MM-dd}";
+            object nuevosPermisos = new { fechaFin = (DateOnly?)null, puedeGenerar = false, puedeValidar = true };
+            Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Put, rutaAutorizacion, coord, nuevosPermisos)).StatusCode);
+            HttpResponseMessage cambio = await PedirAsync(cliente, HttpMethod.Put, rutaAutorizacion, admin, nuevosPermisos);
+            Assert.Equal(HttpStatusCode.OK, cambio.StatusCode);
+            using (JsonDocument respuesta = JsonDocument.Parse(await cambio.Content.ReadAsStringAsync()))
+            {
+                Assert.Equal(hoy.AddDays(1).ToString("yyyy-MM-dd"), respuesta.RootElement.GetProperty("fechaInicio").GetString());
+                Assert.False(respuesta.RootElement.GetProperty("puedeGenerar").GetBoolean());
+                Assert.True(respuesta.RootElement.GetProperty("puedeValidar").GetBoolean());
+            }
+            Assert.Equal(HttpStatusCode.Conflict, (await PedirAsync(cliente, HttpMethod.Post,
+                $"/api/coordinadores/{otroCoordinador}/autorizaciones", admin,
+                new { programaId = p1.Id, fechaInicio = hoy.AddDays(2), fechaFin = (DateOnly?)null, puedeGenerar = true, puedeValidar = false })).StatusCode);
+
+            await using (var db = new TimeblockDbContext(opciones))
+            {
+                AutorizacionCoordinador original = await db.Autorizaciones.AsNoTracking().SingleAsync(a =>
+                    a.CoordinadorId == otroCoordinador && a.ProgramaId == p1.Id && a.FechaInicio == aOtro1.FechaInicio);
+                Assert.Equal(hoy, original.FechaFin);
+                Assert.True(original.PuedeGenerar);
+                Assert.Equal(aOtro1.FechaInicio, (await db.Horarios.AsNoTracking().SingleAsync(h => h.Id == horario1)).FechaInicioAutorizacion);
+            }
         }
         finally
         {

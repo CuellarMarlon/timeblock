@@ -1,14 +1,38 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Timeblock.Api.Contracts.Common;
+using Timeblock.Api.Contracts.Personas;
 using Timeblock.Application.Cuentas;
+using Timeblock.Application.Personas;
 
 namespace Timeblock.Api.Controllers;
 
 [ApiController]
 [Authorize(Roles = "administrador")]
 [Route("api/cuentas")]
-public sealed class CuentasController(CuentasService cuentas) : ControllerBase
+public sealed class CuentasController(CuentasService cuentas, PanelCuentasService panel) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<PageResponse<CuentaResumen>>> Listar(
+        [FromQuery] Guid? personaId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var resultado = await panel.ListarAsync(personaId, page, pageSize, ct);
+        return Ok(new PageResponse<CuentaResumen>(resultado.Items, resultado.Page, resultado.PageSize, resultado.TotalItems));
+    }
+
+    [HttpPost("persona")]
+    public async Task<ActionResult<PersonaYCuentaResponse>> CrearPersonaYCuenta(
+        CrearPersonaYCuentaRequest request, CancellationToken ct)
+    {
+        if (request.Persona is null || request.Persona.Perfil is null)
+            return BadRequest(new ProblemDetails { Status = 400, Title = "La persona y su perfil son obligatorios." });
+        PersonaYCuentaCreada resultado = await panel.CrearAsync(
+            PersonaRequestMapper.ToCommand(request.Persona), request.Usuario, request.Contrasena, ct);
+        var response = new PersonaYCuentaResponse(PersonaResponse.FromDomain(resultado.Persona), resultado.Cuenta);
+        return CreatedAtAction(nameof(Obtener), new { cuentaId = resultado.Cuenta.Id }, response);
+    }
+
     [HttpPost]
     public async Task<ActionResult<CuentaCreada>> Crear(CrearCuentaRequest request, CancellationToken ct)
     {
@@ -40,6 +64,10 @@ public sealed class CuentasController(CuentasService cuentas) : ControllerBase
         return NoContent();
     }
 }
+
+public sealed record CrearPersonaYCuentaRequest(CrearPersonaRequest? Persona, string? Usuario, string? Contrasena);
+
+public sealed record PersonaYCuentaResponse(PersonaResponse Persona, CuentaCreada Cuenta);
 
 public sealed class CrearCuentaRequest
 {

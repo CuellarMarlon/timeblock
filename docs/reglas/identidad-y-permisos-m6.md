@@ -44,6 +44,8 @@ La autorización se identifica por coordinador, programa y fecha de inicio. En e
 
 Cuando vence o se retira una autorización, el coordinador pierde el acceso que dependía de ella desde ese momento. Sus actuaciones anteriores se conservan. Los cambios y bajas deben respetar las reglas que protegen los horarios ya vinculados y, al implementar validaciones, habrá que proteger también su trazabilidad histórica.
 
+Los cambios de permisos de una autorización vigente se hacen efectivos desde el día siguiente en UTC. El período anterior conserva sus permisos hasta el final del día actual. Para un coordinador y programa no se permiten períodos superpuestos; los consecutivos sí son válidos. Véase el [contrato de autorizaciones](../api/endpoints/personas-y-perfiles.md#autorizaciones-de-coordinador-por-programa).
+
 ## Bloques y horarios
 
 - El coordinador conectado es el creador de sus bloques. Solo el creador puede editarlos y clasificarlos.
