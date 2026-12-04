@@ -1,6 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
+using System.Diagnostics;
 using Timeblock.Application.Common.Exceptions;
+using Timeblock.Application.Common.Pagination;
+using Timeblock.Application.Disponibilidad;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
 using Timeblock.Domain.Horarios;
@@ -21,6 +25,110 @@ namespace Timeblock.Infrastructure.Tests;
 [Collection("Horarios PostgreSQL")]
 public sealed class ImparticionesAulaIntegrationTests
 {
+    [PostgreSqlFact]
+    public async Task Disponibilidad_MideConsultasConcurrentesConYSinCache()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        Guid[] adicionales = Enumerable.Range(0, 200).Select(_ => Guid.NewGuid()).ToArray();
+        try
+        {
+            await using var preparacion = new TimeblockDbContext(Opciones());
+            string edificio = (await preparacion.Aulas.SingleAsync(a => a.IdAula == e.AulaA)).Edificio;
+            preparacion.Aulas.AddRange(adicionales.Select((id, i) => new AulaRecord
+            {
+                IdAula = id, Edificio = edificio, Capacidad = 100 + i
+            }));
+            await preparacion.SaveChangesAsync();
+            await GuardarHorarioAsync(e, (e.Teoria, De(8, 10, e.AulaA)));
+            var consulta = new ConsultaDisponibilidad(e.Fecha, new TimeOnly(8, 0), new TimeOnly(10, 0),
+                edificio, null, null, PageRequest.Create(1, 20));
+
+            async Task<double[]> MedirAsync(bool reutilizarCache)
+            {
+                using var compartida = new MemoryCache(new MemoryCacheOptions());
+                async Task<double> Peticion()
+                {
+                    using var individual = reutilizarCache ? null : new MemoryCache(new MemoryCacheOptions());
+                    await using var db = new TimeblockDbContext(Opciones());
+                    var reloj = Stopwatch.StartNew();
+                    var respuesta = await new DisponibilidadRepository(db, individual ?? compartida).AulasAsync(consulta, CancellationToken.None);
+                    reloj.Stop();
+                    Assert.Equal(202, respuesta.TotalItems);
+                    return reloj.Elapsed.TotalMilliseconds;
+                }
+                await Peticion(); // Calienta JIT y conexiones; en la fase con caché guarda el resultado.
+                var tiempos = new List<double>();
+                for (int lote = 0; lote < 10; lote++)
+                    tiempos.AddRange(await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Peticion())));
+                return tiempos.Order().ToArray();
+            }
+
+            double[] fria = await MedirAsync(false);
+            double[] caliente = await MedirAsync(true);
+            Console.WriteLine($"DISPONIBILIDAD sin-cache: n=100 concurrencia=10 p50={fria[49]:F1}ms p95={fria[94]:F1}ms max={fria[^1]:F1}ms");
+            Console.WriteLine($"DISPONIBILIDAD con-cache: n=100 concurrencia=10 p50={caliente[49]:F1}ms p95={caliente[94]:F1}ms max={caliente[^1]:F1}ms");
+        }
+        finally
+        {
+            await using var limpieza = new TimeblockDbContext(Opciones());
+            await limpieza.Aulas.Where(a => adicionales.Contains(a.IdAula)).ExecuteDeleteAsync();
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task Disponibilidad_RespetaIntervalosPaginacionYAnulaCacheTrasCambios()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        try
+        {
+            await using var lectura = new TimeblockDbContext(Opciones());
+            string edificio = (await lectura.Aulas.SingleAsync(a => a.IdAula == e.AulaA)).Edificio;
+            var repo = new DisponibilidadRepository(lectura, cache);
+            var consulta = new ConsultaDisponibilidad(e.Fecha, new TimeOnly(8, 0), new TimeOnly(10, 0),
+                edificio, null, null, PageRequest.Create(1, 20));
+            var inicial = await repo.AulasAsync(consulta, CancellationToken.None);
+            Assert.Equal(2, inicial.TotalItems);
+            Assert.All(inicial.Items, a => Assert.False(a.Ocupada));
+            await GuardarHorarioAsync(e, (e.Teoria, De(8, 10, e.AulaA)));
+
+            var despues = await repo.AulasAsync(consulta, CancellationToken.None);
+            Assert.True(Assert.Single(despues.Items, a => a.AulaId == e.AulaA).Ocupada);
+            Assert.Single(Assert.Single(despues.Items, a => a.AulaId == e.AulaA).Ocupaciones);
+            Assert.False(Assert.Single(despues.Items, a => a.AulaId == e.AulaB).Ocupada);
+            var libres = await repo.AulasAsync(consulta with { Estado = "libre", Pagina = PageRequest.Create(1, 1) }, CancellationToken.None);
+            Assert.Equal(1, libres.TotalItems);
+            Assert.Equal(e.AulaB, Assert.Single(libres.Items).AulaId);
+            var contigua = await repo.AulasAsync(consulta with { HoraInicio = new TimeOnly(10, 0), HoraFin = new TimeOnly(11, 0) }, CancellationToken.None);
+            Assert.All(contigua.Items, a => Assert.False(a.Ocupada));
+            var horarios = await repo.HorariosAsync(consulta with { ProgramaId = e.Programa }, CancellationToken.None);
+            Assert.Equal(1, horarios.TotalItems);
+            Assert.Equal(e.AulaA, Assert.Single(Assert.Single(horarios.Items).Clases).AulaId);
+
+            // Una modificación no confirmada no debe filtrarse a otra conexión.
+            await using var escritura = new TimeblockDbContext(Opciones());
+            await using (var transaccion = await escritura.Database.BeginTransactionAsync())
+            {
+                await escritura.Aulas.Where(a => a.IdAula == e.AulaA)
+                    .ExecuteUpdateAsync(u => u.SetProperty(a => a.Capacidad, 88));
+                var sinConfirmar = await repo.AulasAsync(consulta, CancellationToken.None);
+                Assert.Equal(30, Assert.Single(sinConfirmar.Items, a => a.AulaId == e.AulaA).Capacidad);
+                await transaccion.RollbackAsync();
+            }
+            // ExecuteUpdate evita SaveChanges: el trigger también invalida en este camino.
+            await escritura.Aulas.Where(a => a.IdAula == e.AulaA)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.Capacidad, 99));
+            var actualizada = await repo.AulasAsync(consulta, CancellationToken.None);
+            Assert.Equal(99, Assert.Single(actualizada.Items, a => a.AulaId == e.AulaA).Capacidad);
+            await escritura.Programas.Where(p => p.Id == e.Programa)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.Nombre, "Programa actualizado"));
+            var conNombreNuevo = await repo.AulasAsync(consulta, CancellationToken.None);
+            Assert.Equal("Programa actualizado", Assert.Single(Assert.Single(conNombreNuevo.Items, a => a.AulaId == e.AulaA).Ocupaciones).ProgramaNombre);
+        }
+        finally { await LimpiarAsync(e); }
+    }
+
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(10);
 
     private static string Conexion =>
