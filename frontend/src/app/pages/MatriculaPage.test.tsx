@@ -251,13 +251,9 @@ describe("MatriculaPage", () => {
       }),
     );
 
-    await waitFor(() =>
-      expect(mEnrollments.desmatricular).toHaveBeenCalledWith("p1", "e1"),
-    );
+    await waitFor(() => expect(mEnrollments.desmatricular).toHaveBeenCalledWith("p1", "e1"));
 
-    expect(
-      await screen.findByText("Estudiante desmatriculado correctamente."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Estudiante desmatriculado correctamente.")).toBeInTheDocument();
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
@@ -302,36 +298,32 @@ describe("MatriculaPage", () => {
 
   it("impide cerrar o enviar otra vez mientras se desmatricula", async () => {
     mEnrollments.desmatricular.mockReturnValue(new Promise<void>(() => {}));
-    
+
     const user = userEvent.setup();
     render(<MatriculaPage />);
-    
+
     await user.click(
       await screen.findByRole("button", {
         name: "Desmatricular a Luis de Ingeniería",
       }),
     );
-  
+
     const dialogo = screen.getByRole("dialog", {
       name: "Confirmar desmatriculación",
     });
-  
+
     await user.click(
       within(dialogo).getByRole("button", {
         name: "Confirmar desmatriculación",
       }),
     );
-  
-    expect(
-      within(dialogo).getByRole("button", { name: "Desmatriculando…" }),
-    ).toBeDisabled();
-  
-    expect(
-      within(dialogo).getByRole("button", { name: "Cancelar" }),
-    ).toBeDisabled();
-  
+
+    expect(within(dialogo).getByRole("button", { name: "Desmatriculando…" })).toBeDisabled();
+
+    expect(within(dialogo).getByRole("button", { name: "Cancelar" })).toBeDisabled();
+
     await user.keyboard("{Escape}");
-  
+
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(mEnrollments.desmatricular).toHaveBeenCalledTimes(1);
   });

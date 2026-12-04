@@ -70,7 +70,11 @@ export function ProgramaForm({ programa, onSaved, onCancel }: ProgramaFormProps)
         <button type="button" className="btn" onClick={onCancel}>
           Cancelar
         </button>
-        <button type="submit" className="btn btn-primary" disabled={guardar.state.status === "loading"}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={guardar.state.status === "loading"}
+        >
           {guardar.state.status === "loading" ? "Guardando…" : "Guardar programa"}
         </button>
       </div>
