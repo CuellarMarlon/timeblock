@@ -6,13 +6,14 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { QueryContent } from "../components/QueryContent";
 import { SuccessMessage } from "../components/SuccessMessage";
 import "./ProgramasPage.css";
-
 interface CuentaGestionProps {
   cuentaId: string;
+  /** Se llama tras cambiar el estado, para refrescar el listado. */
+  onCambio?: () => void;
 }
 
 /** Consulta una cuenta y permite activarla, desactivarla y restablecer su contraseña. */
-export function CuentaGestion({ cuentaId }: CuentaGestionProps) {
+export function CuentaGestion({ cuentaId, onCambio }: CuentaGestionProps) {
   const load = useCallback((signal: AbortSignal) => obtenerCuenta(cuentaId, signal), [cuentaId]);
   const cuenta = useApiQuery(load);
 
@@ -37,6 +38,7 @@ export function CuentaGestion({ cuentaId }: CuentaGestionProps) {
         activa ? "Cuenta activada." : "Cuenta desactivada. Sus sesiones abiertas dejan de valer.",
       );
       cuenta.reload();
+      onCambio?.();
     }
   }
 
