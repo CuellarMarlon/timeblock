@@ -148,9 +148,9 @@ public sealed class PermisosPostgreSqlTests
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, $"/api/horarios/{horario2}", coord)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, $"/api/horarios?programaId={p2.Id}", coord)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Post, "/api/horarios", coord,
-                new { programaId = p1.Id, periodoAcademico = "2026", coordinadorId = otroCoordinador, bloques = new[] { new { bloqueId = bloque1.Id, fecha = hoy } } })).StatusCode);
+                new { programaId = p1.Id, periodoAcademico = "01-01-2000 - 31-12-2100", coordinadorId = otroCoordinador, bloques = new[] { new { bloqueId = bloque1.Id, fecha = hoy } } })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Post, "/api/horarios", coord,
-                new { programaId = p1.Id, periodoAcademico = "2026", coordinadorId = coordinador, bloques = new[] { new { bloqueId = bloque1.Id, fecha = hoy } } })).StatusCode);
+                new { programaId = p1.Id, periodoAcademico = "01-01-2000 - 31-12-2100", coordinadorId = coordinador, bloques = new[] { new { bloqueId = bloque1.Id, fecha = hoy } } })).StatusCode);
             Assert.Equal(2, await TotalAsync(await PedirAsync(cliente, HttpMethod.Get, "/api/bloques?pageSize=1", coord)));
             Assert.Equal(HttpStatusCode.OK, (await PedirAsync(cliente, HttpMethod.Get, $"/api/bloques/{bloque1.Id}", coord)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, $"/api/bloques/{bloque2.Id}", coord)).StatusCode);

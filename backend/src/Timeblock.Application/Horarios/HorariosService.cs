@@ -24,6 +24,9 @@ public sealed class HorariosService(IHorarioRepository horarios, TimeProvider re
         {
             throw new InvalidRequestException("periodoAcademico es obligatorio.");
         }
+        PeriodoAcademico periodo;
+        try { periodo = PeriodoAcademico.Parse(command.PeriodoAcademico.Trim()); }
+        catch (DomainException ex) { throw new InvalidRequestException(ex.Message, ex); }
 
         IReadOnlyCollection<BloqueEnHorarioCommand> solicitados = command.Bloques ?? [];
         if (solicitados.Count == 0)
@@ -38,6 +41,8 @@ public sealed class HorariosService(IHorarioRepository horarios, TimeProvider re
 
         foreach (BloqueEnHorarioCommand solicitado in solicitados)
         {
+            if (!periodo.Contiene(solicitado.Fecha))
+                throw new InvalidRequestException("La fecha de la impartición está fuera del período académico.");
             ValidarProgramacion(solicitado);
         }
 
@@ -72,7 +77,7 @@ public sealed class HorariosService(IHorarioRepository horarios, TimeProvider re
         Horario horario = Horario.Crear(
             Guid.NewGuid(),
             ahora,
-            command.PeriodoAcademico,
+            periodo.ToString(),
             command.ProgramaId,
             command.CoordinadorId,
             autorizacion);

@@ -24,7 +24,7 @@ Crear horario manual:
 ```json
 {
   "programaId": "uuid",
-  "periodoAcademico": "2026-2027",
+  "periodoAcademico": "01-09-2026 - 31-01-2027",
   "coordinadorId": "uuid",
   "bloques": [
     {
@@ -52,7 +52,7 @@ Respuesta `201 Created`:
 {
   "id": "uuid",
   "programaId": "uuid",
-  "periodoAcademico": "2026-2027",
+  "periodoAcademico": "01-09-2026 - 31-01-2027",
   "coordinadorId": "uuid",
   "fechaInicioAutorizacion": "2026-09-07",
   "fechaCreacion": "2026-10-12T14:30:00Z",
@@ -68,7 +68,7 @@ Respuesta `201 Created`:
       "fecha": "2026-10-20",
       "horaInicio": "08:00:00",
       "horaFin": "10:00:00",
-      "periodoImp": "2026-2027",
+      "periodoImp": "01-09-2026 - 31-01-2027",
       "aulaId": "uuid",
       "bloqueActivo": true
     },
@@ -85,25 +85,46 @@ Respuesta `201 Created`:
       "aulaId": null,
       "bloqueActivo": true
     }
-  ]
+  ],
+  "parametrosGeneracion": null
 }
 ```
 
 ## Reglas y validaciones
 
 - Programa y coordinador deben existir.
+- `periodoAcademico` tiene formato `DD-MM-AAAA - DD-MM-AAAA`, con fechas válidas y límites inclusivos; las fechas de los bloques deben estar dentro de ese período.
 - `bloques` debe contener al menos un elemento. Cada elemento requiere `bloqueId` y `fecha`.
 - El coordinador debe tener una autorización vigente para el programa, con `puedeGenerar = true`, al crear el horario. El horario conserva la fecha de inicio de esa autorización para la relación compuesta del modelo.
 - Todos los bloques deben existir y estar asociados al programa indicado. Un mismo bloque no puede repetirse para la misma fecha dentro del horario; puede programarse en fechas diferentes.
 - `horaInicio`, `horaFin` y `aulaId` son opcionales, pero se envían los tres o ninguno, y debe cumplirse `horaInicio < horaFin`. Las horas usan el formato `HH:mm:ss`. El cliente no envía `periodoImp`: el servidor guarda el periodo académico del horario.
 - El aula debe existir.
 - Una impartición ocupa el intervalo semiabierto `[horaInicio, horaFin)` de su fecha. No puede solaparse con otra impartición de la misma aula y fecha, de este u otro horario (RF17, RII04), ni con otra del mismo horario aunque use otra aula. Los intervalos contiguos, en los que una termina cuando empieza la otra, sí se permiten.
-- `cantTotalBloques` se calcula contando los bloques distintos asociados al horario; si un mismo bloque aparece en varias fechas, cuenta una sola vez.
+- `cantTotalBloques` representa imparticiones: si un mismo bloque aparece en varias fechas, cada aparición cuenta. En el armado manual actual se calcula a partir de las asociaciones; en generación representará la cantidad solicitada y persistida.
+- `parametrosGeneracion` contiene la cantidad solicitada, proporciones, cobertura y complejidad cuando se han registrado; es `null` para el armado manual actual.
 - `bloqueActivo` muestra el estado actual del bloque sin eliminarlo de horarios anteriores.
 - La fecha de creación la determina el servidor en UTC.
 - El estado lo establece el servidor como `GENERADO`. En M4 significa que el horario está constituido; no indica si se creó manualmente o mediante el algoritmo. El cliente no envía el estado.
 - La creación del horario y sus asociaciones debe ser atómica: si un bloque no es válido, no debe quedar un horario parcialmente creado.
 - El `coordinadorId` debe coincidir con la persona autenticada; indicar el de otra persona responde `403`.
+
+Para un horario generado con parámetros, el campo tiene esta forma (proporciones
+y cobertura están entre 0 y 1):
+
+```json
+{
+  "cantidadImparticiones": 50,
+  "proporcionTeoria": 0.5,
+  "proporcionPractica": 0.4,
+  "proporcionLaboratorio": 0.1,
+  "cobertura": 0.8,
+  "complejidad": "medio"
+}
+```
+
+La recepción de estos parámetros y la aplicación de las reglas al generar y
+editar corresponden a los casos de uso de M6-09 y M6-10; el POST manual no
+genera automáticamente ni recibe todavía estos parámetros.
 
 ## Relación con el esquema normalizado
 
