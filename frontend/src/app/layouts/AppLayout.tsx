@@ -1,4 +1,7 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { ApiError } from "../../api/errors";
+import { cerrarSesion } from "../../api/sesion";
+import { useApiMutation } from "../../api/useApiMutation";
 import { useSesionActual } from "../useSesionActual";
 import "./AppLayout.css";
 
@@ -6,10 +9,28 @@ import "./AppLayout.css";
  * Estructura visual común de Timeblock: barra lateral con la marca y la
  * navegación, y un área de contenido donde se muestra la página activa.
  * La navegación se adapta al perfil de la sesión validada por la API.
+ * Sin sesión válida, lleva al inicio de sesión.
  */
 export function AppLayout() {
+  const navigate = useNavigate();
   const sesion = useSesionActual();
+  const cerrar = useApiMutation(cerrarSesion);
   const rol = sesion.status === "success" ? sesion.data.rol : null;
+
+  async function salir() {
+    const resultado = await cerrar.run();
+    if (resultado.ok) {
+      navigate("/login", { replace: true, state: { aviso: "Has cerrado sesión." } });
+    }
+  }
+
+  if (
+    sesion.status === "error" &&
+    sesion.error instanceof ApiError &&
+    sesion.error.status === 401
+  ) {
+    return <Navigate to="/login" replace state={{ aviso: "Inicia sesión para continuar." }} />;
+  }
 
   return (
     <div className="app-layout">
@@ -70,6 +91,25 @@ export function AppLayout() {
             )}
           </ul>
         </nav>
+
+        {sesion.status === "success" && (
+          <div className="app-session">
+            <p className="app-user">{sesion.data.nombre ?? sesion.data.usuario}</p>
+            <button
+              type="button"
+              className="btn"
+              onClick={salir}
+              disabled={cerrar.state.status === "loading"}
+            >
+              Cerrar sesión
+            </button>
+            {cerrar.state.status === "error" && (
+              <p className="field-error" role="alert">
+                No se pudo cerrar la sesión. Inténtalo de nuevo.
+              </p>
+            )}
+          </div>
+        )}
 
         <p className="app-description">Sistema para la gestión de horarios docentes.</p>
       </aside>
