@@ -1,0 +1,202 @@
+# Asistencia
+
+**Requisitos relacionados:** RII05 y los acuerdos de asistencia de [Identidad y permisos de M6](../../reglas/identidad-y-permisos-m6.md#asistencia).
+**Tarea:** M6-18 (#99). Define lo que las pantallas necesitan de la API de M6-17 (#98), que debe confirmarla.
+**Convenciones comunes:** [Contrato de la API](../contrato-api.md).
+**Estado:** propuesta del frontend para revisión conjunta con backend; todavía sin implementar. Las decisiones abiertas están en [Decisiones pendientes](#decisiones-pendientes).
+
+Una asistencia registra el estado de un estudiante en una impartición. La impartición se identifica con horario, bloque y fecha, la clave de `BLOQUE_EN_HORARIO` descrita en [Horarios](horarios.md). Un estudiante tiene como máximo un registro por impartición.
+
+## Estados
+
+`estado` toma uno de estos cuatro valores, enviados como cadenas sin tildes:
+
+- `presente`
+- `ausente`
+- `tardanza`
+- `justificada`
+
+La **falta de registro no es un estado** y no equivale a una ausencia confirmada. Las consultas por impartición la representan con `estado: null`; el listado general solo devuelve registros existentes, así que un estudiante sin registro no aparece en él.
+
+## Endpoints
+
+| Método y ruta                                                                      | Resultado                                                                 |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `PUT /api/horarios/{horarioId}/imparticiones/{bloqueId}/{fecha}/asistencias/{estudianteId}` | Registra o modifica la asistencia de un estudiante en una impartición.    |
+| `GET /api/horarios/{horarioId}/imparticiones/{bloqueId}/{fecha}/asistencias`       | Lista a los estudiantes con asignación vigente en la impartición, con o sin registro. |
+| `GET /api/horarios/{horarioId}/imparticiones/{bloqueId}/{fecha}/asistencias/{estudianteId}` | Consulta directamente la asistencia de un estudiante en una impartición.  |
+| `GET /api/asistencias`                                                             | Lista registros con filtros y paginación.                                 |
+
+`fecha` usa el formato `YYYY-MM-DD`. No hay `DELETE`: un registro se corrige con `PUT`.
+
+## Registrar o modificar
+
+`PUT /api/horarios/{horarioId}/imparticiones/{bloqueId}/{fecha}/asistencias/{estudianteId}`
+
+```
+{
+  "estado": "ausente"
+}
+```
+
+Respuesta `201 Created`, con la URI del registro en `Location`, si el registro no existía; `200 OK` si se modificó uno existente. En ambos casos:
+
+```
+{
+  "horarioId": "uuid",
+  "bloqueId": "uuid",
+  "fecha": "2026-10-20",
+  "estudianteId": "uuid",
+  "estado": "ausente"
+}
+```
+
+La operación es idempotente: repetir la misma petición no crea duplicados ni cambia el resultado. El coordinador que registra es la persona autenticada; el cliente no lo envía.
+
+## Consultar una impartición
+
+`GET /api/horarios/{horarioId}/imparticiones/{bloqueId}/{fecha}/asistencias?page=1&pageSize=100`
+
+Devuelve un elemento por cada estudiante con asignación vigente al horario en la fecha de la impartición, haya o no registro. Orden fijo: `nombreEstudiante` y, para desempatar, `estudianteId`.
+
+```
+{
+  "items": [
+    { "estudianteId": "uuid", "nombreEstudiante": "Ana Pérez", "estado": "presente" },
+    { "estudianteId": "uuid", "nombreEstudiante": "Luis Gómez", "estado": "ausente" },
+    { "estudianteId": "uuid", "nombreEstudiante": "Marta Díaz", "estado": null }
+  ],
+  "page": 1,
+  "pageSize": 100,
+  "totalItems": 3
+}
+```
+
+En el ejemplo, Luis está ausente y Marta todavía no tiene registro: son situaciones distintas y la interfaz debe mostrarlas distintas.
+
+## Consulta directa
+
+`GET /api/horarios/{horarioId}/imparticiones/{bloqueId}/{fecha}/asistencias/{estudianteId}` responde `200 OK`:
+
+```
+{
+  "horarioId": "uuid",
+  "bloqueId": "uuid",
+  "fecha": "2026-10-20",
+  "estudianteId": "uuid",
+  "estado": null
+}
+```
+
+`estado` es `null` cuando la impartición existe, el estudiante tiene asignación vigente y aún no hay registro. Si no hay asignación vigente en esa fecha, responde `404`.
+
+## Listado general
+
+`GET /api/asistencias?estudianteId=uuid&horarioId=uuid&bloqueId=uuid&fecha=2026-10-20&desde=2026-10-01&hasta=2026-10-31&estado=ausente&page=1&pageSize=20`
+
+- Todos los filtros son opcionales y se combinan con `Y`.
+- `fecha` filtra una fecha exacta; `desde` y `hasta` son los extremos inclusivos de un rango. `fecha` no se combina con `desde` ni `hasta` (`400`).
+- `estado` debe ser uno de los cuatro valores.
+- `page` y `pageSize`: según el [contrato común](../contrato-api.md#respuestas-de-listados).
+- Orden fijo: `fecha` descendente y, para desempatar, `horarioId`, `bloqueId` y `estudianteId`. Así la paginación es estable.
+- El filtro de acceso se aplica antes de paginar y contar (ver [Permisos](#permisos)).
+
+```
+{
+  "items": [
+    {
+      "horarioId": "uuid",
+      "bloqueId": "uuid",
+      "fecha": "2026-10-20",
+      "estudianteId": "uuid",
+      "estado": "ausente"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalItems": 1
+}
+```
+
+## Reglas y validaciones
+
+- La impartición debe existir: debe haber una asociación del horario con ese bloque en esa fecha.
+- El estudiante debe tener una asignación vigente al horario en la fecha de la impartición (RII05). La vigencia se evalúa para esa fecha, no para la fecha en que se registra. Cerrar una asignación más tarde no invalida los registros de fechas anteriores.
+- `estado` es obligatorio y debe ser uno de los cuatro valores. Se ignoran las demás propiedades del cuerpo.
+- Existe un único registro por estudiante e impartición. Dos peticiones simultáneas sobre el mismo registro no crean duplicados; prevalece la última confirmada.
+- Los registros se conservan si el estudiante se desmatricula o la asignación se cierra, y siguen siendo consultables por quienes tengan permiso.
+
+## Errores esperados
+
+Se comprueba en este orden y se informa el primer problema: sesión (`401`), formato (`400`), existencia del horario (`404`), alcance (`403`), existencia de la impartición y del estudiante (`404`), asignación vigente (`409`).
+
+- `400`: `fecha` con formato inválido, `estado` ausente o con un valor no permitido, parámetros de paginación fuera de rango, `fecha` combinada con `desde` o `hasta`, o `desde` posterior a `hasta`. Los errores de campo van en `errors`:
+
+```
+{
+  "type": "about:blank",
+  "title": "La solicitud contiene datos inválidos",
+  "status": 400,
+  "detail": "Revisa los campos indicados.",
+  "errors": {
+    "estado": ["El estado debe ser presente, ausente, tardanza o justificada."]
+  }
+}
+```
+
+- `401`: falta una sesión válida.
+- `403`: la cuenta no tiene permiso para la operación o el recurso queda fuera de su alcance (ver [Permisos](#permisos)).
+- `404`: el horario, la impartición o el estudiante no existen; en la consulta directa, también cuando no hay asignación vigente en esa fecha. Un identificador con formato inválido no coincide con la ruta y también responde `404`.
+- `409`: al registrar, el estudiante no tiene asignación vigente al horario en la fecha de la impartición (RII05).
+
+## Permisos
+
+Los permisos se comprueban en el servidor, no solo ocultando opciones en la interfaz. Un coordinador *atiende* un programa cuando tiene una autorización vigente para él, aunque `puedeGenerar` y `puedeValidar` estén desactivados.
+
+| Operación                       | Administrador | Estudiante                                              | Coordinador                       | Jefe de departamento |
+| ------------------------------- | ------------- | ------------------------------------------------------- | --------------------------------- | -------------------- |
+| `PUT` (registrar o modificar)   | `403`         | `403`                                                   | Programas que atiende             | `403`                |
+| `GET` de una impartición        | `403`         | `403` (expondría a sus compañeros)                      | Programas que atiende             | Todos los programas  |
+| `GET` directo                   | `403`         | Solo la propia                                          | Programas que atiende             | Todos los programas  |
+| `GET /api/asistencias`          | `403`         | Solo las propias; un `estudianteId` ajeno responde `403` | Programas que atiende, antes de paginar | Todos los programas  |
+
+Un horario de un programa que el coordinador no atiende responde `403`, como en [Horarios](horarios.md). El jefe consulta para revisión y reportes, pero no registra ni modifica. El administrador no registra ni consulta asistencia individual.
+
+## Pantallas
+
+Propuesta para #99. Las rutas del frontend deben ajustarse a las ya existentes.
+
+- **Asistencia de una impartición (coordinador):** el coordinador elige programa, horario, bloque y fecha, y ve la lista de estudiantes con su estado. Puede registrar o corregir cada uno con `PUT`; mientras se guarda, la fila queda bloqueada, y un `409` o `403` se muestra en esa fila.
+- **Mi asistencia (estudiante):** consulta sus propios registros con filtros de horario, bloque y fechas, solo lectura.
+- **Consulta de asistencia (jefe):** consulta global con filtros de estudiante, horario y bloque, solo lectura.
+
+La pantalla consulta `/api/sesion` para decidir qué acciones muestra. Si no puede comprobar la sesión, no habilita el registro; el servidor vuelve a comprobar el acceso en cualquier caso.
+
+Cómo se muestra cada estado. Ninguno depende solo del color: todos llevan texto, y el estado vacío además un icono y un borde distinto.
+
+| Valor                | Texto          | Estilo                                                  |
+| -------------------- | -------------- | ------------------------------------------------------- |
+| `null` (sin registro) | Sin registrar | Gris, borde discontinuo y sin relleno                   |
+| `presente`           | Presente       | Verde                                                   |
+| `ausente`            | Ausente        | Rojo                                                    |
+| `tardanza`           | Tardanza       | Ámbar                                                   |
+| `justificada`        | Justificada    | Azul                                                    |
+
+La interfaz nunca presenta «Sin registrar» como «Ausente»: no usa `ausente` como valor por defecto y los contadores de ambos se muestran por separado.
+
+Errores en pantalla: `400` y `409` muestran el mensaje del servidor junto al campo o la fila; `401` lleva al inicio de sesión; `403` muestra que no tiene permiso; `404` indica que la impartición o el estudiante ya no existen.
+
+## Fuera de alcance de esta tarea
+
+- Reportes de asistencia y desempeño (M6-29, #110) y sincronización del histórico analítico (M6-30, #111).
+- Justificantes, observaciones y otros datos del registro que no estén en el diseño.
+- Eliminar registros de asistencia.
+
+## Decisiones pendientes
+
+1. **Nombres de los estados.** Los cuatro valores son una propuesta basada en los «cuatro estados del diseño» de #98; deben confirmarse con el diseño de la base de datos antes de implementar.
+2. **Fechas futuras.** Se propone rechazar con `409` el registro de una impartición con fecha posterior a hoy (UTC). No está en los acuerdos de #67.
+3. **Registro por lote.** Se propone empezar con una petición `PUT` por estudiante; si el pase de lista de grupos grandes lo requiere, añadir un `PUT` atómico para toda la impartición.
+4. **Quién registró y cuándo, y observaciones.** El diseño no los incluye; añadirlos exige una migración.
+5. **Concurrencia.** Se documenta «prevalece la última confirmada». Si hace falta detectar ediciones simultáneas, habría que añadir una versión del registro.
+6. **Datos del estudiante en el listado.** `nombreEstudiante` debe alinearse con los datos de persona de [Personas y perfiles](personas-y-perfiles.md).
