@@ -95,6 +95,9 @@ export function AppLayout() {
         {sesion.status === "success" && (
           <div className="app-session">
             <p className="app-user">{sesion.data.nombre ?? sesion.data.usuario}</p>
+            <NavLink to="/cuenta" className="btn">
+              Mi cuenta
+            </NavLink>
             <button
               type="button"
               className="btn"
