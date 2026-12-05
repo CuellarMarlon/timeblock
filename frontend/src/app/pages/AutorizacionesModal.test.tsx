@@ -184,12 +184,17 @@ describe("AutorizacionesModal", () => {
     renderModal();
 
     await user.click(
-      await screen.findByRole("button", { name: "Editar autorización de Ingeniería Informática" }),
+      await screen.findByRole("button", {
+        name: "Editar autorización de Ingeniería Informática desde 2026-09-07",
+      }),
     );
 
     expect(screen.getByLabelText("Programa académico")).toBeDisabled();
     expect(screen.getByLabelText("Fecha de inicio")).toBeDisabled();
     expect(screen.getByLabelText("Fecha de inicio")).toHaveValue("2026-09-07");
+    expect(
+      screen.getByText(/Los permisos actuales se conservan hasta el fin de hoy/),
+    ).toBeInTheDocument();
 
     cambiarFecha("Fecha de fin (opcional)", "2027-01-31");
     await user.click(screen.getByLabelText("Puede validar horarios"));
@@ -299,7 +304,9 @@ describe("AutorizacionesModal", () => {
     );
     renderModal();
     await user.click(
-      await screen.findByRole("button", { name: "Editar autorización de Ingeniería Informática" }),
+      await screen.findByRole("button", {
+        name: "Editar autorización de Ingeniería Informática desde 2026-09-07",
+      }),
     );
     cambiarFecha("Fecha de fin (opcional)", "2026-10-01");
     await guardar(user);

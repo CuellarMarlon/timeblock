@@ -8,7 +8,9 @@ import { BloquesPage } from "./BloquesPage";
 const mocks = vi.hoisted(() => ({
   cargarCatalogos: vi.fn(),
   listarBloques: vi.fn(),
+  sesion: vi.fn(),
 }));
+vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
 
 vi.mock("../../api/catalogos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/catalogos")>()),
@@ -51,6 +53,10 @@ describe("BloquesPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.cargarCatalogos.mockResolvedValue(catalogos);
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { rol: "coordinador", personaId: "c1" },
+    });
   });
 
   it("muestra la carga y después los bloques con nombres legibles", async () => {
@@ -72,6 +78,18 @@ describe("BloquesPage", () => {
     mocks.listarBloques.mockResolvedValue(pagina([{ ...bloque, activo: false }]));
     renderPagina();
     expect(await screen.findByRole("row", { name: /Derivadas.*inactivo/ })).toBeInTheDocument();
+  });
+
+  it("no muestra edición para un bloque creado por otro coordinador", async () => {
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { rol: "coordinador", personaId: "c2" },
+    });
+    mocks.listarBloques.mockResolvedValue(pagina([bloque]));
+    renderPagina();
+
+    expect(await screen.findByRole("link", { name: "Derivadas" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Editar Derivadas" })).not.toBeInTheDocument();
   });
 
   it("muestra el estado vacío", async () => {

@@ -8,6 +8,7 @@ import { FilterSelect } from "../components/FilterSelect";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { formatearFechaHora } from "../format";
+import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -16,6 +17,7 @@ const PAGE_SIZE = 20;
 // Listado de horarios. Se puede filtrar por programa y por periodo académico
 export function HorariosPage() {
   const headingId = useId();
+  const sesion = useSesionActual();
   const [filtros, setFiltros] = useState<FiltrosHorarios>({});
   const [periodo, setPeriodo] = useState("");
   const [page, setPage] = useState(1);
@@ -51,10 +53,12 @@ export function HorariosPage() {
           <Link className="btn btn-primary" to="/horarios/generar">
             Generar horario
           </Link>
-          <Link className="btn" to="/horarios/nuevo">
-            + Nuevo horario
-          </Link>
-        </div>
+          
+          {sesion.status === "success" && sesion.data.rol === "coordinador" && (
+            <Link className="btn btn-primary" to="/horarios/nuevo">
+              + Nuevo horario
+            </Link>
+          )}
       </header>
 
       {catalogosQuery.status === "error" && (
@@ -72,7 +76,7 @@ export function HorariosPage() {
         <input
           type="text"
           aria-label="Filtrar por periodo académico"
-          placeholder="Periodo académico (2026-2027)"
+          placeholder="Periodo académico (DD-MM-AAAA - DD-MM-AAAA)"
           value={periodo}
           onChange={(event) => setPeriodo(event.target.value)}
         />

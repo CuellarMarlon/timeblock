@@ -23,6 +23,12 @@ vi.mock("../../api/horarios", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/horarios")>()),
   crearHorario: mocks.crearHorario,
 }));
+vi.mock("../useSesionActual", () => ({
+  useSesionActual: () => ({
+    status: "success",
+    data: { rol: "coordinador", personaId: "c1", nombre: "Ana Pérez" },
+  }),
+}));
 
 const catalogos = {
   programas: [{ id: "p1", nombre: "Ingeniería Informática", planEstudio: "2024" }],
@@ -54,8 +60,8 @@ function renderPagina() {
 // Llena programa, periodo y coordinador, y espera a que carguen los bloques
 async function rellenarCabecera(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(await screen.findByLabelText("Programa"), "p1");
-  await user.type(screen.getByLabelText("Periodo académico"), "2026-2027");
-  await user.selectOptions(screen.getByLabelText("Coordinador"), "c1");
+  await user.type(screen.getByLabelText("Periodo académico"), "01-01-2026 - 31-12-2027");
+  expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
   await screen.findByLabelText("Incluir Derivadas");
 }
 
@@ -86,7 +92,7 @@ describe("HorarioNuevoPage", () => {
     // Se compara el cuerpo exacto: si se mandara el estado u otro campo, fallaría
     expect(mocks.crearHorario).toHaveBeenCalledWith({
       programaId: "p1",
-      periodoAcademico: "2026-2027",
+      periodoAcademico: "01-01-2026 - 31-12-2027",
       coordinadorId: "c1",
       bloques: [{ bloqueId: "b1", fecha: "2026-11-20" }],
     });
@@ -114,7 +120,6 @@ describe("HorarioNuevoPage", () => {
 
     expect(screen.getByText("Selecciona un programa.")).toBeInTheDocument();
     expect(screen.getByText("El periodo académico es obligatorio.")).toBeInTheDocument();
-    expect(screen.getByText("Selecciona el coordinador.")).toBeInTheDocument();
     expect(screen.getByText("Selecciona al menos un bloque.")).toBeInTheDocument();
     expect(mocks.crearHorario).not.toHaveBeenCalled();
   });

@@ -7,4 +7,6 @@ public sealed record BloqueFilter(
     Guid? AsignaturaId = null,
     Guid? CoordinadorId = null,
     TipoActividad? TipoActividad = null,
-    NivelComplejidad? NivelComplejidad = null);
+    NivelComplejidad? NivelComplejidad = null,
+    Guid? CoordinadorConAcceso = null,
+    DateOnly? VigenteEn = null);

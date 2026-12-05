@@ -47,6 +47,7 @@ export function createApiClient({ baseUrl, fetch: fetchFn }: ApiClientConfig): A
       response = await (fetchFn ?? fetch)(buildUrl(base, path, options.query), {
         method,
         headers,
+        credentials: "include",
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: options.signal,
       });

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Timeblock.Api.Tests.Support;
+using Timeblock.Api.Authentication;
 using Timeblock.Application.Bloques;
 using Timeblock.Application.Tests.Bloques;
 using Timeblock.Domain.Bloques;
@@ -31,7 +32,10 @@ public sealed class BloquesEndpointsTests : IClassFixture<TimeblockApiFactory>
 
     private HttpClient CrearCliente() =>
         _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-                services.Replace(ServiceDescriptor.Scoped<IBloqueRepository>(_ => _repositorio))))
+        {
+            services.Replace(ServiceDescriptor.Scoped<IBloqueRepository>(_ => _repositorio));
+            services.Replace(ServiceDescriptor.Scoped<IActorActual>(_ => new ActorDePrueba(_coordinador)));
+        }))
             .CreateClient();
 
     [Fact]
@@ -274,14 +278,14 @@ public sealed class BloquesEndpointsTests : IClassFixture<TimeblockApiFactory>
     }
 
     [Fact]
-    public async Task Crear_CoordinadorInexistente_Responde404()
+    public async Task Crear_ComoOtroCoordinador_Responde403()
     {
         using HttpClient cliente = CrearCliente();
 
         using HttpResponseMessage respuesta = await cliente.PostAsync(
             "/api/bloques", RespuestaExtensions.Json(CuerpoCrear(coordinadorId: Guid.NewGuid())));
 
-        AssertProblema(respuesta, HttpStatusCode.NotFound);
+        AssertProblema(respuesta, HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -560,6 +564,34 @@ public sealed class BloquesEndpointsTests : IClassFixture<TimeblockApiFactory>
             cliente, $"/api/bloques/{otro.Id}", """{"descripcion":"  MODELO relacional"}""");
 
         AssertProblema(respuesta, HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Actualizar_ComplejidadDeUnBloqueEnHorarios_Responde409()
+    {
+        BloqueContenido bloque = Sembrar(programas: [_programa]);
+        _repositorio.RelacionesEnHorarios.Add((bloque.Id, _programa.Id));
+        using HttpClient cliente = CrearCliente();
+
+        using HttpResponseMessage respuesta = await Put(
+            cliente, $"/api/bloques/{bloque.Id}", """{"nivelComplejidad":"bajo"}""");
+
+        AssertProblema(respuesta, HttpStatusCode.Conflict);
+        Assert.Equal(NivelComplejidad.Medio, bloque.NivelComplejidad);
+    }
+
+    [Fact]
+    public async Task Actualizar_DescripcionDeUnBloqueEnHorarios_Responde200()
+    {
+        BloqueContenido bloque = Sembrar(programas: [_programa]);
+        _repositorio.RelacionesEnHorarios.Add((bloque.Id, _programa.Id));
+        using HttpClient cliente = CrearCliente();
+
+        using HttpResponseMessage respuesta = await Put(
+            cliente, $"/api/bloques/{bloque.Id}", """{"descripcion":"Modelo relacional"}""");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal("Modelo relacional", bloque.Descripcion);
     }
 
     // ------------------------------------------------------ AsociarPrograma

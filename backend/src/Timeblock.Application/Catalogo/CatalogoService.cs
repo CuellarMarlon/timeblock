@@ -18,8 +18,9 @@ public sealed class CatalogoService(ICatalogoRepository catalogo) : ICasoDeUso
     }
 
     public async Task<PagedResult<ProgramaAcademico>> ListarProgramasAsync(
-        string? nombre, int? page, int? pageSize, CancellationToken cancellationToken) =>
-        await catalogo.ListarProgramasAsync(nombre, CrearPagina(page, pageSize), cancellationToken);
+        string? nombre, int? page, int? pageSize, CancellationToken cancellationToken,
+        Guid? coordinadorConAcceso = null, DateOnly? vigenteEn = null) =>
+        await catalogo.ListarProgramasAsync(nombre, CrearPagina(page, pageSize), cancellationToken, coordinadorConAcceso, vigenteEn);
 
     public async Task<ProgramaAcademico> ObtenerProgramaAsync(Guid programaId, CancellationToken cancellationToken) =>
         await catalogo.ObtenerProgramaAsync(programaId, cancellationToken)

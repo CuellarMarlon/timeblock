@@ -19,6 +19,7 @@ import { Modal } from "../components/Modal";
 import { QueryContent } from "../components/QueryContent";
 import { SelectField } from "../components/SelectField";
 import { SuccessMessage } from "../components/SuccessMessage";
+import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -28,6 +29,7 @@ export function BloqueDetallePage() {
   const { bloqueId = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const sesion = useSesionActual();
   // Aviso que manda el formulario después de crear o editar el bloque
   const avisoInicial = (location.state as { aviso?: string } | null)?.aviso;
 
@@ -36,6 +38,11 @@ export function BloqueDetallePage() {
 
   const load = useCallback((signal: AbortSignal) => obtenerBloque(bloqueId, signal), [bloqueId]);
   const bloque = useApiQuery(load);
+  const puedeModificar =
+    bloque.status === "success" &&
+    sesion.status === "success" &&
+    sesion.data.rol === "coordinador" &&
+    sesion.data.personaId === bloque.data.coordinadorId;
 
   // La mutación se queda aquí y no en el detalle: al recargar el bloque el detalle
   // se vuelve a montar y se perdería el aviso de éxito
@@ -105,10 +112,12 @@ export function BloqueDetallePage() {
           <Link className="btn" to="/bloques">
             ← Volver a los bloques
           </Link>
-          <Link className="btn btn-primary" to={`/bloques/${bloqueId}/editar`}>
-            Editar
-          </Link>
-          {bloque.status === "success" && (
+          {puedeModificar && (
+            <Link className="btn btn-primary" to={`/bloques/${bloqueId}/editar`}>
+              Editar
+            </Link>
+          )}
+          {puedeModificar && (
             <button
               type="button"
               className="btn"
@@ -143,6 +152,7 @@ export function BloqueDetallePage() {
           <BloqueDetalle
             bloque={datos}
             catalogos={catalogos}
+            puedeModificar={puedeModificar}
             asociando={asociar.state.status === "loading"}
             onAsociar={asociarPrograma}
             onDesvincular={solicitarDesvinculacion}
@@ -202,6 +212,7 @@ export function BloqueDetallePage() {
 interface BloqueDetalleProps {
   bloque: Bloque;
   catalogos: Catalogos;
+  puedeModificar: boolean;
   asociando: boolean;
   onAsociar: (programaId: string) => void;
   onDesvincular: (programaId: string) => void;
@@ -211,6 +222,7 @@ interface BloqueDetalleProps {
 function BloqueDetalle({
   bloque,
   catalogos,
+  puedeModificar,
   asociando,
   onAsociar,
   onDesvincular,
@@ -220,19 +232,26 @@ function BloqueDetalle({
   const disponibles = catalogos.programas.filter(
     (p) => bloque.activo !== false && p.activo !== false && !bloque.programasIds.includes(p.id),
   );
+  const estado = bloque.activo !== false ? "Activo" : "Inactivo";
+  const puedeDesvincular = (id: string) =>
+    puedeModificar && catalogos.programas.some((programa) => programa.id === id);
 
   return (
     <>
       <dl className="card detail-list">
         <dt>Estado</dt>
         <dd>
-          <EstadoEntidad
-            id={bloque.id}
-            nombre={bloque.descripcion}
-            activo={bloque.activo !== false}
-            cambiar={cambiarEstadoBloque}
-            onSaved={onEstado}
-          />
+          {puedeModificar ? (
+            <EstadoEntidad
+              id={bloque.id}
+              nombre={bloque.descripcion}
+              activo={bloque.activo !== false}
+              cambiar={cambiarEstadoBloque}
+              onSaved={onEstado}
+            />
+          ) : (
+            estado
+          )}
         </dd>
         <dt>Descripción</dt>
         <dd>{bloque.descripcion}</dd>
@@ -258,22 +277,25 @@ function BloqueDetalle({
                 <span className="badge badge--coordinador">
                   {nombreDe(catalogos.programas, id)}
                 </span>
-                <button
-                  type="button"
-                  className="btn"
-                  aria-label={`Desvincular de ${nombreDe(catalogos.programas, id)}`}
-                  onClick={() => onDesvincular(id)}
-                >
-                  Desvincular
-                </button>
+                {puedeDesvincular(id) && (
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-label={`Desvincular de ${nombreDe(catalogos.programas, id)}`}
+                    onClick={() => onDesvincular(id)}
+                  >
+                    Desvincular
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         )}
 
-        {bloque.activo === false ? (
+        {puedeModificar && bloque.activo === false && (
           <p>Reactiva el bloque para asociarlo a nuevos programas.</p>
-        ) : disponibles.length > 0 ? (
+        )}
+        {puedeModificar && bloque.activo !== false && disponibles.length > 0 && (
           <form
             className="card associate-form associate-form--simple"
             aria-label="Asociar a un programa"
@@ -296,9 +318,13 @@ function BloqueDetalle({
               {asociando ? "Asociando…" : "Asociar"}
             </button>
           </form>
-        ) : (
-          catalogos.programas.length > 0 && <p>El bloque ya está asociado a todos los programas.</p>
         )}
+        {puedeModificar &&
+          bloque.activo !== false &&
+          disponibles.length === 0 &&
+          catalogos.programas.length > 0 && (
+            <p>El bloque ya está asociado a todos los programas.</p>
+          )}
       </section>
     </>
   );

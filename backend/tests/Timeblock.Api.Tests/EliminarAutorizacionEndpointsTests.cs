@@ -76,11 +76,8 @@ public sealed class EliminarAutorizacionEndpointsTests(TimeblockApiFactory facto
         {
             if (Escenario == "actualizar-conflicto")
             {
-                if (targetMethod?.Name == nameof(IPersonaRepository.ObtenerAutorizacionAsync))
-                    return Task.FromResult<AutorizacionCoordinador?>(new AutorizacionCoordinador(
-                        (Guid)args![0]!, (Guid)args[1]!, (DateOnly)args[2]!, null, true, false));
-                if (targetMethod?.Name == nameof(IPersonaRepository.GuardarAutorizacionAsync))
-                    return Task.FromException(new ResourceConflictException("Cambio inválido."));
+                if (targetMethod?.Name == nameof(IPersonaRepository.CambiarAutorizacionPorDiaAsync))
+                    return Task.FromException<AutorizacionCoordinador>(new ResourceConflictException("Cambio inválido."));
             }
             return targetMethod?.Name is nameof(IPersonaRepository.EliminarAutorizacionAsync) or nameof(IPersonaRepository.EliminarAsync)
                 ? Escenario switch
