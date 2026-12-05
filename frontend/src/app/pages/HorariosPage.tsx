@@ -47,13 +47,18 @@ export function HorariosPage() {
       <header className="page-header">
         <div>
           <h1 id={headingId}>Horarios</h1>
-          <p>Consulta y creación manual de horarios docentes.</p>
+          <p>Generación, consulta y creación manual de horarios docentes.</p>
         </div>
-        {sesion.status === "success" && sesion.data.rol === "coordinador" && (
-          <Link className="btn btn-primary" to="/horarios/nuevo">
-            + Nuevo horario
+        <div className="header-actions">
+          <Link className="btn btn-primary" to="/horarios/generar">
+            Generar horario
           </Link>
-        )}
+          
+          {sesion.status === "success" && sesion.data.rol === "coordinador" && (
+            <Link className="btn btn-primary" to="/horarios/nuevo">
+              + Nuevo horario
+            </Link>
+          )}
       </header>
 
       {catalogosQuery.status === "error" && (

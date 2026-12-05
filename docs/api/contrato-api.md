@@ -94,6 +94,7 @@ No incluye generación automática, revisión y validación completa, asignació
 - [Matrículas](endpoints/matriculas.md)
 - [Bloques de contenido](endpoints/bloques.md)
 - [Horarios de armado manual](endpoints/horarios.md)
+- [Generación de horarios](endpoints/generacion-horarios.md)
 - [Sesión](endpoints/sesion.md)
 - [Cuentas](endpoints/cuentas.md)
 - [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)

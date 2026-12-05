@@ -7,6 +7,12 @@ import { HorarioDetallePage } from "./HorarioDetallePage";
 const mocks = vi.hoisted(() => ({
   cargarCatalogos: vi.fn(),
   obtenerHorario: vi.fn(),
+  listarAulas: vi.fn(),
+}));
+
+vi.mock("../../api/aulas", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/aulas")>()),
+  listarAulas: mocks.listarAulas,
 }));
 
 vi.mock("../../api/catalogos", async (importOriginal) => ({
@@ -67,6 +73,12 @@ describe("HorarioDetallePage", () => {
     vi.resetAllMocks();
     mocks.cargarCatalogos.mockResolvedValue(catalogos);
     mocks.obtenerHorario.mockResolvedValue(horario);
+    mocks.listarAulas.mockResolvedValue({
+      items: [{ id: "u1", edificio: "Edificio A", capacidad: 30 }],
+      page: 1,
+      pageSize: 100,
+      totalItems: 1,
+    });
   });
 
   it("muestra los datos del horario, su estado GENERADO y cada bloque con su fecha", async () => {
@@ -105,5 +117,83 @@ describe("HorarioDetallePage", () => {
     renderPagina();
 
     expect(await screen.findByText("El horario no existe.")).toBeInTheDocument();
+  });
+  describe("con un horario generado", () => {
+    const programado = {
+      ...horario,
+      periodoAcademico: "09-2026 - 01-2027",
+      cantTotalBloques: 1,
+      parametros: {
+        cantidadImparticiones: 2,
+        proporciones: { teoria: 100, practica: 0, laboratorio: 0 },
+        coberturaMinima: 100,
+        nivelComplejidad: "medio",
+      },
+      resumen: {
+        imparticiones: 2,
+        bloquesDistintos: 1,
+        porTipo: { teoria: 2, practica: 0, laboratorio: 0 },
+        complejidadPromedio: 2,
+        nivelComplejidad: "medio",
+        cobertura: null,
+      },
+      bloques: [
+        {
+          ...bloqueEnHorario,
+          fecha: "2026-09-07",
+          horaInicio: "08:00",
+          horaFin: "09:30",
+          periodoImp: "09-2026 - 01-2027",
+          aulaId: "u1",
+        },
+        {
+          ...bloqueEnHorario,
+          fecha: "2026-09-14",
+          horaInicio: "08:00",
+          horaFin: "09:30",
+          periodoImp: "09-2026 - 01-2027",
+          aulaId: "u1",
+        },
+      ],
+    };
+
+    it("muestra el resumen, la vista por semanas y el enlace para regenerar", async () => {
+      mocks.obtenerHorario.mockResolvedValue(programado);
+      renderPagina();
+
+      expect(
+        await screen.findByRole("heading", { name: "Horario por semanas" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Resumen del horario" })).toBeInTheDocument();
+      expect(screen.getByText(/solo se calcula al generar el horario/)).toBeInTheDocument();
+      expect(screen.getByText("09-2026 - 01-2027", { selector: "strong" })).toBeInTheDocument();
+      expect(
+        await screen.findByRole("row", { name: /Lunes 7.*Cálculo.*Edificio A/ }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Bloques y fechas" })).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Regenerar horario" })).toHaveAttribute(
+        "href",
+        "/horarios/h1/regenerar",
+      );
+    });
+
+    it("sigue mostrando las clases si las aulas no se pueden cargar", async () => {
+      mocks.obtenerHorario.mockResolvedValue(programado);
+      mocks.listarAulas.mockRejectedValue(new ApiError(500));
+      renderPagina();
+
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.getByRole("row", { name: /Lunes 7.*Aula no disponible/ })).toBeInTheDocument();
+    });
+
+    it("no consulta las aulas en los horarios de M4 sin hora", async () => {
+      renderPagina();
+
+      expect(await screen.findByRole("heading", { name: "Bloques y fechas" })).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Resumen del horario" }),
+      ).not.toBeInTheDocument();
+      expect(mocks.listarAulas).not.toHaveBeenCalled();
+    });
   });
 });

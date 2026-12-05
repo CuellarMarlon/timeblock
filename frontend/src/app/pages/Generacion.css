@@ -1,0 +1,86 @@
+.franja-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.franja-fila select,
+.franja-fila input {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+}
+
+.franja-fila .field-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.campos-en-fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.candidatos-grupo {
+  margin-top: 1rem;
+}
+
+.candidatos-grupo h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
+.candidatos-lista {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.candidatos-lista li {
+  padding-left: 0.25rem;
+}
+
+.candidatos-lista li > span {
+  margin-right: 0.75rem;
+}
+
+.candidatos-lista .btn {
+  padding: 0.15rem 0.5rem;
+}
+
+.semana-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.semana-nav select {
+  min-width: 14rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+}
+
+.enlace-boton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.fila-activa {
+  background: var(--surface-alt, rgba(0, 0, 0, 0.04));
+}
