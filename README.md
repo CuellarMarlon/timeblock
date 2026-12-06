@@ -201,8 +201,8 @@ pnpm run format
 ## Datos de demostración
 
 Con la API en marcha y la base migrada, este script carga a través de la API
-personas, programas, asignaturas, autorizaciones, matrículas, bloques y dos
-horarios de ejemplo, y comprueba que los casos inválidos se rechazan. Se puede
+personas, programas, asignaturas, autorizaciones, matrículas, bloques, aulas y dos
+horarios de ejemplo generados automáticamente, y comprueba que los casos inválidos se rechazan. Se puede
 ejecutar varias veces sin duplicar datos:
 
 ```bash

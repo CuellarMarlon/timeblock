@@ -1,3 +1,4 @@
+using Timeblock.Application.Common.Exceptions;
 using Timeblock.Domain.Common;
 
 namespace Timeblock.Api.Errors;
@@ -24,6 +25,19 @@ public static class ErroresHttp
         _ => StatusCodes.Status500InternalServerError,
     };
 
+    /// <summary>Valor del campo <c>type</c> de Problem Details para los fallos de generación.</summary>
+    public static string TipoDe(TipoProblemaGeneracion tipo) => tipo switch
+    {
+        TipoProblemaGeneracion.SinSolucion => "generacion/sin-solucion",
+        TipoProblemaGeneracion.BloqueNoAsociado => "generacion/bloque-no-asociado",
+        TipoProblemaGeneracion.EstadoInvalido => "generacion/estado-invalido",
+        TipoProblemaGeneracion.CorreccionInvalida => "generacion/correccion-invalida",
+        _ => "generacion/busqueda-interrumpida",
+    };
+
+    public static bool EsTipoDeGeneracion(string? tipo) =>
+        tipo is not null && tipo.StartsWith("generacion/", StringComparison.Ordinal);
+
     public static string? TituloDe(int status) => status switch
     {
         StatusCodes.Status400BadRequest => "La solicitud contiene datos inválidos",
@@ -32,6 +46,7 @@ public static class ErroresHttp
         StatusCodes.Status409Conflict =>
             "La operación entra en conflicto con una regla del sistema",
         StatusCodes.Status500InternalServerError => "Ocurrió un error inesperado",
+        StatusCodes.Status503ServiceUnavailable => "La búsqueda no pudo completarse",
         _ => null,
     };
 }

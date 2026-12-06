@@ -83,9 +83,9 @@ Los valores se envían como cadenas sin tildes:
 
 ## Alcance M4
 
-Incluye personas y perfiles, autorizaciones de coordinadores por programa, programas, asignaturas, matrícula, bloques de contenido y horarios armados manualmente con una fecha para cada bloque.
+Incluye personas y perfiles, autorizaciones de coordinadores por programa, programas, asignaturas, matrícula, bloques de contenido y horarios con una fecha para cada bloque (en M4 se armaban manualmente; desde M6-10 solo se crean con el generador).
 
-No incluye generación automática, revisión y validación completa, asignación de horarios a estudiantes, asistencia, solicitudes de cambio, reportes ni consultas analíticas en ClickHouse. Esos puntos se completarán en hitos posteriores. En M6, la programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) ya están en [Horarios](endpoints/horarios.md).
+La generación automática, regeneración y corrección están en [Generación de horarios](endpoints/generacion-horarios.md). No incluye revisión y validación completa, asignación de horarios a estudiantes, asistencia, solicitudes de cambio, reportes ni consultas analíticas en ClickHouse. Esos puntos se completarán en hitos posteriores. En M6, la programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) ya están en [Horarios](endpoints/horarios.md).
 
 ## Documentos por grupo
 
@@ -93,7 +93,7 @@ No incluye generación automática, revisión y validación completa, asignació
 - [Programas y asignaturas](endpoints/programas-y-asignaturas.md)
 - [Matrículas](endpoints/matriculas.md)
 - [Bloques de contenido](endpoints/bloques.md)
-- [Horarios de armado manual](endpoints/horarios.md)
+- [Horarios](endpoints/horarios.md)
 - [Generación de horarios](endpoints/generacion-horarios.md)
 - [Sesión](endpoints/sesion.md)
 - [Cuentas](endpoints/cuentas.md)

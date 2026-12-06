@@ -77,8 +77,9 @@ describe("navegación", () => {
       "href",
       "/horarios/h1",
     );
-  
-   it("no muestra administración a un estudiante ni bloques a un jefe", () => {
+  });
+
+  it("no muestra administración a un estudiante ni bloques a un jefe", () => {
     const { unmount } = renderAt("/", "estudiante");
     expect(screen.queryByRole("link", { name: "Personas y perfiles" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Bloques de contenido" })).not.toBeInTheDocument();
@@ -86,4 +87,5 @@ describe("navegación", () => {
     renderAt("/", "jefeDepartamento");
     expect(screen.queryByRole("link", { name: "Bloques de contenido" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Horarios" })).toBeInTheDocument();
+  });
 });

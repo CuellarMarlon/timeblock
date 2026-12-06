@@ -9,7 +9,18 @@
 const args = process.argv.slice(2);
 const API = (valorDe("--api") ?? "http://localhost:5131").replace(/\/+$/, "");
 const COMPROBAR_RECHAZOS = !args.includes("--sin-rechazos");
-const PERIODO = "2026-2027";
+// Período de los horarios de ejemplo: el servidor lo construye con las fechas de la generación.
+const FECHA_INICIO = "2026-09-07";
+const FECHA_FIN = "2026-12-18";
+const PERIODO = "07-09-2026 - 18-12-2026";
+
+// Franjas semanales de los horarios generados.
+const FRANJAS = [
+  { diaSemana: "lunes", horaInicio: "08:00", horaFin: "09:30" },
+  { diaSemana: "martes", horaInicio: "08:00", horaFin: "09:30" },
+  { diaSemana: "miercoles", horaInicio: "08:00", horaFin: "09:30" },
+  { diaSemana: "jueves", horaInicio: "08:00", horaFin: "09:30" },
+];
 
 function valorDe(opcion) {
   const i = args.indexOf(opcion);
@@ -187,30 +198,42 @@ const BLOQUES = {
   },
 };
 
+// Los horarios se generan automáticamente: los bloques son los candidatos, en orden de prioridad.
 const HORARIOS = [
   {
     programa: "informatica",
     coordinador: "luis",
-    bloques: [
-      ["bd2Intro", "2026-12-01"],
-      ["bd2Normal", "2026-12-03"],
-      ["bd2Sql", "2026-12-08"],
-      ["bd2Tx", "2026-12-10"],
-      ["estDescriptiva", "2026-12-01"],
-      ["optLineal", "2026-12-15"],
-    ],
+    bloques: ["bd2Intro", "bd2Normal", "bd2Sql", "bd2Tx", "estDescriptiva", "optLineal"],
+    cantidadImparticiones: 12,
+    proporciones: { teoria: 50, practica: 33, laboratorio: 17 },
+    coberturaMinima: 100,
+    nivelComplejidad: "medio",
   },
   {
     programa: "computacion",
     coordinador: "elena",
-    bloques: [
-      ["bd2Intro", "2026-12-02"],
-      ["declHaskell", "2026-12-04"],
-      ["declProlog", "2026-12-09"],
-      ["estDescriptiva", "2026-12-11"],
-    ],
+    bloques: ["bd2Intro", "declHaskell", "declProlog", "estDescriptiva"],
+    cantidadImparticiones: 8,
+    proporciones: { teoria: 50, practica: 25, laboratorio: 25 },
+    coberturaMinima: 100,
+    nivelComplejidad: "medio",
   },
 ];
+
+function cuerpoGeneracion(h, ids) {
+  return {
+    programaId: ids.programas[h.programa],
+    coordinadorId: ids.coordinadores[h.coordinador],
+    fechaInicio: FECHA_INICIO,
+    fechaFin: FECHA_FIN,
+    franjas: FRANJAS,
+    bloqueIds: h.bloques.map((clave) => ids.bloques[clave]),
+    cantidadImparticiones: h.cantidadImparticiones,
+    proporciones: h.proporciones,
+    coberturaMinima: h.coberturaMinima,
+    nivelComplejidad: h.nivelComplejidad,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Cliente HTTP
@@ -341,6 +364,17 @@ async function asegurarBloque(b, ids) {
   return creado.id;
 }
 
+// La generación necesita aulas: se crean dos de demostración si no existen.
+async function asegurarAulas() {
+  const { datos } = await exigir("GET", `/api/aulas?${q({ pageSize: 100 })}`, undefined, [200]);
+  const existentes = datos.items.filter((x) => x.edificio.startsWith("Edificio Demo")).length;
+  for (let i = existentes; i < 2; i++) {
+    await exigir("POST", "/api/aulas", { edificio: `Edificio Demo ${i + 1}`, capacidad: 40 }, [201]);
+    informar(true, `aula: Edificio Demo ${i + 1}`);
+  }
+  if (existentes >= 2) informar(false, "aulas de demostración");
+}
+
 async function asegurarHorario(h, ids) {
   const programaId = ids.programas[h.programa];
   const coordinadorId = ids.coordinadores[h.coordinador];
@@ -356,13 +390,12 @@ async function asegurarHorario(h, ids) {
     informar(false, etiqueta);
     return existente.id;
   }
-  const cuerpo = {
-    programaId,
-    periodoAcademico: PERIODO,
-    coordinadorId,
-    bloques: h.bloques.map(([clave, fecha]) => ({ bloqueId: ids.bloques[clave], fecha })),
-  };
-  const { datos: creado } = await exigir("POST", "/api/horarios", cuerpo, [201]);
+  const { datos: creado } = await exigir(
+    "POST",
+    "/api/horarios/generar",
+    cuerpoGeneracion(h, ids),
+    [201],
+  );
   informar(true, etiqueta);
   return creado.id;
 }
@@ -446,6 +479,9 @@ async function cargar() {
     ids.bloques[clave] = await asegurarBloque(b, ids);
   }
 
+  console.log("Aulas");
+  await asegurarAulas();
+
   console.log("Horarios");
   for (const h of HORARIOS) {
     ids.horarios.push(await asegurarHorario(h, ids));
@@ -514,26 +550,37 @@ async function comprobarRechazos(ids) {
         ),
     },
     {
-      texto: "Horario de un coordinador sin permiso de generación en el programa (RII01)",
+      texto: "Generar un horario con un coordinador sin permiso de generación en el programa (RII01)",
       esperado: 403,
       llamada: () =>
-        llamar("POST", "/api/horarios", {
-          programaId: ids.programas.computacion,
-          periodoAcademico: PERIODO,
+        llamar("POST", "/api/horarios/generar", {
+          ...cuerpoGeneracion(HORARIOS[1], ids),
           coordinadorId: ids.coordinadores.luis,
-          bloques: [{ bloqueId: ids.bloques.bd2Intro, fecha: "2026-12-02" }],
         }),
     },
     {
-      texto: "Horario con un bloque que no está asociado al programa",
+      texto: "Generar un horario con un bloque que no está asociado al programa",
       esperado: 409,
       llamada: () =>
-        llamar("POST", "/api/horarios", {
-          programaId: ids.programas.computacion,
-          periodoAcademico: PERIODO,
-          coordinadorId: ids.coordinadores.elena,
-          bloques: [{ bloqueId: ids.bloques.bd2Sql, fecha: "2026-12-02" }],
+        llamar("POST", "/api/horarios/generar", {
+          ...cuerpoGeneracion(HORARIOS[1], ids),
+          bloqueIds: [ids.bloques.bd2Sql],
         }),
+    },
+    {
+      texto: "Generar más imparticiones que espacios disponibles (sin solución comprobada)",
+      esperado: 409,
+      llamada: () =>
+        llamar("POST", "/api/horarios/generar", {
+          ...cuerpoGeneracion(HORARIOS[1], ids),
+          cantidadImparticiones: 900,
+          coberturaMinima: 0,
+        }),
+    },
+    {
+      texto: "La creación manual de M4 ya no existe",
+      esperado: 405,
+      llamada: () => llamar("POST", "/api/horarios", {}),
     },
   ];
 

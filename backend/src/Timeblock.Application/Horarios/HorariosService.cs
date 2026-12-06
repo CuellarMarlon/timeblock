@@ -7,91 +7,296 @@ using Timeblock.Domain.Personas;
 
 namespace Timeblock.Application.Horarios;
 
-
-public sealed class HorariosService(IHorarioRepository horarios, TimeProvider reloj)
+/// <summary>
+/// Generación, corrección y consulta de horarios. Desde M6 los horarios solo se
+/// crean con el generador automático; la creación manual de M4 se retiró.
+/// </summary>
+public sealed class HorariosService(
+    IHorarioRepository horarios, TimeProvider reloj, LimitesBusqueda? limites = null)
     : ICasoDeUso
 {
-    public async Task<HorarioDetalle> CrearAsync(
-        CrearHorarioCommand command,
-        CancellationToken ct)
+    private const int MaximoFranjas = 30;
+    private const int MaximoBloques = 200;
+    private const int MaximoImparticiones = 1000;
+    private const int MaximoDias = 366;
+
+    private readonly LimitesBusqueda _limites = limites ?? LimitesBusqueda.Predeterminados;
+
+    /// <summary>Genera un horario nuevo en estado <c>GENERADO</c>. Nada se guarda si no hay solución.</summary>
+    public async Task<HorarioDetalle> GenerarAsync(GenerarHorarioCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-
-        // Validaciones de formato (400), sin consultar nada.
         ValidarId(command.ProgramaId, "programaId");
-        ValidarId(command.CoordinadorId, "coordinadorId");
-        if (string.IsNullOrWhiteSpace(command.PeriodoAcademico))
-        {
-            throw new InvalidRequestException("periodoAcademico es obligatorio.");
-        }
-        PeriodoAcademico periodo;
-        try { periodo = PeriodoAcademico.Parse(command.PeriodoAcademico.Trim()); }
-        catch (DomainException ex) { throw new InvalidRequestException(ex.Message, ex); }
+        DatosGeneracionCommand datos = command.Datos ?? throw new InvalidRequestException("El cuerpo de la solicitud es obligatorio.");
+        ValidarDatos(datos);
 
-        IReadOnlyCollection<BloqueEnHorarioCommand> solicitados = command.Bloques ?? [];
-        if (solicitados.Count == 0)
-        {
-            throw new InvalidRequestException("bloques debe contener al menos un elemento.");
-        }
-
-        if (solicitados.Any(solicitado => solicitado.BloqueId == Guid.Empty))
-        {
-            throw new InvalidRequestException("bloques contiene un identificador de bloque no válido.");
-        }
-
-        foreach (BloqueEnHorarioCommand solicitado in solicitados)
-        {
-            if (!periodo.Contiene(solicitado.Fecha))
-                throw new InvalidRequestException("La fecha de la impartición está fuera del período académico.");
-            ValidarProgramacion(solicitado);
-        }
-
-        // Referencias (404), en el orden del contrato.
         if (!await horarios.ExisteProgramaAsync(command.ProgramaId, ct))
-        {
             throw new ResourceNotFoundException($"No existe el programa '{command.ProgramaId}'.");
-        }
+        if (!await horarios.ExisteCoordinadorAsync(datos.CoordinadorId, ct))
+            throw new ResourceNotFoundException($"No existe el coordinador '{datos.CoordinadorId}'.");
 
-        if (!await horarios.ExisteCoordinadorAsync(command.CoordinadorId, ct))
-        {
-            throw new ResourceNotFoundException($"No existe el coordinador '{command.CoordinadorId}'.");
-        }
-
-        // Autorización vigente con permiso de generación (403).
         DateTimeOffset ahora = reloj.GetUtcNow();
         AutorizacionCoordinador autorizacion = await ResolverAutorizacionAsync(
-            command.CoordinadorId,
-            command.ProgramaId,
-            DateOnly.FromDateTime(ahora.UtcDateTime),
-            ct);
+            datos.CoordinadorId, command.ProgramaId, DateOnly.FromDateTime(ahora.UtcDateTime), ct);
 
-        Dictionary<Guid, BloqueContenido> bloques = await ObtenerBloquesPorIdAsync(
-            solicitados.Select(solicitado => solicitado.BloqueId).Distinct().ToArray(),
-            ct);
+        Dictionary<Guid, BloqueContenido> bloques = await ObtenerBloquesPorIdAsync(datos.BloqueIds.ToArray(), ct);
+        List<BloqueContenido> candidatos = ComprobarCandidatos(datos.BloqueIds, bloques, command.ProgramaId);
 
-        await ComprobarAulasAsync(solicitados, ct);
+        Resultado resultado = await BuscarAsync(datos, candidatos, excluirHorarioId: null, ct);
 
-        // Reglas del dominio: el bloque debe poder usarse en el programa y no
-        // repetirse en la misma fecha (409). Nada se guarda hasta que todo
-        // el horario es válido.
-        Horario horario = Horario.Crear(
-            Guid.NewGuid(),
-            ahora,
-            periodo.ToString(),
-            command.ProgramaId,
-            command.CoordinadorId,
-            autorizacion);
-
-        foreach (BloqueEnHorarioCommand solicitado in solicitados)
+        Horario horario = Horario.CrearGenerado(
+            Guid.NewGuid(), ahora, resultado.Periodo, command.ProgramaId, datos.CoordinadorId, autorizacion, resultado.Parametros);
+        foreach (ClaseGenerada clase in resultado.Clases)
         {
-            horario.AgregarBloque(
-                bloques[solicitado.BloqueId],
-                solicitado.Fecha,
-                Programacion(solicitado));
+            horario.AgregarBloque(bloques[clase.BloqueId], clase.Fecha,
+                new ProgramacionImparticion(clase.HoraInicio, clase.HoraFin, clase.AulaId));
         }
 
         await horarios.AgregarAsync(horario, ct);
-        return Detalle(horario, bloques);
+        return Detalle(horario, bloques, Cobertura(candidatos, resultado.Parametros, resultado.Clases), resultado.Optimo);
+    }
+
+    /// <summary>
+    /// Vuelve a generar la programación del mismo horario con nuevos criterios y
+    /// candidatos. Si no hay solución o algo falla, el horario conserva su última
+    /// programación y criterios válidos.
+    /// </summary>
+    public async Task<HorarioDetalle> RegenerarAsync(RegenerarHorarioCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ValidarId(command.HorarioId, "horarioId");
+        DatosGeneracionCommand datos = command.Datos ?? throw new InvalidRequestException("El cuerpo de la solicitud es obligatorio.");
+        ValidarDatos(datos);
+
+        Horario horario = await horarios.ObtenerAsync(command.HorarioId, ct)
+            ?? throw new ResourceNotFoundException($"No existe el horario '{command.HorarioId}'.");
+        if (!await horarios.ExisteCoordinadorAsync(datos.CoordinadorId, ct))
+            throw new ResourceNotFoundException($"No existe el coordinador '{datos.CoordinadorId}'.");
+
+        await ComprobarCreadorAutorizadoAsync(horario, datos.CoordinadorId, ct);
+        ComprobarGenerado(horario);
+
+        Dictionary<Guid, BloqueContenido> bloques = await ObtenerBloquesPorIdAsync(datos.BloqueIds.ToArray(), ct);
+        List<BloqueContenido> candidatos = ComprobarCandidatos(datos.BloqueIds, bloques, horario.ProgramaId);
+
+        Resultado resultado = await BuscarAsync(datos, candidatos, horario.Id, ct);
+
+        await horarios.ReemplazarProgramacionAsync(
+            horario.Id, resultado.Periodo, resultado.Parametros,
+            resultado.Clases.Select(c => new ClaseProgramada(bloques[c.BloqueId], c.Fecha, c.HoraInicio, c.HoraFin, c.AulaId)).ToList(),
+            ct);
+
+        Horario actualizado = await horarios.ObtenerAsync(horario.Id, ct)
+            ?? throw new ResourceNotFoundException($"No existe el horario '{command.HorarioId}'.");
+        return Detalle(actualizado, bloques, Cobertura(candidatos, resultado.Parametros, resultado.Clases), resultado.Optimo);
+    }
+
+    /// <summary>
+    /// Corrige la programación de un horario <c>GENERADO</c> sin cambiar sus
+    /// criterios: se valida el resultado completo (reglas §2.5) y, ante cualquier
+    /// error, se conserva la programación anterior.
+    /// </summary>
+    public async Task<HorarioDetalle> CorregirAsync(CorregirProgramacionCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ValidarId(command.HorarioId, "horarioId");
+        ValidarId(command.CoordinadorId, "coordinadorId");
+        IReadOnlyList<ImparticionCommand> nuevas = command.Imparticiones ?? [];
+        if (nuevas.Count == 0) throw new InvalidRequestException("imparticiones debe contener al menos un elemento.");
+        if (nuevas.Count > MaximoImparticiones) throw new InvalidRequestException($"imparticiones no puede superar {MaximoImparticiones} elementos.");
+        if (nuevas.Any(i => i.BloqueId == Guid.Empty || i.AulaId == Guid.Empty || i.HoraInicio >= i.HoraFin))
+            throw new InvalidRequestException("imparticiones contiene identificadores no válidos o una hora de inicio no anterior a la de fin.");
+
+        Horario horario = await horarios.ObtenerAsync(command.HorarioId, ct)
+            ?? throw new ResourceNotFoundException($"No existe el horario '{command.HorarioId}'.");
+        await ComprobarCreadorAutorizadoAsync(horario, command.CoordinadorId, ct);
+        ComprobarGenerado(horario);
+        ParametrosGeneracion parametros = ParametrosDe(horario)
+            ?? throw new ProblemaGeneracionException(TipoProblemaGeneracion.EstadoInvalido,
+                "El horario no tiene criterios de generación y no puede corregirse.");
+
+        Guid[] ids = nuevas.Select(i => i.BloqueId).Concat(horario.Bloques.Select(b => b.BloqueId)).Distinct().ToArray();
+        Dictionary<Guid, BloqueContenido> bloques = await ObtenerBloquesPorIdAsync(ids, ct);
+
+        Guid[] aulas = nuevas.Select(i => i.AulaId).Distinct().ToArray();
+        IReadOnlySet<Guid> existentes = await horarios.ObtenerAulasExistentesAsync(aulas, ct);
+        foreach (Guid aula in aulas)
+            if (!existentes.Contains(aula)) throw new ResourceNotFoundException($"No existe el aula '{aula}'.");
+
+        var errores = new Dictionary<string, string[]>();
+        for (int i = 0; i < nuevas.Count; i++)
+        {
+            BloqueContenido bloque = bloques[nuevas[i].BloqueId];
+            if (!bloque.Activo || !bloque.PuedeUsarseEn(horario.ProgramaId))
+                errores[$"imparticiones[{i}].bloqueId"] = ["El bloque está inactivo o no está asociado al programa del horario."];
+        }
+        if (errores.Count > 0)
+            throw new ProblemaGeneracionException(TipoProblemaGeneracion.BloqueNoAsociado, "Algún bloque no puede usarse en el horario.", errores);
+
+        PeriodoAcademico periodo = PeriodoAcademico.Parse(horario.PeriodoAcademico);
+        List<ClaseProgramada> clases = nuevas
+            .Select(i => new ClaseProgramada(bloques[i.BloqueId], i.Fecha, i.HoraInicio, i.HoraFin, i.AulaId)).ToList();
+        List<ClaseProgramada> anteriores = horario.Bloques
+            .Select(b => new ClaseProgramada(bloques[b.BloqueId], b.Fecha, b.HoraInicio!.Value, b.HoraFin!.Value, b.AulaId!.Value)).ToList();
+
+        var problemas = new List<ErrorProgramacion>(ValidadorProgramacion.Validar(parametros, periodo, clases));
+        if (problemas.Count == 0) problemas.AddRange(ValidadorProgramacion.ValidarCorreccion(anteriores, clases));
+        if (problemas.Count == 0)
+        {
+            IReadOnlyList<ImparticionOcupada> ocupadas =
+                await horarios.ObtenerImparticionesOcupadasAsync(periodo.Inicio, periodo.Fin, horario.Id, ct);
+            if (clases.Any(c => ocupadas.Any(o => o.AulaId == c.AulaId && o.Fecha == c.Fecha &&
+                                                  o.HoraInicio < c.HoraFin && c.HoraInicio < o.HoraFin)))
+                problemas.Add(new("aulaId", "Un aula está ocupada por otro horario en ese intervalo."));
+        }
+        if (problemas.Count > 0)
+        {
+            throw new ProblemaGeneracionException(
+                TipoProblemaGeneracion.CorreccionInvalida,
+                "La programación corregida no cumple las reglas del horario; se conserva la anterior.",
+                problemas.GroupBy(p => p.Campo).ToDictionary(g => g.Key, g => g.Select(p => p.Mensaje).Distinct().ToArray()));
+        }
+
+        await horarios.ReemplazarProgramacionAsync(horario.Id, periodo, parametros, clases, ct);
+        Horario actualizado = await horarios.ObtenerAsync(horario.Id, ct)
+            ?? throw new ResourceNotFoundException($"No existe el horario '{command.HorarioId}'.");
+        return Detalle(actualizado, bloques);
+    }
+
+    // ----------------------------------------------------------------------
+    // Generación
+    // ----------------------------------------------------------------------
+
+    private sealed record Resultado(
+        PeriodoAcademico Periodo, ParametrosGeneracion Parametros, IReadOnlyList<ClaseGenerada> Clases, bool Optimo);
+
+    private async Task<Resultado> BuscarAsync(
+        DatosGeneracionCommand datos, List<BloqueContenido> candidatos, Guid? excluirHorarioId, CancellationToken ct)
+    {
+        var periodo = new PeriodoAcademico(datos.FechaInicio, datos.FechaFin);
+        var parametros = new ParametrosGeneracion(
+            datos.CantidadImparticiones,
+            datos.ProporcionTeoria / 100m, datos.ProporcionPractica / 100m, datos.ProporcionLaboratorio / 100m,
+            datos.CoberturaMinima / 100m, datos.NivelComplejidad);
+
+        IReadOnlyList<Guid> aulas = await horarios.ObtenerAulasAsync(ct);
+        IReadOnlyList<ImparticionOcupada> ocupadas =
+            await horarios.ObtenerImparticionesOcupadasAsync(periodo.Inicio, periodo.Fin, excluirHorarioId, ct);
+        var solicitud = new SolicitudGeneracion(
+            periodo,
+            datos.Franjas.Select(f => new FranjaSemanal(f.Dia, f.HoraInicio, f.HoraFin)).ToList(),
+            candidatos, parametros, aulas, ocupadas, _limites);
+
+        ResultadoGeneracion resultado = GeneradorSemestral.Generar(solicitud);
+        switch (resultado)
+        {
+            case ResultadoGeneracion.Generado generado:
+                IReadOnlyList<ErrorProgramacion> fallos = ValidadorProgramacion.VerificarGeneracion(solicitud, generado.Clases);
+                if (fallos.Count > 0)
+                    throw new InvalidOperationException("El generador produjo una programación inválida: " +
+                        string.Join("; ", fallos.Select(f => $"{f.Campo}: {f.Mensaje}")));
+                return new Resultado(periodo, parametros, generado.Clases, generado.OptimizacionCompleta);
+            case ResultadoGeneracion.SinSolucion sin:
+                throw new ProblemaGeneracionException(TipoProblemaGeneracion.SinSolucion, sin.Motivo,
+                    sin.Campos.ToDictionary(c => c, _ => new[] { sin.Motivo }));
+            case ResultadoGeneracion.Interrumpida interrumpida:
+                throw new ProblemaGeneracionException(TipoProblemaGeneracion.BusquedaInterrumpida, interrumpida.Motivo);
+            default:
+                throw new InvalidOperationException("Resultado de generación desconocido.");
+        }
+    }
+
+    private static List<BloqueContenido> ComprobarCandidatos(
+        IReadOnlyList<Guid> ids, Dictionary<Guid, BloqueContenido> bloques, Guid programaId)
+    {
+        var errores = new Dictionary<string, string[]>();
+        for (int i = 0; i < ids.Count; i++)
+        {
+            BloqueContenido bloque = bloques[ids[i]];
+            if (!bloque.Activo || !bloque.PuedeUsarseEn(programaId))
+                errores[$"bloqueIds[{i}]"] = ["El bloque está inactivo o no está asociado al programa."];
+        }
+        if (errores.Count > 0)
+            throw new ProblemaGeneracionException(TipoProblemaGeneracion.BloqueNoAsociado,
+                "Algún bloque seleccionado no se puede usar en el programa.", errores);
+        return ids.Select(id => bloques[id]).ToList();
+    }
+
+    private static List<CoberturaAsignatura> Cobertura(
+        IReadOnlyList<BloqueContenido> candidatos, ParametrosGeneracion parametros, IReadOnlyList<ClaseGenerada> clases)
+    {
+        HashSet<Guid> usados = clases.Select(c => c.BloqueId).ToHashSet();
+        return candidatos.GroupBy(b => b.AsignaturaId)
+            .Select(g => new CoberturaAsignatura(
+                g.Key, g.Count(), parametros.CoberturaMinima(g.Count()), g.Count(b => usados.Contains(b.Id))))
+            .ToList();
+    }
+
+    private async Task ComprobarCreadorAutorizadoAsync(Horario horario, Guid coordinadorId, CancellationToken ct)
+    {
+        if (horario.CoordinadorId != coordinadorId)
+            throw new DomainException("Solo el coordinador que creó el horario puede modificarlo.", TipoErrorDominio.AutorizacionNegocio);
+        await ResolverAutorizacionAsync(
+            horario.CoordinadorId, horario.ProgramaId, DateOnly.FromDateTime(reloj.GetUtcNow().UtcDateTime), ct);
+    }
+
+    private static void ComprobarGenerado(Horario horario)
+    {
+        if (horario.Estado != EstadoHorario.Generado)
+            throw new ProblemaGeneracionException(TipoProblemaGeneracion.EstadoInvalido,
+                "Solo se puede modificar un horario en estado GENERADO.");
+    }
+
+    private static ParametrosGeneracion? ParametrosDe(Horario h) =>
+        h.CantidadImparticionesSolicitada is { } cantidad && h.ProporcionTeoria is { } teoria &&
+        h.ProporcionPractica is { } practica && h.ProporcionLaboratorio is { } laboratorio &&
+        h.CoberturaSolicitada is { } cobertura && h.ComplejidadSolicitada is { } nivel
+            ? new ParametrosGeneracion(cantidad, teoria, practica, laboratorio, cobertura, nivel)
+            : null;
+
+    /// <summary>Formato y rangos del cuerpo (400), con los nombres de campo del contrato.</summary>
+    private static void ValidarDatos(DatosGeneracionCommand d)
+    {
+        var errores = new Dictionary<string, string[]>();
+        void Error(string campo, string mensaje) => errores[campo] = [mensaje];
+
+        if (d.CoordinadorId == Guid.Empty) Error("coordinadorId", "coordinadorId no es válido.");
+        if (d.FechaFin < d.FechaInicio) Error("fechaFin", "La fecha de fin no puede ser anterior a la de inicio.");
+        else if (d.FechaFin.DayNumber - d.FechaInicio.DayNumber > MaximoDias)
+            Error("fechaFin", $"El período no puede superar {MaximoDias} días.");
+
+        IReadOnlyList<FranjaCommand> franjas = d.Franjas ?? [];
+        if (franjas.Count is 0 or > MaximoFranjas) Error("franjas", $"franjas debe tener entre 1 y {MaximoFranjas} elementos.");
+        for (int i = 0; i < franjas.Count; i++)
+        {
+            FranjaCommand f = franjas[i];
+            if (f.Dia is DayOfWeek.Sunday || !Enum.IsDefined(f.Dia)) Error($"franjas[{i}].diaSemana", "El día debe ser de lunes a sábado.");
+            if (f.HoraInicio >= f.HoraFin) Error($"franjas[{i}].horaFin", "La hora de fin debe ser posterior a la de inicio.");
+            else if (franjas.Take(i).Any(o => o.Dia == f.Dia && o.HoraInicio < f.HoraFin && f.HoraInicio < o.HoraFin))
+                Error($"franjas[{i}].horaInicio", "Se solapa con otra franja del mismo día.");
+        }
+
+        IReadOnlyList<Guid> ids = d.BloqueIds ?? [];
+        if (ids.Count is 0 or > MaximoBloques) Error("bloqueIds", $"bloqueIds debe tener entre 1 y {MaximoBloques} elementos.");
+        var vistos = new HashSet<Guid>();
+        for (int i = 0; i < ids.Count; i++)
+        {
+            if (ids[i] == Guid.Empty) Error($"bloqueIds[{i}]", "El identificador del bloque no es válido.");
+            else if (!vistos.Add(ids[i])) Error($"bloqueIds[{i}]", "El bloque está repetido.");
+        }
+
+        if (d.CantidadImparticiones is < 1 or > MaximoImparticiones)
+            Error("cantidadImparticiones", $"La cantidad debe estar entre 1 y {MaximoImparticiones}.");
+        if (d.ProporcionTeoria is < 0 or > 100) Error("proporciones.teoria", "La proporción debe estar entre 0 y 100.");
+        if (d.ProporcionPractica is < 0 or > 100) Error("proporciones.practica", "La proporción debe estar entre 0 y 100.");
+        if (d.ProporcionLaboratorio is < 0 or > 100) Error("proporciones.laboratorio", "La proporción debe estar entre 0 y 100.");
+        if (!errores.Keys.Any(k => k.StartsWith("proporciones", StringComparison.Ordinal)) &&
+            d.ProporcionTeoria + d.ProporcionPractica + d.ProporcionLaboratorio != 100)
+            Error("proporciones", "Las proporciones deben sumar 100.");
+        if (d.CoberturaMinima is < 0 or > 100) Error("coberturaMinima", "La cobertura debe estar entre 0 y 100.");
+        if (!Enum.IsDefined(d.NivelComplejidad)) Error("nivelComplejidad", "El nivel de complejidad no es válido.");
+
+        if (errores.Count > 0) throw new ValidacionCamposException(errores);
     }
 
     public async Task<HorarioDetalle> ObtenerAsync(Guid horarioId, CancellationToken ct)
@@ -158,69 +363,6 @@ public sealed class HorariosService(IHorarioRepository horarios, TimeProvider re
                 TipoErrorDominio.AutorizacionNegocio);
     }
 
-    /// <summary>
-    /// Hora de inicio, hora de fin y aula van juntas y el intervalo no puede
-    /// estar vacío (400).
-    /// </summary>
-    private static void ValidarProgramacion(BloqueEnHorarioCommand solicitado)
-    {
-        bool algunCampo = solicitado.HoraInicio.HasValue ||
-                          solicitado.HoraFin.HasValue ||
-                          solicitado.AulaId.HasValue;
-        if (!algunCampo)
-        {
-            return;
-        }
-
-        if (!solicitado.HoraInicio.HasValue ||
-            !solicitado.HoraFin.HasValue ||
-            !solicitado.AulaId.HasValue)
-        {
-            throw new InvalidRequestException(
-                "horaInicio, horaFin y aulaId deben informarse juntos.");
-        }
-
-        if (solicitado.AulaId == Guid.Empty)
-        {
-            throw new InvalidRequestException("bloques contiene un identificador de aula no válido.");
-        }
-
-        if (solicitado.HoraInicio.Value >= solicitado.HoraFin.Value)
-        {
-            throw new InvalidRequestException("horaInicio debe ser anterior a horaFin.");
-        }
-    }
-
-    private static ProgramacionImparticion? Programacion(BloqueEnHorarioCommand solicitado) =>
-        solicitado is { HoraInicio: { } inicio, HoraFin: { } fin, AulaId: { } aula }
-            ? new ProgramacionImparticion(inicio, fin, aula)
-            : null;
-
-    /// <summary>Las aulas indicadas deben existir (404).</summary>
-    private async Task ComprobarAulasAsync(
-        IReadOnlyCollection<BloqueEnHorarioCommand> solicitados,
-        CancellationToken ct)
-    {
-        Guid[] aulasIds = solicitados
-            .Where(solicitado => solicitado.AulaId.HasValue)
-            .Select(solicitado => solicitado.AulaId!.Value)
-            .Distinct()
-            .ToArray();
-        if (aulasIds.Length == 0)
-        {
-            return;
-        }
-
-        IReadOnlySet<Guid> existentes = await horarios.ObtenerAulasExistentesAsync(aulasIds, ct);
-        foreach (Guid aulaId in aulasIds)
-        {
-            if (!existentes.Contains(aulaId))
-            {
-                throw new ResourceNotFoundException($"No existe el aula '{aulaId}'.");
-            }
-        }
-    }
-
     private async Task<Dictionary<Guid, BloqueContenido>> ObtenerBloquesPorIdAsync(
         Guid[] bloquesIds,
         CancellationToken ct)
@@ -259,16 +401,21 @@ public sealed class HorariosService(IHorarioRepository horarios, TimeProvider re
 
     private static HorarioDetalle Detalle(
         Horario horario,
-        IReadOnlyDictionary<Guid, BloqueContenido> bloques) =>
+        IReadOnlyDictionary<Guid, BloqueContenido> bloques,
+        IReadOnlyList<CoberturaAsignatura>? cobertura = null,
+        bool? optimizacionCompleta = null) =>
         new(
             horario,
             horario.Bloques
                 .Select(asociacion =>
                     new BloqueEnHorarioDetalle(asociacion, bloques[asociacion.BloqueId]))
                 .OrderBy(detalle => detalle.Asociacion.Fecha)
+                .ThenBy(detalle => detalle.Asociacion.HoraInicio)
                 .ThenBy(detalle => detalle.Bloque.DescripcionNormalizada, StringComparer.Ordinal)
                 .ThenBy(detalle => detalle.Bloque.Id)
-                .ToList());
+                .ToList(),
+            cobertura,
+            optimizacionCompleta);
 
     private static void ValidarId(Guid id, string nombre)
     {

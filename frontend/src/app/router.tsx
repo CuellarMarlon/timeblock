@@ -10,7 +10,6 @@ import { BloquesPage } from "./pages/BloquesPage";
 import { HomePage } from "./pages/HomePage";
 import { HorarioDetallePage } from "./pages/HorarioDetallePage";
 import { HorarioGenerarPage } from "./pages/HorarioGenerarPage";
-import { HorarioNuevoPage } from "./pages/HorarioNuevoPage";
 import { HorarioRegenerarPage } from "./pages/HorarioRegenerarPage";
 import { HorariosPage } from "./pages/HorariosPage";
 import { MatriculaPage } from "./pages/MatriculaPage";
@@ -37,7 +36,6 @@ export const routes: RouteObject[] = [
       { path: "bloques/:bloqueId", element: <BloqueDetallePage /> },
       { path: "bloques/:bloqueId/editar", element: <BloqueEditarPage /> },
       { path: "horarios", element: <HorariosPage /> },
-      { path: "horarios/nuevo", element: <HorarioNuevoPage /> },
       { path: "horarios/generar", element: <HorarioGenerarPage /> },
       { path: "horarios/:horarioId", element: <HorarioDetallePage /> },
       { path: "horarios/:horarioId/regenerar", element: <HorarioRegenerarPage /> },
