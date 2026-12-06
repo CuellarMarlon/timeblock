@@ -61,6 +61,33 @@ public sealed class HorarioRepository(TimeblockDbContext db) : IHorarioRepositor
     /// algo falla no queda un horario parcial. El contexto agrega en esa misma
     /// operación las fechas que aún no existan.
     /// </summary>
+    public async Task<IReadOnlyList<Guid>> ObtenerAulasAsync(CancellationToken ct) =>
+        await db.Aulas.AsNoTracking().OrderBy(aula => aula.IdAula).Select(aula => aula.IdAula).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ImparticionOcupada>> ObtenerImparticionesOcupadasAsync(
+        DateOnly desde, DateOnly hasta, Guid? excluirHorarioId, CancellationToken ct)
+    {
+        IQueryable<BloqueEnHorario> consulta = db.BloquesEnHorario
+            .AsNoTracking()
+            .Where(b => b.AulaId != null && b.HoraInicio != null && b.HoraFin != null &&
+                        b.Fecha >= desde && b.Fecha <= hasta);
+        if (excluirHorarioId is { } excluido)
+        {
+            consulta = consulta.Where(b => b.HorarioId != excluido);
+        }
+
+        var filas = await consulta
+            .Select(b => new { AulaId = b.AulaId!.Value, b.Fecha, Inicio = b.HoraInicio!.Value, Fin = b.HoraFin!.Value })
+            .ToListAsync(ct);
+        return filas.Select(f => new ImparticionOcupada(f.AulaId, f.Fecha, f.Inicio, f.Fin)).ToList();
+    }
+
+    /// <summary>
+    /// El horario y sus asociaciones se guardan con una sola llamada a
+    /// <c>SaveChangesAsync</c>, que PostgreSQL ejecuta en una transacción: si
+    /// algo falla no queda un horario parcial. El contexto agrega en esa misma
+    /// operación las fechas que aún no existan.
+    /// </summary>
     public async Task AgregarAsync(Horario horario, CancellationToken ct)
     {
         db.Horarios.Add(horario);
@@ -69,40 +96,80 @@ public sealed class HorarioRepository(TimeblockDbContext db) : IHorarioRepositor
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException error && OcupaAulaOcupada(error))
+        catch (DbUpdateException ex) when (Traducir(ex) is { } conflicto)
         {
-            throw new ResourceConflictException(
+            throw conflicto;
+        }
+    }
+
+    /// <summary>
+    /// Sustituye período, criterios e imparticiones en una transacción: bloquea
+    /// la fila del horario, borra sus imparticiones, guarda las nuevas y
+    /// confirma. Ante cualquier error la transacción se deshace y el horario
+    /// conserva su programación anterior.
+    /// </summary>
+    public async Task ReemplazarProgramacionAsync(
+        Guid horarioId,
+        PeriodoAcademico periodo,
+        ParametrosGeneracion parametros,
+        IReadOnlyList<ClaseProgramada> clases,
+        CancellationToken ct)
+    {
+        // Si el llamador ya abrió una transacción (por ejemplo, otra operación del
+        // mismo caso de uso), se participa en ella en lugar de abrir otra.
+        await using var propia = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+        try
+        {
+            // Serializa regeneraciones y correcciones simultáneas del mismo horario.
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM \"HORARIO\" WHERE \"idHorario\" = {horarioId} FOR UPDATE", ct);
+
+            Horario horario = await db.Horarios.SingleOrDefaultAsync(h => h.Id == horarioId, ct)
+                ?? throw new ResourceNotFoundException($"No existe el horario '{horarioId}'.");
+
+            await db.BloquesEnHorario.Where(b => b.HorarioId == horarioId).ExecuteDeleteAsync(ct);
+            horario.ReemplazarProgramacion(periodo, parametros, clases);
+
+            await db.SaveChangesAsync(ct);
+            if (propia is not null) await propia.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex) when (Traducir(ex) is { } conflicto)
+        {
+            throw conflicto;
+        }
+    }
+
+    private static ResourceConflictException? Traducir(DbUpdateException ex)
+    {
+        if (ex.InnerException is not PostgresException error) return null;
+
+        if (OcupaAulaOcupada(error))
+        {
+            return new ResourceConflictException(
                 "El aula ya tiene otra impartición que se solapa con ese intervalo.", ex);
         }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException
-            {
-                SqlState: PostgresErrorCodes.ExclusionViolation,
-                ConstraintName: RestriccionesImparticion.HorarioSinSolapes,
-            })
+        if (error is { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: RestriccionesImparticion.HorarioSinSolapes })
         {
-            throw new ResourceConflictException(
+            return new ResourceConflictException(
                 "La impartición se solapa con otra del mismo horario en esa fecha.", ex);
         }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        if (error.SqlState == PostgresErrorCodes.UniqueViolation)
         {
-            throw new ResourceConflictException(
-                "El horario entra en conflicto con datos ya existentes.", ex);
+            return new ResourceConflictException("El horario entra en conflicto con datos ya existentes.", ex);
         }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException error && error.SqlState == PostgresErrorCodes.CheckViolation &&
-                  error.MessageText.StartsWith("AUTORIZACION_HORARIO:", StringComparison.Ordinal))
+        if (error.SqlState == PostgresErrorCodes.CheckViolation &&
+            error.MessageText.StartsWith("AUTORIZACION_HORARIO:", StringComparison.Ordinal))
         {
-            throw new ResourceConflictException("La autorización cambió y ya no permite crear este horario.", ex);
+            return new ResourceConflictException("La autorización cambió y ya no permite crear este horario.", ex);
         }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        if (error.SqlState == PostgresErrorCodes.ForeignKeyViolation)
         {
-            throw new ResourceConflictException(
+            return new ResourceConflictException(
                 "El horario hace referencia a datos que cambiaron o ya no existen.", ex);
         }
+        return null;
     }
 
     /// <summary>

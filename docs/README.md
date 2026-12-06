@@ -5,6 +5,7 @@
 - [Contrato de la API](api/contrato-api.md): comportamiento de M4 y enlaces a los endpoints.
 - [Disponibilidad de aulas y horarios](api/endpoints/disponibilidad.md): consulta por fecha y franja, permisos y caché.
 - [Rendimiento de disponibilidad](rendimiento/disponibilidad.md): carga, entorno y resultados de la medición de #93.
+- [Generador semestral: diseño y rendimiento](rendimiento/generacion-semestral.md): garantías, límites y mediciones de #90.
 - [Identidad y permisos para M6](reglas/identidad-y-permisos-m6.md): cuentas, perfiles y alcance de acceso acordados en #67.
 - [Reglas de horarios para M6](reglas/reglas-negocio-m6.md): generación, validación, revisión y asignación acordadas en #71.
 - [Revisión de cobertura de M5](revisiones/cobertura-diseno-m5.md): comparación del diseño con la versión de M4 revisada en #68.

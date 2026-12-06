@@ -2,7 +2,7 @@ import { apiClient } from "./client";
 import type { NivelComplejidad, TipoActividad } from "./bloques";
 import type { PageParams, PagedResult } from "./types";
 
-// La API manda el estado en camelCase. En M4 solo existe "generado"
+// La API manda el estado en camelCase. Por ahora solo existe "generado"
 export type EstadoHorario = "generado";
 
 export function etiquetaEstadoHorario(estado: EstadoHorario): string {
@@ -17,7 +17,7 @@ export interface BloqueEnHorario {
   tipoActividad: TipoActividad;
   nivelComplejidad: NivelComplejidad;
   fecha: string;
-  // En M4 estos cuatro campos siempre llegan en null
+  // Nulos solo en horarios anteriores a M6; los generados los traen completos
   horaInicio: string | null;
   horaFin: string | null;
   periodoImp: string | null;
@@ -68,15 +68,6 @@ export interface Horario {
   bloques: BloqueEnHorario[];
 }
 
-// Lo que se manda al crear. El estado, la fecha de creación y la fecha de inicio
-// de la autorización los pone el servidor, por eso no aparecen aquí
-export interface CrearHorario {
-  programaId: string;
-  periodoAcademico: string;
-  coordinadorId: string;
-  bloques: { bloqueId: string; fecha: string }[];
-}
-
 export interface FiltrosHorarios {
   programaId?: string;
   periodoAcademico?: string;
@@ -95,8 +86,4 @@ export function listarHorarios(
 
 export function obtenerHorario(id: string, signal?: AbortSignal): Promise<Horario> {
   return apiClient.get<Horario>(`/api/horarios/${id}`, { signal });
-}
-
-export function crearHorario(datos: CrearHorario): Promise<Horario> {
-  return apiClient.post<Horario>("/api/horarios", datos);
 }
