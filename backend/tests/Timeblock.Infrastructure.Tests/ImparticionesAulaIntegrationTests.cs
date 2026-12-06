@@ -26,6 +26,42 @@ namespace Timeblock.Infrastructure.Tests;
 public sealed class ImparticionesAulaIntegrationTests
 {
     [PostgreSqlFact]
+    public async Task CorreccionesSimultaneas_LaSegundaVersionDesactualizadaNoSobrescribe()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        try
+        {
+            Guid id = await GuardarHorarioAsync(e, (e.Teoria, De(8, 10, e.AulaA)));
+            await using var db1 = new TimeblockDbContext(Opciones());
+            await using var db2 = new TimeblockDbContext(Opciones());
+            var repo1 = new HorarioRepository(db1);
+            var repo2 = new HorarioRepository(db2);
+            Horario version1 = (await repo1.ObtenerAsync(id, CancellationToken.None))!;
+            Horario version2 = (await repo2.ObtenerAsync(id, CancellationToken.None))!;
+            BloqueContenido bloque = Assert.Single(await repo1.ObtenerBloquesAsync([e.Teoria], CancellationToken.None));
+            var periodo = new PeriodoAcademico(e.Fecha, e.Fecha.AddDays(14));
+            var parametros = new ParametrosGeneracion(1, 1m, 0m, 0m, 0m, NivelComplejidad.Medio);
+            var primera = new ClaseProgramada(bloque, e.Fecha, new TimeOnly(10, 0), new TimeOnly(11, 0), e.AulaA);
+            var segunda = new ClaseProgramada(bloque, e.Fecha.AddDays(7), new TimeOnly(8, 0), new TimeOnly(9, 0), e.AulaA);
+
+            await using var transaccion = await db1.Database.BeginTransactionAsync();
+            await repo1.ReemplazarProgramacionAsync(version1, periodo, parametros, [primera], CancellationToken.None);
+            await db2.Database.OpenConnectionAsync();
+            int pid = ((NpgsqlConnection)db2.Database.GetDbConnection()).ProcessID;
+            Task intento = repo2.ReemplazarProgramacionAsync(version2, periodo, parametros, [segunda], CancellationToken.None);
+            await EsperarBloqueoOFinAsync(pid, intento);
+            Assert.False(intento.IsCompleted, "La segunda escritura debe esperar el bloqueo del horario.");
+            await transaccion.CommitAsync();
+            await Assert.ThrowsAsync<ResourceConflictException>(() => intento);
+
+            await using var lectura = new TimeblockDbContext(Opciones());
+            Horario guardado = (await new HorarioRepository(lectura).ObtenerAsync(id, CancellationToken.None))!;
+            Assert.Equal(new TimeOnly(10, 0), Assert.Single(guardado.Bloques).HoraInicio);
+        }
+        finally { await LimpiarAsync(e); }
+    }
+
+    [PostgreSqlFact]
     public async Task Disponibilidad_MideConsultasConcurrentesConYSinCache()
     {
         Escenario e = await CrearEscenarioAsync();

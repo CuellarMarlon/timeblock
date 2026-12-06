@@ -18,6 +18,7 @@ import { ResumenHorario } from "../components/ResumenHorario";
 import { SuccessMessage } from "../components/SuccessMessage";
 import { formatearFechaHora } from "../format";
 import { tieneProgramacion } from "../semanas";
+import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -26,6 +27,7 @@ export function HorarioDetallePage() {
   const headingId = useId();
   const { horarioId = "" } = useParams();
   const location = useLocation();
+  const sesion = useSesionActual();
   // Aviso que manda el formulario después de crear el horario
   const aviso = (location.state as { aviso?: string } | null)?.aviso;
 
@@ -60,13 +62,19 @@ export function HorarioDetallePage() {
       >
         {(datos) => (
           <>
-            {datos.estado === "generado" && (
-              <div className="header-actions">
-                <Link className="btn" to={`/horarios/${datos.id}/regenerar`}>
-                  Regenerar horario
-                </Link>
-              </div>
-            )}
+            {datos.estado === "generado" &&
+              sesion.status === "success" &&
+              sesion.data.rol === "coordinador" &&
+              sesion.data.personaId === datos.coordinadorId && (
+                <div className="header-actions">
+                  <Link className="btn" to={`/horarios/${datos.id}/corregir`}>
+                    Corregir horario
+                  </Link>
+                  <Link className="btn" to={`/horarios/${datos.id}/regenerar`}>
+                    Regenerar horario
+                  </Link>
+                </div>
+              )}
             <dl className="card detail-list">
               <dt>Programa</dt>
               <dd>{nombreDe(catalogos.programas, datos.programaId)}</dd>
@@ -80,7 +88,7 @@ export function HorarioDetallePage() {
               <dd>
                 <span className="badge badge--generado">{etiquetaEstadoHorario(datos.estado)}</span>
               </dd>
-              <dt>Bloques distintos</dt>
+              <dt>Imparticiones</dt>
               <dd>{datos.cantTotalBloques}</dd>
             </dl>
 

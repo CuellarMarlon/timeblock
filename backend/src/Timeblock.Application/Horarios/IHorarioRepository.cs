@@ -46,7 +46,7 @@ public interface IHorarioRepository
     /// falla, conserva la versión anterior.
     /// </summary>
     Task ReemplazarProgramacionAsync(
-        Guid horarioId,
+        Horario versionEsperada,
         PeriodoAcademico periodo,
         ParametrosGeneracion parametros,
         IReadOnlyList<ClaseProgramada> clases,
