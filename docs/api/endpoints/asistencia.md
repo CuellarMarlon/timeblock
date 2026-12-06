@@ -172,15 +172,25 @@ Propuesta para #99. Las rutas del frontend deben ajustarse a las ya existentes.
 
 La pantalla consulta `/api/sesion` para decidir qué acciones muestra. Si no puede comprobar la sesión, no habilita el registro; el servidor vuelve a comprobar el acceso en cualquier caso.
 
-Cómo se muestra cada estado. Ninguno depende solo del color: todos llevan texto, y el estado vacío además un icono y un borde distinto.
+Cómo se muestra cada estado. Se usa la insignia `.badge` de `ui.css` con un modificador por estado, como `.badge--libre` y `.badge--ocupada`, y los colores salen de los tokens de `index.css`. El tema solo define un color de estado (`--danger`), así que el ámbar y el azul se definen en `estadoAsistencia.css`, sin tocar el tema global. Ningún estado depende solo del color: todos llevan texto y una marca propia antes del texto.
 
-| Valor                | Texto          | Estilo                                                  |
-| -------------------- | -------------- | ------------------------------------------------------- |
-| `null` (sin registro) | Sin registrar | Gris, borde discontinuo y sin relleno                   |
-| `presente`           | Presente       | Verde                                                   |
-| `ausente`            | Ausente        | Rojo                                                    |
-| `tardanza`           | Tardanza       | Ámbar                                                   |
-| `justificada`        | Justificada    | Azul                                                    |
+| Valor                 | Texto         | Clase                  | Color                                         | Marca                      |
+| --------------------- | ------------- | ---------------------- | --------------------------------------------- | -------------------------- |
+| `null` (sin registro) | Sin registrar | `badge--sinRegistro`   | `--text` sin relleno, con borde discontinuo   | Círculo hueco discontinuo  |
+| `presente`            | Presente      | `badge--presente`      | `--accent` sobre `--accent-bg` (como `libre`) | Círculo lleno              |
+| `ausente`             | Ausente       | `badge--ausente`       | `--danger` sobre `#fbe9e7` (como `ocupada`)   | Cuadrado lleno             |
+| `tardanza`            | Tardanza      | `badge--tardanza`      | Ámbar `#8a5a00` sobre `#fbf1dc`               | Medio círculo              |
+| `justificada`         | Justificada   | `badge--justificada`   | Azul `#2c5d8a` sobre `#e6eef6`                | Círculo hueco              |
+
+El valor de la clase es el que devuelve `estadoVisual()`:
+
+```tsx
+<span className={`badge badge--${estadoVisual(estado)}`}>
+  {ETIQUETAS_ESTADO[estadoVisual(estado)]}
+</span>
+```
+
+El componente que lo use debe importar `estadoAsistencia.css`. Todas las insignias miden lo mismo que las existentes y superan el contraste mínimo AA (4,5:1).
 
 La interfaz nunca presenta «Sin registrar» como «Ausente»: no usa `ausente` como valor por defecto y los contadores de ambos se muestran por separado.
 

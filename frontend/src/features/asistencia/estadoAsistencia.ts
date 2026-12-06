@@ -27,6 +27,9 @@ export type EstadoAsistencia = (typeof ESTADOS_ASISTENCIA)[number];
  * Lo que la interfaz puede mostrar para un estudiante en una impartición:
  * alguno de los estados registrados o `sinRegistro`, que representa que todavía
  * no hay registro. `sinRegistro` nunca equivale a `ausente`.
+ *
+ * Cada valor es también el sufijo de la clase de la insignia, definida en
+ * estadoAsistencia.css: `badge badge--<valor>`.
  */
 export type EstadoVisual = EstadoAsistencia | 'sinRegistro';
 
@@ -100,7 +103,8 @@ export function esEstadoAsistencia(valor: unknown): valor is EstadoAsistencia {
 
 /**
  * Convierte el estado que devuelve la API en el que se muestra: un estado nulo
- * o ausente pasa a `sinRegistro`, y los registrados se conservan.
+ * o ausente pasa a `sinRegistro`, y los registrados se conservan. El resultado
+ * se usa como sufijo de clase: `<span className={`badge badge--${estadoVisual(e)}`}>`.
  *
  * @param estado Estado registrado, o `null`/`undefined` si no hay registro.
  */
