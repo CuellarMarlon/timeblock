@@ -1,14 +1,18 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Timeblock.Api.Authentication;
 using Timeblock.Api.Contracts.Personas;
 using Timeblock.Application.Personas;
 
 namespace Timeblock.Api.Controllers;
 
 [ApiController]
+[Authorize(Roles = "administrador,coordinador")]
 [Route("api/coordinadores/{coordinadorId:guid}/autorizaciones")]
-public sealed class AutorizacionesController(PersonasService personas) : ControllerBase
+public sealed class AutorizacionesController(PersonasService personas, IActorActual actor) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType<AutorizacionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -28,12 +32,15 @@ public sealed class AutorizacionesController(PersonasService personas) : Control
     public async Task<ActionResult<IReadOnlyList<AutorizacionResponse>>> Listar(
         Guid coordinadorId, [FromQuery] Guid? programaId, [FromQuery] DateOnly? vigenteEn, CancellationToken ct)
     {
+        if (User.IsInRole("coordinador") && !User.IsInRole("administrador") && actor.PersonaId != coordinadorId)
+            return Forbid();
         var list = await personas.ListarAutorizacionesAsync(coordinadorId,
             new AutorizacionFilter(programaId, vigenteEn), ct);
         return Ok(list.Select(AutorizacionResponse.FromDomain).ToArray());
     }
 
     [HttpPut("{programaId:guid}/{fechaInicio}")]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType<AutorizacionResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -48,6 +55,7 @@ public sealed class AutorizacionesController(PersonasService personas) : Control
     }
 
     [HttpDelete("{programaId:guid}/{fechaInicio}")]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

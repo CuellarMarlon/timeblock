@@ -4,7 +4,7 @@ Este documento contiene las convenciones que comparten los grupos de endpoints; 
 
 **Estado:** borrador para revisión conjunta de backend y frontend. Las decisiones de IDs, perfiles, normalización de bloques, autorización para horarios y autenticación ya fueron acordadas. Las convenciones HTTP, paginación y formas exactas de los DTO deben mantenerse sincronizadas con OpenAPI durante la implementación.
 
-Este contrato describe la API de M4. Los [acuerdos de identidad](../reglas/identidad-y-permisos-m6.md) y las [reglas de horarios de M6](../reglas/reglas-negocio-m6.md) aún no están implementados; al hacerlo deberán actualizarse las rutas, los campos y los errores correspondientes.
+Los endpoints de [sesión](endpoints/sesion.md) y [cuentas](endpoints/cuentas.md) implementan la autenticación de #83. Los módulos existentes comprueban identidad y permisos según #85; las [reglas de horarios de M6](../reglas/reglas-negocio-m6.md), las asignaciones y las consultas de horarios del estudiante siguen pendientes de implementación.
 
 ## Convenciones
 
@@ -45,7 +45,8 @@ Las respuestas de error usan Problem Details (`application/problem+json`). Los e
 |  `201` | Recurso creado.                                                                                             |
 |  `204` | Asociación idempotente completada sin cuerpo.                                                               |
 |  `400` | JSON, parámetros o datos inválidos.                                                                         |
-|  `403` | La autorización de negocio del coordinador no permite la operación; no representa autenticación de usuario. |
+|  `401` | Falta una sesión válida o las credenciales son incorrectas.                                                |
+|  `403` | La cuenta autenticada no tiene permiso, o la autorización de negocio del coordinador no permite la operación. |
 |  `404` | El recurso indicado no existe.                                                                              |
 |  `409` | Duplicado o conflicto con una regla de integridad.                                                          |
 |  `500` | Error inesperado; no incluir detalles internos ni secretos.                                                 |
@@ -84,7 +85,7 @@ Los valores se envían como cadenas sin tildes:
 
 Incluye personas y perfiles, autorizaciones de coordinadores por programa, programas, asignaturas, matrícula, bloques de contenido y horarios armados manualmente con una fecha para cada bloque.
 
-No incluye generación automática, completar horas/periodo/aula de las imparticiones, detección de conflictos de aulas, revisión y validación completa, asignación de horarios a estudiantes, asistencia, solicitudes de cambio, reportes ni consultas analíticas en ClickHouse. Esos puntos se completarán en hitos posteriores.
+No incluye generación automática, revisión y validación completa, asignación de horarios a estudiantes, asistencia, solicitudes de cambio, reportes ni consultas analíticas en ClickHouse. Esos puntos se completarán en hitos posteriores. En M6, la programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) ya están en [Horarios](endpoints/horarios.md).
 
 ## Documentos por grupo
 
@@ -93,6 +94,10 @@ No incluye generación automática, completar horas/periodo/aula de las impartic
 - [Matrículas](endpoints/matriculas.md)
 - [Bloques de contenido](endpoints/bloques.md)
 - [Horarios de armado manual](endpoints/horarios.md)
+- [Generación de horarios](endpoints/generacion-horarios.md)
+- [Sesión](endpoints/sesion.md)
+- [Cuentas](endpoints/cuentas.md)
+- [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)
 - [Asignaciones de horarios](endpoints/asignaciones.md) (M6-15)
 
 ## Decisiones de modelo que afectan al contrato
@@ -102,7 +107,7 @@ No incluye generación automática, completar horas/periodo/aula de las impartic
 3. La duplicidad técnica de bloques se define por asignatura, tipo de actividad y descripción normalizada: quitar espacios al inicio/final, colapsar espacios consecutivos e ignorar mayúsculas; los acentos se conservan. Detectar que dos descripciones distintas representan el mismo contenido se deja para una etapa posterior.
 4. Para crear el horario se exige una autorización vigente del coordinador para el programa, con `puedeGenerar = true`. El horario conserva la fecha de inicio de la autorización usada, junto con coordinador y programa.
 5. Durante M4, “borrador” es una descripción conceptual y no un estado persistido. El horario se almacena con estado `GENERADO`, que significa que está constituido. No se registra ni se distingue si se armó manualmente o mediante el algoritmo.
-6. M4 utiliza `BLOQUE_EN_HORARIO` para asociar horario, bloque y fecha, mediante la clave `(idHorario, idBloque, fecha)`. La fecha es obligatoria. En M4, `horaInicio`, `horaFin`, `periodoImp` e `idAula` pueden estar todos sin valor. Cuando se complete la impartición, los cuatro deben estar informados y debe cumplirse `horaInicio < horaFin`. La detección de conflictos de aula queda para un hito posterior. `cantTotalBloques` cuenta los bloques distintos asociados al horario, no las fechas en que aparecen.
+6. M4 utiliza `BLOQUE_EN_HORARIO` para asociar horario, bloque y fecha, mediante la clave `(idHorario, idBloque, fecha)`. La fecha es obligatoria. En M4, `horaInicio`, `horaFin`, `periodoImp` e `idAula` pueden estar todos sin valor. Cuando se complete la impartición, los cuatro deben estar informados y debe cumplirse `horaInicio < horaFin`. Desde M6-07, la API permite completarla al crear el horario (`periodoImp` es el periodo del horario) e impide los solapamientos de aula y dentro del mismo horario. `cantTotalBloques` representa imparticiones, incluidas las repeticiones en fechas diferentes.
 
 Las convenciones de rutas, paginación y códigos de respuesta se deben mantener sincronizadas con el documento OpenAPI cuando se implementen los endpoints.
 

@@ -23,9 +23,9 @@ El coordinador conectado debe tener una autorización vigente para generar horar
 - Los bloques candidatos asociados al programa, ordenados dentro de cada asignatura. Puede elegir bloques creados por otros coordinadores (RF15).
 - La cantidad total de imparticiones, las proporciones de actividad, la cobertura mínima y el nivel de complejidad.
 
-El período académico se construye con los meses y años de las fechas indicadas, en formato `MM-AAAA - MM-AAAA`: por ejemplo, `09-2026 - 01-2027`. Para ordenar o comparar períodos se interpretan sus componentes de año y mes, no se comparan directamente como texto. Cada impartición guarda ese mismo período como `periodoImp`. Las fechas concretas siguen siendo necesarias para generar las clases.
+El período académico conserva las fechas exactas, inclusivas, en formato `DD-MM-AAAA - DD-MM-AAAA`: por ejemplo, `07-09-2026 - 28-01-2027`. Para ordenar o comparar períodos se interpretan como fechas, no se comparan como texto. Cada impartición guarda ese mismo período como `periodoImp`.
 
-No se gestionan feriados ni otras fechas excluidas: la plantilla se repite durante el período indicado. No se clasifican las aulas por tipo; el generador elige aulas disponibles sin distinguir aulas de laboratorio. Cada espacio semanal conserva la misma aula durante todo el semestre.
+No se gestionan feriados ni otras fechas excluidas. Un espacio semanal puede quedar libre cualquier semana, sin indicar un motivo. Cuando hay clase en ese espacio, conserva la asignatura, día, hora y aula. No se clasifican las aulas por tipo; el generador elige aulas disponibles sin distinguir aulas de laboratorio.
 
 ### 2.2 Cantidad y proporciones
 
@@ -76,9 +76,9 @@ La cantidad de imparticiones debe encajar con las fechas y la plantilla semanal.
 
 El resultado muestra las clases por semana y un resumen de la cantidad, proporciones, cobertura por asignatura y promedio de complejidad. El horario se crea en `GENERADO`, conserva al coordinador y la autorización usados y guarda los parámetros utilizados (RF14).
 
-Mientras esté en `GENERADO`, el creador puede corregir la programación. Las modificaciones deben seguir cumpliendo la plantilla semanal, los criterios, el orden y las reglas de aulas y solapamiento. Para comprobar el orden de los bloques ya programados se utiliza su orden en el horario vigente. Para incorporar otros bloques se vuelve a generar con una nueva selección y orden. Si cambia los criterios, el sistema vuelve a generar la programación del **mismo horario**; si no encuentra solución, conserva la última programación y los últimos criterios válidos. La actualización de criterios y programación debe ser atómica.
+Mientras esté en `GENERADO`, el creador puede corregir la programación. Las modificaciones deben seguir cumpliendo la plantilla semanal, los criterios, el orden y las reglas de aulas y solapamiento. Puede sustituir bloques por otros de la misma asignatura y reorganizar su orden. Al guardar no puede disminuir la cantidad de bloques distintos utilizados por asignatura. Se valida el resultado completo y, ante error, se conserva la programación anterior. Si cambia los criterios, el sistema vuelve a generar la programación del **mismo horario**; si no encuentra solución, conserva la última programación y los últimos criterios válidos. La actualización de criterios y programación debe ser atómica.
 
-La lista completa de candidatos y su orden no se guardan: el esquema del PDF no describe dónde conservarlos. Cuando quiera volver a generar el horario, el coordinador vuelve a seleccionarlos y ordenarlos. Se conservan los parámetros y las imparticiones que exige el diseño. Como los candidatos no utilizados no pueden reconstruirse a partir del horario, queda por resolver en la implementación cómo comprobar la cobertura original al editar o enviar a validar sin conservar esa selección; no debe darse por verificada con datos insuficientes.
+La lista completa de candidatos y su orden no se guardan: el esquema del PDF no describe dónde conservarlos. Cuando quiera volver a generar el horario, el coordinador vuelve a seleccionarlos y ordenarlos. Se conservan los parámetros y las imparticiones que exige el diseño. La cobertura original se comprueba al generar, pero no puede recalcularse después con candidatos omitidos. La edición no reduce el número de bloques distintos utilizados por asignatura y así conserva como mínimo la cobertura previamente alcanzada; esto no equivale a reconstruir ni verificar la selección original.
 
 ## 3. Validación y revisión
 
@@ -116,7 +116,7 @@ La vigencia de las autorizaciones se comprueba con la fecha UTC del servidor, co
 
 - En M6 solo se crearán horarios mediante generación automática. La creación manual de M4 dejará de ofrecerse y sus contratos e interfaz deberán actualizarse.
 - Se acordó eliminar todos los horarios actuales de desarrollo o prueba y sus asociaciones de imparticiones al preparar la transición. Se conservan personas, programas, bloques y los demás datos reutilizables. Esta limpieza todavía no se ha ejecutado.
-- La interpretación de `cantTotalBloques` cambia de bloques distintos en M4 a imparticiones solicitadas para M6. Los datos y respuestas existentes no deben reinterpretarse silenciosamente.
+- La interpretación de `cantTotalBloques` cambia de bloques distintos en M4 a imparticiones. No hay horarios de M4 que migrar en los datos actuales.
 - Las tablas de revisión, validación y asignación, y las restricciones correspondientes, todavía deben implementarse. La existencia de un estado en el esquema no significa que el flujo ya funcione.
 
 ## 6. Casos para probar

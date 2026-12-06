@@ -1,13 +1,23 @@
 import { useCallback, useId } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { etiquetaNivelComplejidad, etiquetaTipoActividad } from "../../api/bloques";
-import { CATALOGOS_VACIOS, cargarCatalogos, nombreDe } from "../../api/catalogos";
-import { etiquetaEstadoHorario, obtenerHorario } from "../../api/horarios";
+import { listarAulas } from "../../api/aulas";
+import {
+  CATALOGOS_VACIOS,
+  MAX_PAGE_SIZE,
+  cargarCatalogos,
+  nombreDe,
+  type Catalogos,
+} from "../../api/catalogos";
+import { etiquetaEstadoHorario, obtenerHorario, type Horario } from "../../api/horarios";
 import { useApiQuery } from "../../api/useApiQuery";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { HorarioSemanal } from "../components/HorarioSemanal";
 import { QueryContent } from "../components/QueryContent";
+import { ResumenHorario } from "../components/ResumenHorario";
 import { SuccessMessage } from "../components/SuccessMessage";
 import { formatearFechaHora } from "../format";
+import { tieneProgramacion } from "../semanas";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -50,6 +60,13 @@ export function HorarioDetallePage() {
       >
         {(datos) => (
           <>
+            {datos.estado === "generado" && (
+              <div className="header-actions">
+                <Link className="btn" to={`/horarios/${datos.id}/regenerar`}>
+                  Regenerar horario
+                </Link>
+              </div>
+            )}
             <dl className="card detail-list">
               <dt>Programa</dt>
               <dd>{nombreDe(catalogos.programas, datos.programaId)}</dd>
@@ -67,44 +84,76 @@ export function HorarioDetallePage() {
               <dd>{datos.cantTotalBloques}</dd>
             </dl>
 
-            <section className="module-panel" aria-labelledby="horario-bloques-titulo">
-              <h2 id="horario-bloques-titulo">Bloques y fechas</h2>
+            {datos.resumen && (
+              <ResumenHorario
+                resumen={datos.resumen}
+                parametros={datos.parametros}
+                catalogos={catalogos}
+              />
+            )}
 
-              {datos.bloques.length === 0 ? (
-                <p role="status">Este horario no tiene bloques asociados.</p>
-              ) : (
-                <div className="card">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Fecha</th>
-                        <th scope="col">Bloque</th>
-                        <th scope="col">Asignatura</th>
-                        <th scope="col">Actividad</th>
-                        <th scope="col">Complejidad</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {datos.bloques.map((bloque) => (
-                        <tr key={`${bloque.bloqueId}-${bloque.fecha}`}>
-                          <td>{bloque.fecha}</td>
-                          <td>
-                            <Link to={`/bloques/${bloque.bloqueId}`}>{bloque.descripcion}</Link>
-                            {bloque.bloqueActivo === false && " (inactivo)"}
-                          </td>
-                          <td>{nombreDe(catalogos.asignaturas, bloque.asignaturaId)}</td>
-                          <td>{etiquetaTipoActividad(bloque.tipoActividad)}</td>
-                          <td>{etiquetaNivelComplejidad(bloque.nivelComplejidad)}</td>
+            {tieneProgramacion(datos.bloques) ? (
+              <VistaSemanal horario={datos} catalogos={catalogos} />
+            ) : (
+              <section className="module-panel" aria-labelledby="horario-bloques-titulo">
+                <h2 id="horario-bloques-titulo">Bloques y fechas</h2>
+
+                {datos.bloques.length === 0 ? (
+                  <p role="status">Este horario no tiene bloques asociados.</p>
+                ) : (
+                  <div className="card">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Fecha</th>
+                          <th scope="col">Bloque</th>
+                          <th scope="col">Asignatura</th>
+                          <th scope="col">Actividad</th>
+                          <th scope="col">Complejidad</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+                      </thead>
+                      <tbody>
+                        {datos.bloques.map((bloque) => (
+                          <tr key={`${bloque.bloqueId}-${bloque.fecha}`}>
+                            <td>{bloque.fecha}</td>
+                            <td>
+                              <Link to={`/bloques/${bloque.bloqueId}`}>{bloque.descripcion}</Link>
+                              {bloque.bloqueActivo === false && " (inactivo)"}
+                            </td>
+                            <td>{nombreDe(catalogos.asignaturas, bloque.asignaturaId)}</td>
+                            <td>{etiquetaTipoActividad(bloque.tipoActividad)}</td>
+                            <td>{etiquetaNivelComplejidad(bloque.nivelComplejidad)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
           </>
         )}
       </QueryContent>
     </section>
+  );
+}
+
+function VistaSemanal({ horario, catalogos }: { horario: Horario; catalogos: Catalogos }) {
+  const cargarAulas = useCallback(
+    (signal: AbortSignal) => listarAulas({}, { page: 1, pageSize: MAX_PAGE_SIZE }, signal),
+    [],
+  );
+  const aulas = useApiQuery(cargarAulas);
+
+  return (
+    <>
+      {aulas.status === "error" && <ErrorMessage error={aulas.error} onRetry={aulas.reload} />}
+      <HorarioSemanal
+        imparticiones={horario.bloques}
+        catalogos={catalogos}
+        aulas={aulas.status === "success" ? aulas.data.items : []}
+        periodo={horario.periodoAcademico}
+      />
+    </>
   );
 }

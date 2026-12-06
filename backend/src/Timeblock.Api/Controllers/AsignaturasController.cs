@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Timeblock.Api.Contracts.Catalogo;
 using Timeblock.Api.Contracts.Common;
@@ -6,10 +7,12 @@ using Timeblock.Application.Catalogo;
 namespace Timeblock.Api.Controllers;
 
 [ApiController]
+[Authorize(Roles = "administrador,coordinador,jefeDepartamento")]
 [Route("api/asignaturas")]
 public sealed class AsignaturasController(CatalogoService catalogo) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType<AsignaturaResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -41,6 +44,7 @@ public sealed class AsignaturasController(CatalogoService catalogo) : Controller
         Ok(AsignaturaResponse.FromDomain(await catalogo.ObtenerAsignaturaAsync(asignaturaId, ct)));
 
     [HttpPut("{asignaturaId:guid}")]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType<AsignaturaResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -49,12 +53,14 @@ public sealed class AsignaturasController(CatalogoService catalogo) : Controller
         Ok(AsignaturaResponse.FromDomain(await catalogo.ActualizarAsignaturaAsync(
             asignaturaId, request.Nombre, ct)));
     [HttpPut("{asignaturaId:guid}/estado")]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType<AsignaturaResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AsignaturaResponse>> CambiarEstado(Guid asignaturaId, ActualizarEstadoRequest request, CancellationToken ct) =>
         Ok(AsignaturaResponse.FromDomain(await catalogo.CambiarEstadoAsignaturaAsync(asignaturaId, request.Activo, ct)));
 
     [HttpDelete("{asignaturaId:guid}")]
+    [Authorize(Roles = "administrador")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

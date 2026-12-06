@@ -25,7 +25,7 @@ public sealed class HorarioRepositoryIntegrationTests
         await db.Database.MigrateAsync();
         Escenario e = await CrearEscenarioAsync(db);
         HorarioDetalle horario = await Servicio(db).CrearAsync(
-            Comando(e, "CONCURRENCIA", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"FECHA\" (\"fecha\") VALUES ({Fecha2}) ON CONFLICT DO NOTHING");
         try
         {
@@ -89,7 +89,7 @@ public sealed class HorarioRepositoryIntegrationTests
         await db.SaveChangesAsync();
         await tx.CreateSavepointAsync("programa_inactivo");
         await Assert.ThrowsAsync<ResourceConflictException>(() => Servicio(db).CrearAsync(
-            Comando(e, "INACTIVO", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None));
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None));
         await tx.RollbackToSavepointAsync("programa_inactivo");
         db.ChangeTracker.Clear();
         Assert.False(await db.Horarios.AsNoTracking().AnyAsync(h => h.ProgramaId == e.Programa.Id));
@@ -100,7 +100,7 @@ public sealed class HorarioRepositoryIntegrationTests
         await db.SaveChangesAsync();
         await tx.CreateSavepointAsync("bloque_inactivo");
         await Assert.ThrowsAsync<ResourceConflictException>(() => Servicio(db).CrearAsync(
-            Comando(e, "INACTIVO", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None));
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None));
         await tx.RollbackToSavepointAsync("bloque_inactivo");
         db.ChangeTracker.Clear();
         Assert.False(await db.Horarios.AsNoTracking().AnyAsync(h => h.ProgramaId == e.Programa.Id));
@@ -202,22 +202,24 @@ public sealed class HorarioRepositoryIntegrationTests
         await db.Database.MigrateAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         Escenario e = await CrearEscenarioAsync(db);
-        await Servicio(db).CrearAsync(Comando(e, "PRUEBA", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+        await Servicio(db).CrearAsync(Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
         var personas = new PersonasService(new PersonaRepository(db));
         await transaction.CreateSavepointAsync("antes_cambios");
         await Assert.ThrowsAsync<ResourceConflictException>(() => personas.ActualizarAutorizacionAsync(
             e.Coordinador, e.Programa.Id, e.InicioAutorizacion, Hoy.AddDays(-1), true, false, CancellationToken.None));
         await transaction.RollbackToSavepointAsync("antes_cambios");
         db.ChangeTracker.Clear();
-        await Assert.ThrowsAsync<ResourceConflictException>(() => personas.ActualizarAutorizacionAsync(
-            e.Coordinador, e.Programa.Id, e.InicioAutorizacion, null, false, false, CancellationToken.None));
-        await transaction.RollbackToSavepointAsync("antes_cambios");
+        var siguiente = await personas.ActualizarAutorizacionAsync(
+            e.Coordinador, e.Programa.Id, e.InicioAutorizacion, null, false, false, CancellationToken.None);
+        Assert.Equal(Hoy.AddDays(1), siguiente.FechaInicio);
+        Assert.False(siguiente.PuedeGenerar);
+        Assert.False(siguiente.PuedeValidar);
         db.ChangeTracker.Clear();
         var actualizada = await personas.ActualizarAutorizacionAsync(
-            e.Coordinador, e.Programa.Id, e.InicioAutorizacion, Hoy, true, true, CancellationToken.None);
+            e.Coordinador, e.Programa.Id, e.InicioAutorizacion, Hoy, true, false, CancellationToken.None);
         Assert.Equal(Hoy, actualizada.FechaFin);
         Assert.True(actualizada.PuedeGenerar);
-        Assert.True(actualizada.PuedeValidar);
+        Assert.False(actualizada.PuedeValidar);
         await transaction.RollbackAsync();
     }
 
@@ -230,12 +232,12 @@ public sealed class HorarioRepositoryIntegrationTests
         Escenario e = await CrearEscenarioAsync(db);
         var personas = new PersonasService(new PersonaRepository(db));
         var fechaSinUso = e.InicioAutorizacion.AddDays(-1);
-        await personas.CrearAutorizacionAsync(e.Coordinador, e.Programa.Id, fechaSinUso, null, true, false, CancellationToken.None);
+        await personas.CrearAutorizacionAsync(e.Coordinador, e.Programa.Id, fechaSinUso, fechaSinUso, true, false, CancellationToken.None);
         await personas.EliminarAutorizacionAsync(e.Coordinador, e.Programa.Id, fechaSinUso, CancellationToken.None);
         await Assert.ThrowsAsync<ResourceNotFoundException>(() =>
             personas.EliminarAutorizacionAsync(e.Coordinador, e.Programa.Id, fechaSinUso, CancellationToken.None));
 
-        var horario = await Servicio(db).CrearAsync(Comando(e, "PRUEBA", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+        var horario = await Servicio(db).CrearAsync(Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
         await transaction.CreateSavepointAsync("antes_eliminar_autorizacion");
         await Assert.ThrowsAsync<ResourceConflictException>(() =>
             personas.EliminarAutorizacionAsync(e.Coordinador, e.Programa.Id, e.InicioAutorizacion, CancellationToken.None));
@@ -254,7 +256,7 @@ public sealed class HorarioRepositoryIntegrationTests
         await db.Database.MigrateAsync();
         Escenario e = await CrearEscenarioAsync(db);
         HorarioDetalle horario = await Servicio(db).CrearAsync(
-            Comando(e, "CONCURRENCIA", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
         // La fecha existe antes de iniciar las transacciones concurrentes.
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"FECHA\" (\"fecha\") VALUES ({Fecha2}) ON CONFLICT DO NOTHING");
         try
@@ -332,7 +334,7 @@ public sealed class HorarioRepositoryIntegrationTests
         Assert.True(await bloques.DesasociarProgramaAsync(e.Practica.Id, e.Programa.Id, CancellationToken.None));
         Assert.False(await bloques.DesasociarProgramaAsync(e.Practica.Id, e.Programa.Id, CancellationToken.None));
 
-        await Servicio(db).CrearAsync(Comando(e, "PRUEBA", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+        await Servicio(db).CrearAsync(Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
         await transaction.CreateSavepointAsync("antes_baja");
         await Assert.ThrowsAsync<ResourceConflictException>(() =>
             bloques.DesasociarProgramaAsync(e.Teoria.Id, e.Programa.Id, CancellationToken.None));
@@ -421,7 +423,7 @@ public sealed class HorarioRepositoryIntegrationTests
         // Windows; PostgreSQL solo conserva microsegundos.
         var servicio = new HorariosService(
             new HorarioRepository(db), new RelojManual(ConFraccionesDe100Ns(DateTimeOffset.UtcNow)));
-        string periodo = $"TEST-{Guid.NewGuid():N}";
+        string periodo = "01-03-2031 - 31-03-2031";
 
         // El mismo bloque en dos fechas y otro bloque en una de ellas.
         HorarioDetalle creado = await servicio.CrearAsync(
@@ -433,8 +435,12 @@ public sealed class HorarioRepositoryIntegrationTests
                 new BloqueEnHorarioCommand(e.Practica.Id, Fecha1)),
             CancellationToken.None);
 
-        Assert.Equal(2, creado.CantTotalBloques);
+        Assert.Equal(3, creado.CantTotalBloques);
         Assert.Equal(3, creado.Bloques.Count);
+
+        creado.Horario.FijarParametrosGeneracion(new ParametrosGeneracion(
+            3, .5m, .5m, 0m, .8m, NivelComplejidad.Medio));
+        await db.SaveChangesAsync();
 
         // Lo guardado se recupera igual, con la autorización utilizada.
         db.ChangeTracker.Clear();
@@ -444,7 +450,12 @@ public sealed class HorarioRepositoryIntegrationTests
         Assert.Equal(e.Coordinador, leido.Horario.CoordinadorId);
         Assert.Equal(e.InicioAutorizacion, leido.Horario.FechaInicioAutorizacion);
         Assert.Equal(creado.Horario.FechaCreacion, leido.Horario.FechaCreacion);
-        Assert.Equal(2, leido.CantTotalBloques);
+        Assert.Equal(3, leido.CantTotalBloques);
+        Assert.Equal(NivelComplejidad.Medio, leido.Horario.ComplejidadSolicitada);
+        Assert.Equal(.5m, leido.Horario.ProporcionTeoria);
+        Assert.Equal(.5m, leido.Horario.ProporcionPractica);
+        Assert.Equal(0m, leido.Horario.ProporcionLaboratorio);
+        Assert.Equal(.8m, leido.Horario.CoberturaSolicitada);
         Assert.Equal(
             new[] { Fecha1, Fecha1, Fecha2 },
             leido.Bloques.Select(item => item.Asociacion.Fecha));
@@ -482,7 +493,7 @@ public sealed class HorarioRepositoryIntegrationTests
         await db.Database.MigrateAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         Escenario e = await CrearEscenarioAsync(db);
-        string periodo = $"TEST-{Guid.NewGuid():N}";
+        string periodo = "01-03-2031 - 31-03-2031";
         var repositorio = new HorarioRepository(db);
 
         var antiguo = new HorariosService(repositorio, new RelojManual(DateTimeOffset.UtcNow.AddMinutes(-10)));
@@ -525,25 +536,25 @@ public sealed class HorarioRepositoryIntegrationTests
 
         // 404: un bloque inexistente entre varios válidos.
         await Assert.ThrowsAsync<ResourceNotFoundException>(() => servicio.CrearAsync(
-            Comando(e, "P", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1), new BloqueEnHorarioCommand(Guid.NewGuid(), Fecha2)),
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1), new BloqueEnHorarioCommand(Guid.NewGuid(), Fecha2)),
             CancellationToken.None));
 
         // 409: un bloque no utilizable en el programa, entre varios válidos.
         var noUtilizable = await Assert.ThrowsAsync<DomainException>(() => servicio.CrearAsync(
-            Comando(e, "P", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1), new BloqueEnHorarioCommand(ajeno.Id, Fecha2)),
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1), new BloqueEnHorarioCommand(ajeno.Id, Fecha2)),
             CancellationToken.None));
         Assert.Equal(TipoErrorDominio.Conflicto, noUtilizable.Tipo);
 
         // 409: el mismo bloque repetido en la misma fecha.
         var repetido = await Assert.ThrowsAsync<DomainException>(() => servicio.CrearAsync(
-            Comando(e, "P", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1), new BloqueEnHorarioCommand(e.Practica.Id, Fecha1), new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)),
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1), new BloqueEnHorarioCommand(e.Practica.Id, Fecha1), new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)),
             CancellationToken.None));
         Assert.Equal(TipoErrorDominio.Conflicto, repetido.Tipo);
 
         // 403: coordinador sin autorización para el programa.
         var sinPermiso = await Assert.ThrowsAsync<DomainException>(() => servicio.CrearAsync(
             new CrearHorarioCommand(
-                e.Programa.Id, "P", sinAutorizacion, [new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)]),
+                e.Programa.Id, "01-03-2031 - 31-03-2031", sinAutorizacion, [new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)]),
             CancellationToken.None));
         Assert.Equal(TipoErrorDominio.AutorizacionNegocio, sinPermiso.Tipo);
 
@@ -572,7 +583,7 @@ public sealed class HorarioRepositoryIntegrationTests
         {
             var excepcion = await Assert.ThrowsAsync<DomainException>(() => servicio.CrearAsync(
                 new CrearHorarioCommand(
-                    e.Programa.Id, "P", coordinador, [new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)]),
+                    e.Programa.Id, "01-03-2031 - 31-03-2031", coordinador, [new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)]),
                 CancellationToken.None));
 
             Assert.Equal(TipoErrorDominio.AutorizacionNegocio, excepcion.Tipo);

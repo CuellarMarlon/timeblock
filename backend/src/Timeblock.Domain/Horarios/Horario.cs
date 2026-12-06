@@ -39,6 +39,28 @@ public sealed class Horario
 
     public DateOnly FechaInicioAutorizacion { get; }
 
+    // Nulos para horarios manuales anteriores al generador semestral.
+    public int? CantidadImparticionesSolicitada { get; private set; }
+    public NivelComplejidad? ComplejidadSolicitada { get; private set; }
+    public decimal? ProporcionTeoria { get; private set; }
+    public decimal? ProporcionPractica { get; private set; }
+    public decimal? ProporcionLaboratorio { get; private set; }
+    public decimal? CoberturaSolicitada { get; private set; }
+
+    public void FijarParametrosGeneracion(ParametrosGeneracion parametros)
+    {
+        ArgumentNullException.ThrowIfNull(parametros);
+        var periodo = global::Timeblock.Domain.Horarios.PeriodoAcademico.Parse(PeriodoAcademico);
+        if (_bloques.Any(b => !periodo.Contiene(b.Fecha)))
+            throw new DomainException("Hay imparticiones fuera del período académico.");
+        CantidadImparticionesSolicitada = parametros.CantidadImparticiones;
+        ComplejidadSolicitada = parametros.Complejidad;
+        ProporcionTeoria = parametros.ProporcionTeoria;
+        ProporcionPractica = parametros.ProporcionPractica;
+        ProporcionLaboratorio = parametros.ProporcionLaboratorio;
+        CoberturaSolicitada = parametros.Cobertura;
+    }
+
     public IReadOnlyCollection<BloqueEnHorario> Bloques =>
         _bloques.AsReadOnly();
 
@@ -82,9 +104,33 @@ public sealed class Horario
             autorizacion.FechaInicio);
     }
 
-    public void AgregarBloque(BloqueContenido bloque, DateOnly fecha)
+    /// <summary>Crea un horario semestral con fechas exactas y sus criterios.</summary>
+    public static Horario CrearGenerado(
+        Guid id, DateTimeOffset fechaCreacion, PeriodoAcademico periodo,
+        Guid programaId, Guid coordinadorId, AutorizacionCoordinador autorizacion,
+        ParametrosGeneracion parametros)
+    {
+        ArgumentNullException.ThrowIfNull(periodo);
+        Horario horario = Crear(id, fechaCreacion, periodo.ToString(), programaId, coordinadorId, autorizacion);
+        horario.FijarParametrosGeneracion(parametros);
+        return horario;
+    }
+
+    /// <summary>
+    /// Agrega un bloque al horario en una fecha. Con <paramref name="programacion"/>
+    /// la impartición queda completa: su período es el del horario y no puede
+    /// solaparse con otra impartición completa del mismo horario, aunque use
+    /// otra aula.
+    /// </summary>
+    public void AgregarBloque(
+        BloqueContenido bloque,
+        DateOnly fecha,
+        ProgramacionImparticion? programacion = null)
     {
         ArgumentNullException.ThrowIfNull(bloque);
+
+        if (CantidadImparticionesSolicitada.HasValue && !global::Timeblock.Domain.Horarios.PeriodoAcademico.Parse(PeriodoAcademico).Contiene(fecha))
+            throw new DomainException("La fecha de la impartición está fuera del período académico.");
 
         if (!bloque.PuedeUsarseEn(ProgramaId))
         {
@@ -105,10 +151,24 @@ public sealed class Horario
                 TipoErrorDominio.Conflicto);
         }
 
-        _bloques.Add(
-            BloqueEnHorario.Crear(
+        BloqueEnHorario asociacion = programacion is null
+            ? BloqueEnHorario.Crear(Id, bloque.Id, fecha)
+            : BloqueEnHorario.Crear(
                 Id,
                 bloque.Id,
-                fecha));
+                fecha,
+                programacion.HoraInicio,
+                programacion.HoraFin,
+                PeriodoAcademico,
+                programacion.AulaId);
+
+        if (_bloques.Any(existente => existente.SeSolapaCon(asociacion)))
+        {
+            throw new DomainException(
+                "La impartición se solapa con otra del mismo horario en esa fecha.",
+                TipoErrorDominio.Conflicto);
+        }
+
+        _bloques.Add(asociacion);
     }
 }

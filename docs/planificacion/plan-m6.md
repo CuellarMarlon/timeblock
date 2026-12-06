@@ -24,9 +24,9 @@ Las fechas de los hitos M6–M8 estaban vencidas al preparar este documento; deb
 
 Estos puntos no autorizan a cambiar el PDF sin revisar su efecto. Se investigan en las tareas indicadas y, si requieren una decisión funcional o una modificación formal del diseño, se documenta y consulta antes de implementarla.
 
-1. **Cobertura, edición y candidatos:** el acuerdo calcula la cobertura sobre todos los bloques seleccionados, pero no conserva la selección completa. Los candidatos omitidos no pueden reconstruirse del horario; tampoco puede demostrarse que una selección introducida después sea la original. Hay que resolver cómo verificar cobertura y orden al editar o enviar a validar sin afirmar que se comprobó algo que no consta. Afecta M6-08 y M6-10.
-2. **Fechas y plantilla semanal:** `periodoAcademico` conserva meses y años, no los días exactos de inicio y fin ni las franjas candidatas. Hay que definir cómo verificar una semana fija tras editar sin inventar fechas que no estén disponibles. Afecta M6-08 y M6-10.
-3. **Autorizaciones históricas:** la regla actual impide desactivar `puedeGenerar` en una autorización ya usada por horarios. La matriz de #67 exige que el permiso pueda dejar de dar acceso sin alterar actuaciones históricas. También hay que preservar la autorización utilizada en validaciones. La solución debe respetar el diseño y proteger concurrencia, no reescribir silenciosamente la historia. Afecta M6-05 y M6-13.
+1. **Cobertura, edición y candidatos:** la cobertura original se calcula durante la generación y no puede reconstruirse sin la selección completa. Se decidió no guardar candidatos: la edición permite sustituciones de la misma asignatura sin reducir la cantidad de bloques distintos usados por ella. Debe distinguirse esta protección de una nueva comprobación de la cobertura original. Afecta M6-08 y M6-10.
+2. **Fechas y plantilla semanal:** `periodoAcademico` de la generación semestral contendrá las fechas exactas; se permiten semanas sin clase en un espacio semanal, sin motivo. Los espacios realmente usados conservan asignatura, día, hora y aula. Afecta M6-08 y M6-10.
+3. **Autorizaciones históricas:** #86 programa cambios de permisos desde el día siguiente, conserva el período anterior y prohíbe solapamientos para el mismo coordinador y programa. #94 debe conservar y proteger de la misma forma la autorización utilizada en cada validación, todavía no implementada.
 4. **Vigencias y asistencia:** RII05 y RII06 hablan de vigencia en una fecha; las asignaciones conservan marcas de tiempo. Hay que concretar los límites de inicio y fin y cómo se consulta una fecha de impartición sin perder historial ni permitir dobles asignaciones. Afecta M6-15, M6-17 y M6-19.
 5. **ESQUEMA_LLAVE:** el PDF (§6.9.2 y §7.2.21) la materializa como tabla física. Existe parcialmente, pero no define cuándo ni con qué significado se llena. No se elimina ni se insertan combinaciones arbitrarias; las referencias se estudian según las claves completas. Afecta M6-21.
 6. **Cálculos de reportes:** acordar y documentar los denominadores, el tratamiento de tardanzas y ausencias justificadas, los registros faltantes y las correlaciones sin datos suficientes. RI27 prohíbe contar la ausencia de registro como inasistencia. Afecta M6-29.
@@ -90,8 +90,8 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 
 **M6-08 — Datos y reglas de generación semestral** · RF12, RF14, RI13; depende de la sección 2, puntos 1 y 2, y de M6-07.
 
-- Resolver y documentar la comprobación de cobertura y orden sin guardar la selección de candidatos, y la verificación de fechas y plantilla. Cualquier cambio del diseño requiere decisión previa.
-- Persistir los parámetros exigidos; interpretar la cantidad como imparticiones, el período como `MM-AAAA - MM-AAAA` y `periodoImp` como el mismo período. Migrar los datos y el contrato sin reinterpretar silenciosamente el conteo de M4.
+- Aplicar las decisiones de cobertura, edición, orden, fechas y espacios semanales documentadas en la sección 2 y las reglas de negocio.
+- Persistir los parámetros exigidos; interpretar la cantidad como imparticiones, el período como `DD-MM-AAAA - DD-MM-AAAA` y `periodoImp` como el mismo período. No hay horarios de M4 que migrar en los datos actuales.
 - Probar cobertura por asignatura y redondeo hacia arriba, proporciones y restos mayores, promedios y límites, orden estricto y preferencias acordadas.
 
 **M6-09 — Generador automático para el semestre** · RF12–RF15; depende de M6-05, M6-07 y M6-08.

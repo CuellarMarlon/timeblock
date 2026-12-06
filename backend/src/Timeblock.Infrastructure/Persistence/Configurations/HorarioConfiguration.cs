@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Personas;
@@ -21,6 +22,8 @@ public sealed class HorarioConfiguration : IEntityTypeConfiguration<Horario>
             table.HasCheckConstraint(
                 "CK_HORARIO_CoberturaNoNegativa",
                 "\"coberturaAsignatura\" IS NULL OR \"coberturaAsignatura\" >= 0");
+            table.HasCheckConstraint("CK_HORARIO_CantidadImparticiones",
+                "\"cantTotalBloques\" IS NULL OR \"cantTotalBloques\" > 0");
         });
 
         builder.HasKey(horario => horario.Id);
@@ -51,19 +54,22 @@ public sealed class HorarioConfiguration : IEntityTypeConfiguration<Horario>
             .HasColumnName("fechaInicioGen")
             .IsRequired();
 
-        // Parámetros de generación que M4 no usa: quedan nulos hasta un hito posterior.
-        builder.Property<string?>("nivelComplejidadHorario")
-            .HasColumnName("nivelComplejidadHorario");
-        builder.Property<decimal?>("propTeorica")
+        builder.Property(h => h.CantidadImparticionesSolicitada)
+            .HasColumnName("cantTotalBloques");
+        builder.Property(h => h.ComplejidadSolicitada)
+            .HasColumnName("nivelComplejidadHorario")
+            .HasConversion(v => v!.Value.ToString().ToUpperInvariant(),
+                v => Enum.Parse<NivelComplejidad>(v, true));
+        builder.Property(h => h.ProporcionTeoria)
             .HasColumnName("propTeorica")
             .HasColumnType("numeric");
-        builder.Property<decimal?>("propPractica")
+        builder.Property(h => h.ProporcionPractica)
             .HasColumnName("propPractica")
             .HasColumnType("numeric");
-        builder.Property<decimal?>("propLaboratorio")
+        builder.Property(h => h.ProporcionLaboratorio)
             .HasColumnName("propLaboratorio")
             .HasColumnType("numeric");
-        builder.Property<decimal?>("coberturaAsignatura")
+        builder.Property(h => h.CoberturaSolicitada)
             .HasColumnName("coberturaAsignatura")
             .HasColumnType("numeric");
         builder.Property<Guid?>("idRevisionOrigen")

@@ -12,6 +12,7 @@ import { nombreDe, type Catalogos } from "../../api/catalogos";
 import { useApiMutation } from "../../api/useApiMutation";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { SelectField } from "../components/SelectField";
+import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -25,9 +26,7 @@ type Campo =
   "descripcion" | "asignaturaId" | "tipoActividad" | "nivelComplejidad" | "coordinadorId";
 type Errores = Partial<Record<Campo, string>>;
 
-// Formulario para crear o editar un bloque. Al crear se elige el coordinador y los
-// programas donde se usará; al editar solo se mandan los campos que cambiaron,
-// porque la API exige al menos uno
+// El coordinador creador procede de la sesión; al editar solo se envían cambios.
 export function BloqueForm({ catalogos, bloque }: BloqueFormProps) {
   const navigate = useNavigate();
   const editando = bloque !== undefined;
@@ -36,7 +35,11 @@ export function BloqueForm({ catalogos, bloque }: BloqueFormProps) {
   const [asignaturaId, setAsignaturaId] = useState(bloque?.asignaturaId ?? "");
   const [tipoActividad, setTipoActividad] = useState<string>(bloque?.tipoActividad ?? "");
   const [nivelComplejidad, setNivelComplejidad] = useState<string>(bloque?.nivelComplejidad ?? "");
-  const [coordinadorId, setCoordinadorId] = useState("");
+  const sesion = useSesionActual();
+  const coordinadorId =
+    sesion.status === "success" && sesion.data.rol === "coordinador"
+      ? (sesion.data.personaId ?? "")
+      : "";
   const [programasIds, setProgramasIds] = useState<string[]>([]);
   const [errores, setErrores] = useState<Errores>({});
   const [sinCambios, setSinCambios] = useState(false);
@@ -167,16 +170,11 @@ export function BloqueForm({ catalogos, bloque }: BloqueFormProps) {
         </p>
       ) : (
         <>
-          <SelectField
-            label="Coordinador creador"
-            placeholder="Selecciona un coordinador"
-            value={coordinadorId}
-            options={catalogos.coordinadores
-              .filter((c) => c.activo !== false)
-              .map((c) => ({ value: c.id, label: c.nombre }))}
-            error={errores.coordinadorId}
-            onChange={setCoordinadorId}
-          />
+          <p>
+            Coordinador creador:{" "}
+            <strong>{sesion.status === "success" ? sesion.data.nombre : "Cargando sesión…"}</strong>
+          </p>
+          {errores.coordinadorId && <p className="field-error">{errores.coordinadorId}</p>}
           <fieldset>
             <legend>Programas donde se puede utilizar (opcional)</legend>
             {catalogos.programas.length === 0 ? (
@@ -208,13 +206,18 @@ export function BloqueForm({ catalogos, bloque }: BloqueFormProps) {
           No hay cambios que guardar.
         </p>
       )}
+      {sesion.status === "error" && <ErrorMessage error={sesion.error} onRetry={sesion.reload} />}
       {envio.status === "error" && <ErrorMessage error={envio.error} />}
 
       <div className="form-actions">
         <Link className="btn" to={editando ? `/bloques/${bloque.id}` : "/bloques"}>
           Cancelar
         </Link>
-        <button type="submit" className="btn btn-primary" disabled={enviando}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={enviando || (!editando && !coordinadorId)}
+        >
           {enviando ? "Guardando…" : editando ? "Guardar cambios" : "Crear bloque"}
         </button>
       </div>

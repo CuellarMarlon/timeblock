@@ -4,6 +4,7 @@ using Timeblock.Application.Common.Exceptions;
 using Timeblock.Domain.Asignaciones;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
+using Timeblock.Domain.Cuentas;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Matriculas;
 using Timeblock.Domain.Personas;
@@ -23,6 +24,7 @@ public sealed class TimeblockDbContext(
     public DbSet<BloquePrograma> BloquesProgramas => Set<BloquePrograma>();
     public DbSet<Horario> Horarios => Set<Horario>();
     public DbSet<BloqueEnHorario> BloquesEnHorario => Set<BloqueEnHorario>();
+    public DbSet<Cuenta> Cuentas => Set<Cuenta>();
     public DbSet<AsignacionHorario> Asignaciones => Set<AsignacionHorario>();
 
     // Filas de infraestructura para el esquema relacional normalizado.
@@ -97,6 +99,9 @@ public sealed class TimeblockDbContext(
         // Su almacenamiento normalizado se configurará en tablas de perfiles.
         modelBuilder.Ignore<Persona>();
         modelBuilder.Ignore<Perfil>();
+
+        // Restricciones de exclusión de BLOQUE_EN_HORARIO (RII04).
+        modelBuilder.HasPostgresExtension("btree_gist");
 
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(TimeblockDbContext).Assembly);

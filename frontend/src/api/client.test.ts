@@ -23,7 +23,7 @@ describe("createApiClient", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       "http://api.test/api/personas?page=2&pageSize=20",
-      expect.objectContaining({ method: "GET", body: undefined }),
+      expect.objectContaining({ method: "GET", body: undefined, credentials: "include" }),
     );
   });
 
@@ -59,9 +59,7 @@ describe("createApiClient", () => {
   it("envía DELETE sin cuerpo y acepta una respuesta 204", async () => {
     const { client, fetchMock } = clientWith(new Response(null, { status: 204 }));
 
-    await expect(
-      client.delete("/api/programas/p1/matriculas/e1"),
-    ).resolves.toBeUndefined();
+    await expect(client.delete("/api/programas/p1/matriculas/e1")).resolves.toBeUndefined();
 
     expect(fetchMock).toHaveBeenCalledWith(
       "http://api.test/api/programas/p1/matriculas/e1",

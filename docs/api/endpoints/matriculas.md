@@ -5,6 +5,8 @@
 
 M4 registra la relación de un estudiante con un programa. Las asignaciones de horarios a estudiantes pertenecen a requisitos posteriores y no se realizan mediante estos endpoints.
 
+Se requiere sesión. Solo el administrador matricula o desmatricula. El estudiante consulta sus propias matrículas; el coordinador consulta las de programas que atiende. Los listados generales y por estudiante aplican ese alcance antes de contar y paginar. Una consulta directa fuera del alcance responde `403`.
+
 ## Endpoints
 
 | Método y ruta | Resultado |

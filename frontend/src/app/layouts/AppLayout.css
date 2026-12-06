@@ -115,3 +115,15 @@
     padding: 2.5rem 2rem;
   }
 }
+/* Usuario de la sesión y botón de cierre, al pie de la barra lateral. */
+.app-session {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.app-user {
+  color: #ffffff;
+  font-weight: 500;
+}

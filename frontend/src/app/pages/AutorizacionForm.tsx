@@ -74,6 +74,17 @@ export function AutorizacionForm({
 
   return (
     <form className="module-form" onSubmit={handleSubmit} noValidate>
+      {editando && (
+        <>
+          <p className="notice">Si la autorización está vigente y cambias sus permisos:</p>
+          <p className="notice">Los permisos actuales se conservan hasta el fin de hoy (UTC).</p>
+          <p className="notice">Los nuevos permisos entran en vigor mañana.</p>
+          <p className="notice">Los períodos no pueden superponerse.</p>
+          <p className="notice">
+            Para terminar hoy, conserva los permisos y cambia la fecha de fin.
+          </p>
+        </>
+      )}
       <label>
         Programa académico
         <select

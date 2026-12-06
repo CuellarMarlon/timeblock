@@ -176,3 +176,13 @@
   background: var(--accent-bg);
   color: var(--accent);
 }
+
+.badge--libre {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.badge--ocupada {
+  background: #fbe9e7;
+  color: var(--danger);
+}

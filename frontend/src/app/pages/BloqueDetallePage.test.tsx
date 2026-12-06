@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => ({
   asociarBloqueAPrograma: vi.fn(),
   desasociarBloqueDePrograma: vi.fn(),
   eliminarBloque: vi.fn(),
+  sesion: vi.fn(),
 }));
+vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
 
 vi.mock("../../api/catalogos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/catalogos")>()),
@@ -60,6 +62,10 @@ describe("BloqueDetallePage", () => {
     vi.resetAllMocks();
     mocks.cargarCatalogos.mockResolvedValue(catalogos);
     mocks.obtenerBloque.mockResolvedValue(bloque);
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { rol: "coordinador", personaId: "c1" },
+    });
   });
 
   it("muestra los datos del bloque con nombres legibles y sus programas", async () => {
@@ -72,6 +78,20 @@ describe("BloqueDetallePage", () => {
     expect(screen.getByText("Bajo")).toBeInTheDocument();
     expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
     expect(screen.getByRole("listitem")).toHaveTextContent("Ingeniería Informática");
+  });
+
+  it("permite consultar un bloque ajeno sin mostrar acciones de modificación", async () => {
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { rol: "coordinador", personaId: "c2" },
+    });
+    renderPagina();
+
+    expect(await screen.findByText("Derivadas")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Editar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Eliminar bloque" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Asociar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Desvincular/ })).not.toBeInTheDocument();
   });
 
   it("muestra el aviso de éxito recibido tras crear o editar", async () => {

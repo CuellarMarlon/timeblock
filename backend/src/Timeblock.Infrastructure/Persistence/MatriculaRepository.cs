@@ -70,9 +70,18 @@ public sealed class MatriculaRepository(TimeblockDbContext db) : IMatriculaRepos
             .OrderBy(x => x.ProgramaId)
             .ToPagedResultAsync(page, ct);
     
-    public Task<PagedResult<Matricula>> ListarAsync(Guid? estudianteId, Guid? programaId, PageRequest page, CancellationToken ct)
+    public Task<PagedResult<Matricula>> ListarAsync(Guid? estudianteId, Guid? programaId, PageRequest page,
+        CancellationToken ct, Guid? coordinadorConAcceso = null, DateOnly? vigenteEn = null)
     {
         var consulta = db.Matriculas.AsNoTracking().AsQueryable();
+
+        if (coordinadorConAcceso is { } coordinador)
+        {
+            DateOnly fecha = vigenteEn ?? throw new InvalidOperationException("La fecha de autorización es obligatoria.");
+            consulta = consulta.Where(m => db.Autorizaciones.Any(a =>
+                a.CoordinadorId == coordinador && a.ProgramaId == m.ProgramaId &&
+                a.FechaInicio <= fecha && (a.FechaFin == null || a.FechaFin >= fecha)));
+        }
 
         if (estudianteId.HasValue)
         {

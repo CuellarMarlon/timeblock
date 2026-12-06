@@ -556,6 +556,81 @@ public sealed class BloquesServiceTests
             bloque.Id, new ActualizarBloqueCommand(AsignaturaId: otraAsignatura)));
     }
 
+    // ------------------------------------------- Bloques usados en horarios
+
+    private async Task<BloqueContenido> CrearBloqueEnHorario()
+    {
+        BloqueContenido bloque = await CrearBloque(
+            tipo: TipoActividad.Practica, nivel: NivelComplejidad.Alto, programasIds: [_programa.Id]);
+        _repositorio.RelacionesEnHorarios.Add((bloque.Id, _programa.Id));
+        return bloque;
+    }
+
+    public static TheoryData<ActualizarBloqueCommand> CambiosDeClasificacion => new()
+    {
+        new ActualizarBloqueCommand(TipoActividad: TipoActividad.Laboratorio),
+        new ActualizarBloqueCommand(NivelComplejidad: NivelComplejidad.Bajo),
+        new ActualizarBloqueCommand(Descripcion: "Otra", NivelComplejidad: NivelComplejidad.Medio),
+    };
+
+    [Theory]
+    [MemberData(nameof(CambiosDeClasificacion))]
+    public async Task Actualizar_ClasificacionDeUnBloqueEnHorarios_LanzaConflictoSinModificarlo(
+        ActualizarBloqueCommand comando)
+    {
+        BloqueContenido bloque = await CrearBloqueEnHorario();
+        int guardados = _repositorio.Guardados;
+
+        var error = await Assert.ThrowsAsync<ResourceConflictException>(
+            () => Actualizar(bloque.Id, comando));
+
+        Assert.Equal(BloquesService.MensajeBloqueUtilizado, error.Message);
+        Assert.Equal(Descripcion, bloque.Descripcion);
+        Assert.Equal(TipoActividad.Practica, bloque.TipoActividad);
+        Assert.Equal(NivelComplejidad.Alto, bloque.NivelComplejidad);
+        Assert.Equal(guardados, _repositorio.Guardados);
+    }
+
+    [Fact]
+    public async Task Actualizar_AsignaturaDeUnBloqueEnHorarios_LanzaConflicto()
+    {
+        Guid nuevaAsignatura = _repositorio.AgregarAsignatura();
+        _programa.AsociarAsignatura(nuevaAsignatura);
+        BloqueContenido bloque = await CrearBloqueEnHorario();
+
+        await Assert.ThrowsAsync<ResourceConflictException>(() => Actualizar(
+            bloque.Id, new ActualizarBloqueCommand(AsignaturaId: nuevaAsignatura)));
+
+        Assert.Equal(_asignatura, bloque.AsignaturaId);
+    }
+
+    [Fact]
+    public async Task Actualizar_AsignaturaInexistenteDeUnBloqueEnHorarios_LanzaNoEncontrado()
+    {
+        BloqueContenido bloque = await CrearBloqueEnHorario();
+
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() => Actualizar(
+            bloque.Id, new ActualizarBloqueCommand(AsignaturaId: Guid.NewGuid())));
+    }
+
+    [Fact]
+    public async Task Actualizar_DescripcionDeUnBloqueEnHorarios_SePermite()
+    {
+        BloqueContenido bloque = await CrearBloqueEnHorario();
+
+        BloqueContenido resultado = await Actualizar(
+            bloque.Id,
+            new ActualizarBloqueCommand(
+                Descripcion: "Introducción al modelo relacional",
+                TipoActividad: TipoActividad.Practica,
+                NivelComplejidad: NivelComplejidad.Alto,
+                AsignaturaId: _asignatura));
+
+        Assert.Equal("Introducción al modelo relacional", resultado.Descripcion);
+        Assert.Equal(TipoActividad.Practica, resultado.TipoActividad);
+        Assert.Equal(NivelComplejidad.Alto, resultado.NivelComplejidad);
+    }
+
     // ----------------------------------------------------- AsociarPrograma
 
     private Task Asociar(Guid bloqueId, Guid programaId) =>

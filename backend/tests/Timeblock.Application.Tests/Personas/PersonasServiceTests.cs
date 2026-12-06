@@ -7,6 +7,19 @@ namespace Timeblock.Application.Tests.Personas;
 public sealed class PersonasServiceTests
 {
     [Fact]
+    public async Task ActualizarAutorizacion_UsaLaFechaUtcDelReloj()
+    {
+        var repository = new FakePersonaRepository();
+        var instante = new DateTimeOffset(2026, 11, 30, 23, 30, 0, TimeSpan.FromHours(-5));
+        var service = new PersonasService(repository, new RelojFijo(instante));
+
+        await service.ActualizarAutorizacionAsync(Guid.NewGuid(), Guid.NewGuid(),
+            new DateOnly(2026, 1, 1), null, true, false, CancellationToken.None);
+
+        Assert.Equal(new DateOnly(2026, 12, 1), repository.FechaCambio);
+    }
+
+    [Fact]
     public async Task Crear_Coordinador_GuardaUnaPersonaConSuPerfil()
     {
         var repository = new FakePersonaRepository();
@@ -137,6 +150,7 @@ public sealed class PersonasServiceTests
         public HashSet<Guid> Programs { get; } = [];
         public int CoordinatorChecks { get; private set; }
         public HashSet<(Guid, Guid, DateOnly)> Autorizaciones { get; } = [];
+        public DateOnly? FechaCambio { get; private set; }
 
         public Task<bool> ExisteCoordinadorAsync(Guid id, CancellationToken ct)
         {
@@ -159,10 +173,17 @@ public sealed class PersonasServiceTests
         public Task<IReadOnlyList<AutorizacionCoordinador>> ListarAutorizacionesAsync(Guid id, AutorizacionFilter filter, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<AutorizacionCoordinador>>([]);
         public Task AgregarAutorizacionAsync(AutorizacionCoordinador authorization, CancellationToken ct) => Task.CompletedTask;
-        public Task<AutorizacionCoordinador?> ObtenerAutorizacionAsync(Guid coordinatorId, Guid programId, DateOnly start, CancellationToken ct) =>
-            Task.FromResult<AutorizacionCoordinador?>(null);
-        public Task GuardarAutorizacionAsync(AutorizacionCoordinador authorization, CancellationToken ct) => Task.CompletedTask;
-        public Task<bool> EliminarAutorizacionAsync(Guid coordinadorId, Guid programaId, DateOnly fechaInicio, CancellationToken ct) =>
+        public Task<AutorizacionCoordinador> CambiarAutorizacionPorDiaAsync(Guid id, Guid programa, DateOnly inicio, DateOnly hoy, DateOnly? fin, bool generar, bool validar, CancellationToken ct)
+        {
+            FechaCambio = hoy;
+            return Task.FromResult(new AutorizacionCoordinador(id, programa, inicio, fin, generar, validar));
+        }
+        public Task<bool> EliminarAutorizacionAsync(Guid coordinadorId, Guid programaId, DateOnly fechaInicio, DateOnly hoy, CancellationToken ct) =>
             Task.FromResult(Autorizaciones.Remove((coordinadorId, programaId, fechaInicio)));
+    }
+
+    private sealed class RelojFijo(DateTimeOffset instante) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => instante;
     }
 }

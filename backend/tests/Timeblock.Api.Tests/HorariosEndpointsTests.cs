@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Timeblock.Api.Tests.Support;
+using Timeblock.Api.Authentication;
 using Timeblock.Application.Horarios;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
+using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Personas;
 
 namespace Timeblock.Api.Tests;
@@ -42,6 +44,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
             {
                 services.Replace(ServiceDescriptor.Scoped<IHorarioRepository>(_ => _repositorio));
                 services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new RelojFijo(ahora ?? Ahora)));
+                services.Replace(ServiceDescriptor.Scoped<IActorActual>(_ => new ActorDePrueba(_coordinador)));
             }))
             .CreateClient();
 
@@ -66,7 +69,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
 
     private string Cuerpo(
         object[]? bloques = null,
-        string periodoAcademico = "2026-2027",
+        string periodoAcademico = "01-01-2026 - 31-12-2027",
         object? programaId = null,
         object? coordinadorId = null) =>
         JsonSerializer.Serialize(new
@@ -107,11 +110,11 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
             new[]
             {
                 "bloques", "cantTotalBloques", "coordinadorId", "estado", "fechaCreacion",
-                "fechaInicioAutorizacion", "id", "periodoAcademico", "programaId",
+                "fechaInicioAutorizacion", "id", "parametrosGeneracion", "periodoAcademico", "programaId",
             },
             json.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal(_programa.Id, json.GetProperty("programaId").GetGuid());
-        Assert.Equal("2026-2027", json.GetProperty("periodoAcademico").GetString());
+        Assert.Equal("01-01-2026 - 31-12-2027", json.GetProperty("periodoAcademico").GetString());
         Assert.Equal(_coordinador, json.GetProperty("coordinadorId").GetGuid());
         Assert.Equal("2026-09-07", json.GetProperty("fechaInicioAutorizacion").GetString());
         Assert.Equal("2026-10-12T14:30:00Z", json.GetProperty("fechaCreacion").GetString());
@@ -141,6 +144,24 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     }
 
     [Fact]
+    public async Task Obtener_ExponeLosParametrosDeGeneracionPersistidos()
+    {
+        using HttpClient cliente = CrearCliente();
+        using HttpResponseMessage creada = await Post(cliente, Cuerpo());
+        Assert.Equal(HttpStatusCode.Created, creada.StatusCode);
+        var horario = Assert.Single(_repositorio.Horarios);
+        horario.FijarParametrosGeneracion(new ParametrosGeneracion(2, .5m, .5m, 0m, .8m, NivelComplejidad.Medio));
+
+        using HttpResponseMessage respuesta = await cliente.GetAsync($"/api/horarios/{horario.Id}");
+        JsonElement json = await respuesta.LeerJsonAsync();
+        JsonElement parametros = json.GetProperty("parametrosGeneracion");
+        Assert.Equal(2, parametros.GetProperty("cantidadImparticiones").GetInt32());
+        Assert.Equal(.5m, parametros.GetProperty("proporcionTeoria").GetDecimal());
+        Assert.Equal(.8m, parametros.GetProperty("cobertura").GetDecimal());
+        Assert.Equal("medio", parametros.GetProperty("complejidad").GetString());
+    }
+
+    [Fact]
     public async Task Crear_IgnoraElEstadoQueEnvieElCliente()
     {
         using HttpClient cliente = CrearCliente();
@@ -154,7 +175,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     }
 
     [Fact]
-    public async Task Crear_MismoBloqueEnFechasDistintas_Responde201YCuentaUnaVez()
+    public async Task Crear_MismoBloqueEnFechasDistintas_CuentaLasImparticiones()
     {
         using HttpClient cliente = CrearCliente();
 
@@ -163,7 +184,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         JsonElement json = await respuesta.LeerJsonAsync();
-        Assert.Equal(1, json.GetProperty("cantTotalBloques").GetInt32());
+        Assert.Equal(2, json.GetProperty("cantTotalBloques").GetInt32());
         Assert.Equal(2, json.GetProperty("bloques").GetArrayLength());
     }
 
@@ -183,6 +204,8 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
+    [InlineData("2026-2027")]
+    [InlineData("31-02-2026 - 01-03-2026")]
     public async Task Crear_PeriodoVacio_Responde400(string periodo)
     {
         using HttpClient cliente = CrearCliente();
@@ -212,7 +235,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     {
         using HttpClient cliente = CrearCliente();
         string cuerpo = $$"""
-            {"programaId":"{{_programa.Id}}","periodoAcademico":"2026-2027",
+            {"programaId":"{{_programa.Id}}","periodoAcademico":"01-01-2026 - 31-12-2027",
              "coordinadorId":"{{_coordinador}}","bloques":{{bloques}}}
             """;
 
@@ -242,13 +265,13 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     }
 
     [Fact]
-    public async Task Crear_CoordinadorInexistente_Responde404()
+    public async Task Crear_ComoOtroCoordinador_Responde403()
     {
         using HttpClient cliente = CrearCliente();
 
         using HttpResponseMessage respuesta = await Post(cliente, Cuerpo(coordinadorId: Guid.NewGuid()));
 
-        AssertProblema(respuesta, HttpStatusCode.NotFound);
+        AssertProblema(respuesta, HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -365,7 +388,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     {
         using HttpClient cliente = CrearCliente();
         (await Post(cliente, Cuerpo())).Dispose();
-        (await Post(cliente, Cuerpo(periodoAcademico: "2027-2028"))).Dispose();
+        (await Post(cliente, Cuerpo(periodoAcademico: "01-01-2026 - 31-12-2028"))).Dispose();
 
         using HttpResponseMessage respuesta = await cliente.GetAsync("/api/horarios");
 
@@ -384,15 +407,15 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     public async Task Listar_FiltraPorProgramaPeriodoYEstado()
     {
         using HttpClient cliente = CrearCliente();
-        (await Post(cliente, Cuerpo(periodoAcademico: "2026-2027"))).Dispose();
-        (await Post(cliente, Cuerpo(periodoAcademico: "2027-2028"))).Dispose();
+        (await Post(cliente, Cuerpo(periodoAcademico: "01-01-2026 - 31-12-2027"))).Dispose();
+        (await Post(cliente, Cuerpo(periodoAcademico: "01-01-2026 - 31-12-2028"))).Dispose();
 
         await AssertTotalAsync(cliente, $"programaId={_programa.Id}", 2);
         await AssertTotalAsync(cliente, $"programaId={Guid.NewGuid()}", 0);
-        await AssertTotalAsync(cliente, "periodoAcademico=2027-2028", 1);
+        await AssertTotalAsync(cliente, $"periodoAcademico={Uri.EscapeDataString("01-01-2026 - 31-12-2028")}", 1);
         await AssertTotalAsync(cliente, "periodoAcademico=2030-2031", 0);
         await AssertTotalAsync(cliente, "estado=generado", 2);
-        await AssertTotalAsync(cliente, $"programaId={_programa.Id}&periodoAcademico=2026-2027&estado=generado", 1);
+        await AssertTotalAsync(cliente, $"programaId={_programa.Id}&periodoAcademico={Uri.EscapeDataString("01-01-2026 - 31-12-2027")}&estado=generado", 1);
     }
 
     private static async Task AssertTotalAsync(HttpClient cliente, string consulta, int esperado)
@@ -417,5 +440,97 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
         using HttpResponseMessage respuesta = await cliente.GetAsync($"/api/horarios?{consulta}");
 
         AssertProblema(respuesta, HttpStatusCode.BadRequest);
+    }
+
+    // ---------------------------------------------------- Imparticiones (M6-07)
+
+    private Guid SembrarAula()
+    {
+        Guid aula = Guid.NewGuid();
+        _repositorio.Aulas.Add(aula);
+        return aula;
+    }
+
+    private static object Imparticion(
+        BloqueContenido bloque,
+        string fecha,
+        string? horaInicio,
+        string? horaFin,
+        Guid? aulaId) =>
+        new { bloqueId = bloque.Id, fecha, horaInicio, horaFin, aulaId };
+
+    [Fact]
+    public async Task Crear_ConImparticionCompleta_Responde201ConHorasAulaYPeriodo()
+    {
+        Guid aula = SembrarAula();
+        using HttpClient cliente = CrearCliente();
+
+        using HttpResponseMessage respuesta = await Post(cliente, Cuerpo(
+        [
+            Imparticion(_teoria, "2026-10-20", "08:00:00", "10:00:00", aula),
+            Bloque(_practica, "2026-10-22"),
+        ]));
+
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        JsonElement bloques = (await respuesta.LeerJsonAsync()).GetProperty("bloques");
+        JsonElement completa = bloques.EnumerateArray()
+            .Single(b => b.GetProperty("bloqueId").GetGuid() == _teoria.Id);
+        Assert.Equal("08:00:00", completa.GetProperty("horaInicio").GetString());
+        Assert.Equal("10:00:00", completa.GetProperty("horaFin").GetString());
+        Assert.Equal(aula, completa.GetProperty("aulaId").GetGuid());
+        Assert.Equal("01-01-2026 - 31-12-2027", completa.GetProperty("periodoImp").GetString());
+
+        JsonElement sinProgramar = bloques.EnumerateArray()
+            .Single(b => b.GetProperty("bloqueId").GetGuid() == _practica.Id);
+        Assert.Equal(JsonValueKind.Null, sinProgramar.GetProperty("horaInicio").ValueKind);
+        Assert.Equal(JsonValueKind.Null, sinProgramar.GetProperty("periodoImp").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("08:00:00", null, true)]
+    [InlineData("08:00:00", "10:00:00", false)]
+    [InlineData("10:00:00", "08:00:00", true)]
+    [InlineData("10:00:00", "10:00:00", true)]
+    [InlineData("8 en punto", "10:00:00", true)]
+    public async Task Crear_ConProgramacionIncompletaOInvalida_Responde400(
+        string? inicio,
+        string? fin,
+        bool conAula)
+    {
+        Guid? aula = conAula ? SembrarAula() : null;
+        using HttpClient cliente = CrearCliente();
+
+        using HttpResponseMessage respuesta = await Post(cliente, Cuerpo(
+            [Imparticion(_teoria, "2026-10-20", inicio, fin, aula)]));
+
+        AssertProblema(respuesta, HttpStatusCode.BadRequest);
+        Assert.Empty(_repositorio.Horarios);
+    }
+
+    [Fact]
+    public async Task Crear_ConAulaInexistente_Responde404()
+    {
+        using HttpClient cliente = CrearCliente();
+
+        using HttpResponseMessage respuesta = await Post(cliente, Cuerpo(
+            [Imparticion(_teoria, "2026-10-20", "08:00:00", "10:00:00", Guid.NewGuid())]));
+
+        AssertProblema(respuesta, HttpStatusCode.NotFound);
+        Assert.Empty(_repositorio.Horarios);
+    }
+
+    [Fact]
+    public async Task Crear_ConClasesSolapadasEnElMismoHorario_Responde409()
+    {
+        using HttpClient cliente = CrearCliente();
+
+        using HttpResponseMessage respuesta = await Post(cliente, Cuerpo(
+        [
+            Imparticion(_teoria, "2026-10-20", "08:00:00", "10:00:00", SembrarAula()),
+            Imparticion(_practica, "2026-10-20", "09:00:00", "11:00:00", SembrarAula()),
+        ]));
+
+        AssertProblema(respuesta, HttpStatusCode.Conflict);
+        Assert.Empty(_repositorio.Horarios);
     }
 }
