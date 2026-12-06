@@ -136,12 +136,26 @@ public sealed class AsignacionesService(IAsignacionRepository asignaciones, Time
             new AsignacionFilter(horarioId, null, vigentes, reloj.GetUtcNow()), pagina, ct);
     }
 
+    /// <summary>Programa del horario, para comprobar quién puede consultarlo.</summary>
+    public async Task<Guid> ObtenerProgramaDelHorarioAsync(Guid horarioId, CancellationToken ct)
+    {
+        ValidarId(horarioId, "horarioId");
+        return (await ObtenerHorarioAsync(horarioId, ct)).ProgramaId;
+    }
+
+    /// <summary>
+    /// Historial de asignaciones del estudiante. Con
+    /// <paramref name="coordinadorConAcceso"/> se limita a los programas que
+    /// ese coordinador atiende en <paramref name="accesoEn"/>.
+    /// </summary>
     public async Task<PagedResult<AsignacionDetalle>> ListarPorEstudianteAsync(
         Guid estudianteId,
         bool? vigentes,
         int? page,
         int? pageSize,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? coordinadorConAcceso = null,
+        DateOnly? accesoEn = null)
     {
         ValidarId(estudianteId, "estudianteId");
         PageRequest pagina = CrearPagina(page, pageSize);
@@ -151,7 +165,10 @@ public sealed class AsignacionesService(IAsignacionRepository asignaciones, Time
         }
 
         return await asignaciones.ListarAsync(
-            new AsignacionFilter(null, estudianteId, vigentes, reloj.GetUtcNow()), pagina, ct);
+            new AsignacionFilter(
+                null, estudianteId, vigentes, reloj.GetUtcNow(), coordinadorConAcceso, accesoEn),
+            pagina,
+            ct);
     }
 
     private static string? MotivoDeRechazo(
@@ -185,8 +202,9 @@ public sealed class AsignacionesService(IAsignacionRepository asignaciones, Time
             ?? throw new ResourceNotFoundException($"No existe el horario '{horarioId}'.");
 
     /// <summary>
-    /// Mientras no haya autenticación (M6-04), atender el programa significa
-    /// tener hoy una autorización vigente para él, con cualquier permiso.
+    /// Atender el programa significa tener hoy una autorización vigente para
+    /// él, con cualquier permiso. La API comprueba además que el coordinador
+    /// sea la persona autenticada.
     /// </summary>
     private async Task AsegurarCoordinadorDelProgramaAsync(
         Guid coordinadorId,

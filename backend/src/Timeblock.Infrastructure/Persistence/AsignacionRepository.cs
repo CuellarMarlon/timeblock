@@ -151,6 +151,18 @@ public sealed class AsignacionRepository(TimeblockDbContext db) : IAsignacionRep
             consulta = consulta.Where(asignacion => asignacion.EstudianteId == estudianteId);
         }
 
+        if (filter.CoordinadorConAcceso is { } coordinador)
+        {
+            DateOnly fecha = filter.AccesoEn
+                ?? throw new ArgumentException("Falta la fecha de acceso del coordinador.", nameof(filter));
+            consulta = consulta.Where(asignacion => db.Horarios.Any(horario =>
+                horario.Id == asignacion.HorarioId && db.Autorizaciones.Any(autorizacion =>
+                    autorizacion.CoordinadorId == coordinador
+                    && autorizacion.ProgramaId == horario.ProgramaId
+                    && autorizacion.FechaInicio <= fecha
+                    && (autorizacion.FechaFin == null || autorizacion.FechaFin >= fecha))));
+        }
+
         DateTimeOffset instante = filter.Instante;
         if (filter.Vigentes is true)
         {

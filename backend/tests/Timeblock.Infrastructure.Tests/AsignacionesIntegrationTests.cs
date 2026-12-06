@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timeblock.Application.Asignaciones;
+using Timeblock.Application.Common.Pagination;
 using Timeblock.Application.Common.Exceptions;
 using Timeblock.Application.Matriculas;
 using Timeblock.Domain.Asignaciones;
@@ -64,6 +65,31 @@ public sealed class AsignacionesIntegrationTests
             Assert.NotNull(cerrada.Asignacion.FechaFinAsignacion);
             Assert.Equal(e.Programa, cerrada.ProgramaId);
             Assert.Equal("2026-2027", cerrada.PeriodoAcademico);
+        }
+        finally
+        {
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task ListarPorEstudiante_ConCoordinador_SoloIncluyeProgramasQueAtiendeEseDia()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        try
+        {
+            Assert.True(Assert.Single(await AsignarAsync(e, e.Horario, Ahora, e.Estudiante)).Asignada);
+            DateOnly hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+
+            await using var db = new TimeblockDbContext(Opciones());
+            AsignacionesService servicio = Servicio(db, Ahora);
+            Task<PagedResult<AsignacionDetalle>> Listar(Guid coordinador, DateOnly fecha) =>
+                servicio.ListarPorEstudianteAsync(
+                    e.Estudiante, null, null, null, CancellationToken.None, coordinador, fecha);
+
+            Assert.Equal(e.Horario, Assert.Single((await Listar(e.Coordinador, hoy)).Items).Asignacion.HorarioId);
+            Assert.Empty((await Listar(Guid.NewGuid(), hoy)).Items);
+            Assert.Empty((await Listar(e.Coordinador, hoy.AddDays(-31))).Items);
         }
         finally
         {

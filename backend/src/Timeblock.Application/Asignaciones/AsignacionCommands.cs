@@ -30,10 +30,14 @@ public sealed record AsignacionDetalle(AsignacionHorario Asignacion, Guid Progra
 /// <summary>
 /// Filtro de asignaciones. Con <see cref="Vigentes"/> se limitan a las
 /// vigentes (<c>true</c>) o a las cerradas (<c>false</c>) en el instante
-/// <see cref="Instante"/>.
+/// <see cref="Instante"/>. Con <see cref="CoordinadorConAcceso"/> solo se
+/// incluyen horarios de programas que ese coordinador atiende en
+/// <see cref="AccesoEn"/>.
 /// </summary>
 public sealed record AsignacionFilter(
     Guid? HorarioId,
     Guid? EstudianteId,
     bool? Vigentes,
-    DateTimeOffset Instante);
+    DateTimeOffset Instante,
+    Guid? CoordinadorConAcceso = null,
+    DateOnly? AccesoEn = null);

@@ -117,6 +117,10 @@ public sealed class FakeAsignacionRepository : IAsignacionRepository
             .Where(a => filter.HorarioId is not { } h || a.HorarioId == h)
             .Where(a => filter.EstudianteId is not { } e || a.EstudianteId == e)
             .Where(a => filter.Vigentes is not { } v || a.EstaVigenteEn(filter.Instante) == v)
+            .Where(a => filter.CoordinadorConAcceso is not { } c || Autorizaciones.Any(autorizacion =>
+                autorizacion.CoordinadorId == c
+                && autorizacion.ProgramaId == Horarios[a.HorarioId].ProgramaId
+                && autorizacion.EstaVigenteEn(filter.AccesoEn!.Value)))
             .OrderByDescending(a => a.FechaAsignacion)
             .ThenBy(a => a.EstudianteId)
             .Select(a => new AsignacionDetalle(

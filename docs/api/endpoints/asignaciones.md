@@ -68,9 +68,21 @@ Cerrar (`200 OK`) devuelve la asignación. Los listados devuelven el mismo objet
 - `vigente` y el filtro `vigentes` se calculan con el instante actual del servidor. `vigentes=false` devuelve las cerradas.
 - **Vigencia en una fecha** (para RII05 y RII06): una asignación está vigente en una fecha si su vigencia comprende algún instante de ese día UTC. El día de un cambio están vigentes la asignación anterior y la nueva.
 
+## Permisos
+
+Todas las rutas exigen sesión (`401`), como se define en [identidad y permisos](../../reglas/identidad-y-permisos-m6.md).
+
+- **Asignar y cerrar:** solo un coordinador, y `coordinadorId` debe ser la persona de la sesión (`403`). La identidad se comprueba antes de validar el resto de la solicitud.
+- **Listar por horario:** solo un coordinador que atienda hoy el programa del horario (`403`). Un horario inexistente responde `404`.
+- **Listar por estudiante:**
+  - el estudiante consulta todo su historial;
+  - un coordinador consulta el de estudiantes matriculados en algún programa que atienda hoy, y solo ve las asignaciones a horarios de esos programas;
+  - cualquier otro caso responde `403`.
+- El administrador no asigna ni consulta asignaciones.
+
 ## Reglas y validaciones
 
-- El horario y el coordinador deben existir (`404`). El coordinador debe tener hoy una autorización vigente para el programa del horario, con cualquier permiso (`403`). Hasta M6-04 (#85), `coordinadorId` identifica la atribución funcional y no autentica a quien envía la solicitud.
+- El horario y el coordinador deben existir (`404`). El coordinador debe tener hoy una autorización vigente para el programa del horario, con cualquier permiso (`403`).
 - Solo se asignan horarios `APROBADO` (`409`). El ciclo que lleva a ese estado llega con M6-13 y M6-14.
 - `estudiantesIds` debe contener al menos un UUID válido (`400`). Los repetidos se tratan una vez y el resultado conserva el orden recibido.
 - Cada estudiante se asigna por separado. Se rechaza, con su motivo, si no existe, si no está matriculado en el programa del horario o si ya tiene una asignación vigente que se solape:
@@ -104,6 +116,7 @@ Los mensajes de error empiezan por `ASIGNACION_HORARIO:`, `RII08:` o `ASIGNACION
 ## Errores esperados
 
 - `400`: UUID vacío o mal formado, `estudiantesIds` ausente o vacío, paginación inválida.
-- `403`: el coordinador no tiene autorización vigente para el programa del horario.
+- `401`: falta una sesión válida.
+- `403`: el perfil no permite la operación, `coordinadorId` no es la persona de la sesión, o el programa o el estudiante quedan fuera de su alcance.
 - `404`: horario, coordinador o estudiante inexistente; al cerrar, sin asignación abierta.
 - `409`: horario no aprobado o conflicto al guardar el cierre.
