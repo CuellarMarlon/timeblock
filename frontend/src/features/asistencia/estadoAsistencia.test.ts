@@ -5,6 +5,7 @@ import {
   esAusenciaConfirmada,
   esEstadoAsistencia,
   estadoVisual,
+  resumirAsistencia,
 } from './estadoAsistencia';
 
 describe('estadoVisual', () => {
@@ -64,5 +65,57 @@ describe('esEstadoAsistencia', () => {
     expect(esEstadoAsistencia('')).toBe(false);
     expect(esEstadoAsistencia(null)).toBe(false);
     expect(esEstadoAsistencia(3)).toBe(false);
+  });
+});
+
+describe('resumirAsistencia', () => {
+  it('devuelve ceros para una lista vacía', () => {
+    expect(resumirAsistencia([])).toEqual({
+      total: 0,
+      sinRegistro: 0,
+      porEstado: { presente: 0, ausente: 0, tardanza: 0, justificada: 0 },
+      otros: 0,
+    });
+  });
+
+  it('cuenta por separado los registros faltantes y las ausencias', () => {
+    const resumen = resumirAsistencia([
+      { estado: null },
+      { estado: 'ausente' },
+      { estado: 'presente' },
+      { estado: null },
+      { estado: 'tardanza' },
+      { estado: 'justificada' },
+    ]);
+
+    expect(resumen.total).toBe(6);
+    expect(resumen.sinRegistro).toBe(2);
+    expect(resumen.porEstado.ausente).toBe(1);
+    expect(resumen.porEstado.presente).toBe(1);
+    expect(resumen.porEstado.tardanza).toBe(1);
+    expect(resumen.porEstado.justificada).toBe(1);
+  });
+
+  it('no suma los registros faltantes a las ausencias', () => {
+    const resumen = resumirAsistencia([{ estado: null }, { estado: null }]);
+
+    expect(resumen.sinRegistro).toBe(2);
+    expect(resumen.porEstado.ausente).toBe(0);
+  });
+
+  it('cuenta aparte los estados desconocidos para que el total cuadre', () => {
+    const resumen = resumirAsistencia([
+      { estado: 'presente' },
+      { estado: 'otroEstado' },
+      { estado: undefined },
+    ]);
+
+    expect(resumen.otros).toBe(1);
+    expect(resumen.sinRegistro).toBe(1);
+    expect(
+      resumen.sinRegistro +
+        resumen.otros +
+        Object.values(resumen.porEstado).reduce((a, b) => a + b, 0),
+    ).toBe(resumen.total);
   });
 });
