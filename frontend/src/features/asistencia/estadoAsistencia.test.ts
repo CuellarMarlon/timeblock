@@ -8,8 +8,13 @@ import {
   resumirAsistencia,
 } from './estadoAsistencia';
 
+// Pruebas de las utilidades de estados de asistencia (M6-18). Comprueban sobre
+// todo que la falta de registro y la ausencia confirmada nunca se confundan.
+
+// estadoVisual: qué estado se muestra según lo que devuelve la API.
 describe('estadoVisual', () => {
   it('muestra "sinRegistro" cuando no hay registro', () => {
+    // La API devuelve null; undefined cubre un campo ausente.
     expect(estadoVisual(null)).toBe('sinRegistro');
     expect(estadoVisual(undefined)).toBe('sinRegistro');
   });
@@ -25,8 +30,10 @@ describe('estadoVisual', () => {
   });
 });
 
+// ETIQUETAS_ESTADO: los textos que ve el usuario.
 describe('ETIQUETAS_ESTADO', () => {
   it('tiene una etiqueta distinta para cada estado visual', () => {
+    // Los cuatro estados registrados más "sinRegistro".
     const etiquetas = Object.values(ETIQUETAS_ESTADO);
     expect(etiquetas.length).toBe(ESTADOS_ASISTENCIA.length + 1);
     expect(new Set(etiquetas).size).toBe(etiquetas.length);
@@ -38,6 +45,7 @@ describe('ETIQUETAS_ESTADO', () => {
   });
 });
 
+// esAusenciaConfirmada: solo "ausente" cuenta como ausencia confirmada.
 describe('esAusenciaConfirmada', () => {
   it('solo es verdadera para el estado "ausente"', () => {
     expect(esAusenciaConfirmada('ausente')).toBe(true);
@@ -52,6 +60,7 @@ describe('esAusenciaConfirmada', () => {
   });
 });
 
+// esEstadoAsistencia: guarda para valores que llegan de fuera del cliente.
 describe('esEstadoAsistencia', () => {
   it('acepta los cuatro estados del contrato', () => {
     for (const estado of ESTADOS_ASISTENCIA) {
@@ -60,6 +69,8 @@ describe('esEstadoAsistencia', () => {
   });
 
   it('rechaza valores que no son un estado', () => {
+    // Distingue mayúsculas, no acepta "sinRegistro" (no es un estado
+    // registrado) y descarta valores que no son texto.
     expect(esEstadoAsistencia('AUSENTE')).toBe(false);
     expect(esEstadoAsistencia('sinRegistro')).toBe(false);
     expect(esEstadoAsistencia('')).toBe(false);
@@ -68,6 +79,7 @@ describe('esEstadoAsistencia', () => {
   });
 });
 
+// resumirAsistencia: totales de una lista, con los faltantes aparte.
 describe('resumirAsistencia', () => {
   it('devuelve ceros para una lista vacía', () => {
     expect(resumirAsistencia([])).toEqual({
@@ -112,6 +124,7 @@ describe('resumirAsistencia', () => {
 
     expect(resumen.otros).toBe(1);
     expect(resumen.sinRegistro).toBe(1);
+    // total = sin registro + desconocidos + suma de los estados conocidos.
     expect(
       resumen.sinRegistro +
         resumen.otros +
