@@ -37,3 +37,15 @@ export function esEstadoAsistencia(valor: unknown): valor is EstadoAsistencia {
     (ESTADOS_ASISTENCIA as readonly string[]).includes(valor)
   );
 }
+
+export function estadoVisual(
+  estado: EstadoAsistencia | null | undefined,
+): EstadoVisual {
+  return estado ?? 'sinRegistro';
+}
+
+export function esAusenciaConfirmada(
+  estado: EstadoAsistencia | null | undefined,
+): boolean {
+  return estado === 'ausente';
+}
