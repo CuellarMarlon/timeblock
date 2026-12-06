@@ -109,6 +109,23 @@ public sealed class Horario
     public IReadOnlyCollection<BloqueEnHorario> Bloques =>
         _bloques.AsReadOnly();
 
+    /// <summary>Compara los datos que deben permanecer iguales entre validación y guardado.</summary>
+    public bool TieneMismaProgramacion(Horario otro)
+    {
+        ArgumentNullException.ThrowIfNull(otro);
+        return Id == otro.Id && Estado == otro.Estado && PeriodoAcademico == otro.PeriodoAcademico &&
+            ProgramaId == otro.ProgramaId && CoordinadorId == otro.CoordinadorId &&
+            FechaInicioAutorizacion == otro.FechaInicioAutorizacion &&
+            CantidadImparticionesSolicitada == otro.CantidadImparticionesSolicitada &&
+            ComplejidadSolicitada == otro.ComplejidadSolicitada &&
+            ProporcionTeoria == otro.ProporcionTeoria && ProporcionPractica == otro.ProporcionPractica &&
+            ProporcionLaboratorio == otro.ProporcionLaboratorio && CoberturaSolicitada == otro.CoberturaSolicitada &&
+            _bloques.OrderBy(b => b.Fecha).ThenBy(b => b.BloqueId)
+                .Select(b => (b.BloqueId, b.Fecha, b.HoraInicio, b.HoraFin, b.PeriodoImp, b.AulaId))
+                .SequenceEqual(otro._bloques.OrderBy(b => b.Fecha).ThenBy(b => b.BloqueId)
+                    .Select(b => (b.BloqueId, b.Fecha, b.HoraInicio, b.HoraFin, b.PeriodoImp, b.AulaId)));
+    }
+
     public static Horario Crear(
         Guid id,
         DateTimeOffset fechaCreacion,

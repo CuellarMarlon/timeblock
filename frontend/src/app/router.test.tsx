@@ -55,7 +55,7 @@ describe("navegación", () => {
     expect(screen.queryByRole("heading", { name: "Horarios" })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Navegación principal" })).toBeInTheDocument();
   });
-  
+
   it("lleva de los horarios a la pantalla de generación y de vuelta", async () => {
     const user = userEvent.setup();
     renderAt("/horarios");

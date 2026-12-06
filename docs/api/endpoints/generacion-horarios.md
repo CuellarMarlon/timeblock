@@ -149,6 +149,20 @@ Sustituye **toda** la programación del horario, normalmente a partir de lo que 
 
 Si algo falla, el horario conserva la programación anterior (`409`, `generacion/correccion-invalida`, con `errors` por campo: `cantidadImparticiones`, `proporciones`, `nivelComplejidad`, `franjas`, `bloques`, `orden`, `fecha`, `aulaId`). La respuesta de una corrección válida es el horario, con `cobertura` en `null`.
 
+La API comprueba bajo bloqueo que la programación y los criterios sigan siendo
+los mismos que se leyeron al empezar la operación. Si otra corrección o
+regeneración los cambió mientras se procesaba la solicitud, responde `409` y
+conserva el cambio confirmado; el cliente debe volver a cargar el horario.
+Esta comprobación protege operaciones simultáneas durante el procesamiento de
+la solicitud; no representa una versión enviada por el navegador al abrir el
+formulario.
+
+La pantalla **Corregir horario** permite cambiar varios bloques por otros de
+la misma asignatura y mover sus fechas antes de guardar toda la programación.
+Se mantienen las horas y aulas de los espacios semanales. El selector de
+candidatos de generación permite recorrer todas las páginas y conservar el
+orden de los bloques seleccionados.
+
 ## Errores
 
 Los errores siguen Problem Details. Los `400` y los `409` de criterios incluyen `errors` con los nombres del cuerpo de la solicitud; los elementos de un arreglo se indican con su posición (`franjas[1].horaFin`, `bloqueIds[3]`).
