@@ -94,13 +94,13 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Persistir los parámetros exigidos; interpretar la cantidad como imparticiones, el período como `DD-MM-AAAA - DD-MM-AAAA` y `periodoImp` como el mismo período. No hay horarios de M4 que migrar en los datos actuales.
 - Probar cobertura por asignatura y redondeo hacia arriba, proporciones y restos mayores, promedios y límites, orden estricto y preferencias acordadas.
 
-**M6-09 — Generador automático para el semestre** · RF12–RF15; depende de M6-05, M6-07 y M6-08.
+**M6-09 — Generador automático para el semestre** · RF12–RF15; depende de M6-05, M6-07 y M6-08. **Implementado:** `GeneradorSemestral` y `ValidadorProgramacion` en el dominio; diseño y mediciones en [Generador semestral](../rendimiento/generacion-semestral.md).
 
 - Seleccionar entre candidatos ordenados y construir espacios semanales fijos de asignatura, hora y aula, con bloques y tipos que pueden variar por semana. Repetir solo dentro de las fechas indicadas; no añadir feriados ni excepciones.
 - Aplicar cantidad, proporciones, cobertura, complejidad, orden y restricciones. Priorizar uso de candidatos y después estabilidad de tipos solo entre soluciones válidas.
 - Detectar imposibilidades y conservar atomicidad; distinguir búsqueda interrumpida de ausencia demostrada de solución. Probar criterios, claves, prioridades entre soluciones y casos imposibles; medir el comportamiento con un semestre y volumen de candidatos representativos.
 
-**M6-10 — Crear, corregir y regenerar horarios** · RF13, RF14, RF16; depende de M6-04, M6-08 y M6-09.
+**M6-10 — Crear, corregir y regenerar horarios** · RF13, RF14, RF16; depende de M6-04, M6-08 y M6-09. **Implementado:** contrato en [Generación de horarios](../api/endpoints/generacion-horarios.md); la creación manual se retiró y la limpieza está preparada, sin ejecutar, en `scripts/limpieza/`.
 
 - API de generación y corrección por el creador autorizado; al cambiar parámetros se regenera el mismo horario y se vuelven a seleccionar y ordenar candidatos.
 - Conservar programación y parámetros válidos ante fallo; comprobar que las correcciones mantienen las reglas acordadas, una vez resueltos los puntos de la sección 2.

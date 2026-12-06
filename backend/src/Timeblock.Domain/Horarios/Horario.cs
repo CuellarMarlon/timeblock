@@ -31,7 +31,7 @@ public sealed class Horario
 
     public EstadoHorario Estado { get; }
 
-    public string PeriodoAcademico { get; }
+    public string PeriodoAcademico { get; private set; }
 
     public Guid ProgramaId { get; }
 
@@ -59,6 +59,51 @@ public sealed class Horario
         ProporcionPractica = parametros.ProporcionPractica;
         ProporcionLaboratorio = parametros.ProporcionLaboratorio;
         CoberturaSolicitada = parametros.Cobertura;
+    }
+
+    /// <summary>
+    /// Sustituye de una vez el período, los criterios y todas las imparticiones
+    /// de un horario en estado <c>GENERADO</c>. Si algo no es válido lanza una
+    /// excepción y el horario no cambia.
+    /// </summary>
+    public void ReemplazarProgramacion(
+        PeriodoAcademico periodo, ParametrosGeneracion parametros, IEnumerable<ClaseProgramada> clases)
+    {
+        ArgumentNullException.ThrowIfNull(periodo);
+        ArgumentNullException.ThrowIfNull(parametros);
+        ArgumentNullException.ThrowIfNull(clases);
+        if (Estado != EstadoHorario.Generado)
+            throw new DomainException("Solo puede modificarse la programación de un horario generado.", TipoErrorDominio.Conflicto);
+
+        string texto = periodo.ToString();
+        var nuevas = new List<BloqueEnHorario>();
+        foreach (ClaseProgramada clase in clases)
+        {
+            if (!periodo.Contiene(clase.Fecha))
+                throw new DomainException("La fecha de la impartición está fuera del período académico.");
+            if (!clase.Bloque.PuedeUsarseEn(ProgramaId))
+                throw new DomainException("El bloque no puede utilizarse en el programa del horario.", TipoErrorDominio.Conflicto);
+            if (nuevas.Any(n => n.BloqueId == clase.Bloque.Id && n.Fecha == clase.Fecha))
+                throw new DomainException("El bloque ya está asociado al horario en esa fecha.", TipoErrorDominio.Conflicto);
+
+            BloqueEnHorario asociacion = BloqueEnHorario.Crear(
+                Id, clase.Bloque.Id, clase.Fecha, clase.HoraInicio, clase.HoraFin, texto, clase.AulaId);
+            if (nuevas.Any(n => n.SeSolapaCon(asociacion)))
+                throw new DomainException("La impartición se solapa con otra del mismo horario en esa fecha.", TipoErrorDominio.Conflicto);
+            nuevas.Add(asociacion);
+        }
+        if (nuevas.Count != parametros.CantidadImparticiones)
+            throw new DomainException("La cantidad de imparticiones no coincide con la solicitada.");
+
+        PeriodoAcademico = texto;
+        CantidadImparticionesSolicitada = parametros.CantidadImparticiones;
+        ComplejidadSolicitada = parametros.Complejidad;
+        ProporcionTeoria = parametros.ProporcionTeoria;
+        ProporcionPractica = parametros.ProporcionPractica;
+        ProporcionLaboratorio = parametros.ProporcionLaboratorio;
+        CoberturaSolicitada = parametros.Cobertura;
+        _bloques.Clear();
+        _bloques.AddRange(nuevas);
     }
 
     public IReadOnlyCollection<BloqueEnHorario> Bloques =>
