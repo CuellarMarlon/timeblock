@@ -22,6 +22,7 @@ public sealed class TimeblockDbContext(
     public DbSet<BloqueContenido> Bloques => Set<BloqueContenido>();
     public DbSet<BloquePrograma> BloquesProgramas => Set<BloquePrograma>();
     public DbSet<Horario> Horarios => Set<Horario>();
+    public DbSet<ValidacionHorario> Validaciones => Set<ValidacionHorario>();
     public DbSet<BloqueEnHorario> BloquesEnHorario => Set<BloqueEnHorario>();
     public DbSet<Cuenta> Cuentas => Set<Cuenta>();
 

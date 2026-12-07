@@ -5,8 +5,10 @@ using System.Diagnostics;
 using Timeblock.Application.Common.Exceptions;
 using Timeblock.Application.Common.Pagination;
 using Timeblock.Application.Disponibilidad;
+using Timeblock.Application.Horarios;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
+using Timeblock.Domain.Common;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Personas;
 using Timeblock.Infrastructure.Persistence;
@@ -25,6 +27,262 @@ namespace Timeblock.Infrastructure.Tests;
 [Collection("Horarios PostgreSQL")]
 public sealed class ImparticionesAulaIntegrationTests
 {
+    [PostgreSqlFact]
+    public async Task Validacion_OtroCoordinador_ConservaAutorizacionYCongelaElHorario()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        Guid validador = Guid.NewGuid();
+        Guid otroCoordinador = Guid.NewGuid();
+        Guid otroPrograma = Guid.NewGuid();
+        Guid horarioId = Guid.NewGuid();
+        DateOnly hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        try
+        {
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                var persona = PersonaPersistenceMapper.ToRows(Persona.Crear(validador, "Validador", new PerfilCoordinador("Sistemas")));
+                db.Personas.Add(persona.Persona);
+                db.Coordinadores.Add(persona.Coordinador!);
+                db.Autorizaciones.Add(new AutorizacionCoordinador(validador, e.Programa, hoy, hoy, false, true));
+                var otraPersona = PersonaPersistenceMapper.ToRows(Persona.Crear(otroCoordinador, "Otro validador", new PerfilCoordinador("Sistemas")));
+                db.Personas.Add(otraPersona.Persona);
+                db.Coordinadores.Add(otraPersona.Coordinador!);
+                db.Programas.Add(ProgramaAcademico.Crear(otroPrograma, "Otro programa", "Plan"));
+                db.Autorizaciones.Add(new AutorizacionCoordinador(otroCoordinador, otroPrograma, hoy, hoy, false, true));
+                await db.SaveChangesAsync();
+                var repo = new HorarioRepository(db);
+                AutorizacionCoordinador autorizacion = Assert.Single(await repo.ObtenerAutorizacionesAsync(e.Coordinador, e.Programa, CancellationToken.None));
+                BloqueContenido bloque = Assert.Single(await repo.ObtenerBloquesAsync([e.Teoria], CancellationToken.None));
+                var periodo = new PeriodoAcademico(e.Fecha, e.Fecha);
+                Horario horario = Horario.Crear(horarioId, DateTimeOffset.UtcNow, periodo.ToString(), e.Programa, e.Coordinador, autorizacion);
+                horario.AgregarBloque(bloque, e.Fecha, De(8, 10, e.AulaA));
+                await repo.AgregarAsync(horario, CancellationToken.None);
+            }
+
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                var servicio = new ValidacionHorarioService(new HorarioRepository(db), new ValidacionHorarioRepository(db), TimeProvider.System);
+                await Assert.ThrowsAsync<DomainException>(() => servicio.CambiarEstadoAsync(horarioId, validador, AccionHorario.Enviar, CancellationToken.None));
+                await servicio.CambiarEstadoAsync(horarioId, e.Coordinador, AccionHorario.Enviar, CancellationToken.None);
+                DomainException sinPermiso = await Assert.ThrowsAsync<DomainException>(() =>
+                    servicio.ValidarAsync(horarioId, e.Coordinador, null, CancellationToken.None));
+                Assert.Equal(TipoErrorDominio.AutorizacionNegocio, sinPermiso.Tipo);
+                DomainException otroProgramaError = await Assert.ThrowsAsync<DomainException>(() =>
+                    servicio.ValidarAsync(horarioId, otroCoordinador, null, CancellationToken.None));
+                Assert.Equal(TipoErrorDominio.AutorizacionNegocio, otroProgramaError.Tipo);
+                var manana = new DateTimeOffset(hoy.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+                var servicioVencido = new ValidacionHorarioService(new HorarioRepository(db), new ValidacionHorarioRepository(db), new RelojValidacion(manana));
+                DomainException vencida = await Assert.ThrowsAsync<DomainException>(() =>
+                    servicioVencido.ValidarAsync(horarioId, validador, null, CancellationToken.None));
+                Assert.Equal(TipoErrorDominio.AutorizacionNegocio, vencida.Tipo);
+                Assert.Equal(EstadoHorario.PendienteValidacion, (await db.Horarios.AsNoTracking().SingleAsync(h => h.Id == horarioId)).Estado);
+                Assert.Empty(await db.Validaciones.Where(v => v.HorarioId == horarioId).ToListAsync());
+                ValidacionHorario validacion = await servicio.ValidarAsync(horarioId, validador, "  Revisado  ", CancellationToken.None);
+                Assert.Equal(validador, validacion.CoordinadorId);
+                Assert.Equal(hoy, validacion.FechaInicioAutorizacion);
+                Assert.Equal("Revisado", validacion.Observaciones);
+                Assert.Equal(EstadoHorario.EnRevision, (await db.Horarios.AsNoTracking().SingleAsync(h => h.Id == horarioId)).Estado);
+                Assert.Equal(1, await db.Validaciones.CountAsync(v => v.HorarioId == horarioId));
+                await Assert.ThrowsAsync<DomainException>(() => servicio.ValidarAsync(horarioId, validador, null, CancellationToken.None));
+            }
+
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                // Una validación histórica impide revocar retroactivamente el permiso.
+                var error = await Assert.ThrowsAsync<PostgresException>(() => db.Autorizaciones
+                    .Where(a => a.CoordinadorId == validador && a.ProgramaId == e.Programa)
+                    .ExecuteUpdateAsync(u => u.SetProperty(a => a.PuedeValidar, false)));
+                Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+                AutorizacionCoordinador futuro = await new PersonaRepository(db).CambiarAutorizacionPorDiaAsync(
+                    validador, e.Programa, hoy, hoy, null, false, false, CancellationToken.None);
+                Assert.Equal(hoy.AddDays(1), futuro.FechaInicio);
+                AutorizacionCoordinador historica = await db.Autorizaciones.AsNoTracking().SingleAsync(a =>
+                    a.CoordinadorId == validador && a.ProgramaId == e.Programa && a.FechaInicio == hoy);
+                Assert.True(historica.PuedeValidar);
+                Assert.Equal(hoy, historica.FechaFin);
+                Assert.Equal(hoy, (await db.Validaciones.AsNoTracking().SingleAsync(v => v.HorarioId == horarioId)).FechaInicioAutorizacion);
+                await Assert.ThrowsAsync<ResourceConflictException>(() => new PersonaRepository(db)
+                    .EliminarAutorizacionAsync(validador, e.Programa, hoy, hoy.AddDays(1), CancellationToken.None));
+                await Assert.ThrowsAsync<PostgresException>(() => db.BloquesEnHorario
+                    .Where(b => b.HorarioId == horarioId).ExecuteDeleteAsync());
+                await Assert.ThrowsAsync<PostgresException>(() => db.Horarios.Where(h => h.Id == horarioId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Generado)));
+            }
+        }
+        finally
+        {
+            await using var limpieza = new TimeblockDbContext(Opciones());
+            await limpieza.Validaciones.Where(v => v.HorarioId == horarioId).ExecuteDeleteAsync();
+            await limpieza.Horarios.Where(h => h.Id == horarioId).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Generado));
+            await limpieza.Autorizaciones.Where(a => a.CoordinadorId == validador).ExecuteDeleteAsync();
+            await limpieza.Autorizaciones.Where(a => a.CoordinadorId == otroCoordinador).ExecuteDeleteAsync();
+            await limpieza.Coordinadores.Where(c => c.IdCoordinador == validador).ExecuteDeleteAsync();
+            await limpieza.Coordinadores.Where(c => c.IdCoordinador == otroCoordinador).ExecuteDeleteAsync();
+            await limpieza.Personas.Where(p => p.IdPersona == validador).ExecuteDeleteAsync();
+            await limpieza.Personas.Where(p => p.IdPersona == otroCoordinador).ExecuteDeleteAsync();
+            await limpieza.Programas.Where(p => p.Id == otroPrograma).ExecuteDeleteAsync();
+            await LimpiarAsync(e);
+        }
+    }
+
+    private sealed class RelojValidacion(DateTimeOffset instante) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => instante;
+    }
+
+    [PostgreSqlFact]
+    public async Task ValidacionYRevocacionSimultaneas_RespetaElResultadoDeLaAutorizacion()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        Guid horarioId = Guid.NewGuid();
+        try
+        {
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                await db.Autorizaciones.Where(a => a.CoordinadorId == e.Coordinador && a.ProgramaId == e.Programa)
+                    .ExecuteUpdateAsync(u => u.SetProperty(a => a.PuedeValidar, true));
+                var repo = new HorarioRepository(db);
+                AutorizacionCoordinador autorizacion = Assert.Single(await repo.ObtenerAutorizacionesAsync(e.Coordinador, e.Programa, CancellationToken.None));
+                BloqueContenido bloque = Assert.Single(await repo.ObtenerBloquesAsync([e.Teoria], CancellationToken.None));
+                Horario horario = Horario.Crear(horarioId, DateTimeOffset.UtcNow,
+                    new PeriodoAcademico(e.Fecha, e.Fecha).ToString(), e.Programa, e.Coordinador, autorizacion);
+                horario.AgregarBloque(bloque, e.Fecha, De(8, 10, e.AulaA));
+                await repo.AgregarAsync(horario, CancellationToken.None);
+            }
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                var servicio = new ValidacionHorarioService(new HorarioRepository(db), new ValidacionHorarioRepository(db), TimeProvider.System);
+                await servicio.CambiarEstadoAsync(horarioId, e.Coordinador, AccionHorario.Enviar, CancellationToken.None);
+            }
+
+            await using var cambio = new TimeblockDbContext(Opciones());
+            await using var validacion = new TimeblockDbContext(Opciones());
+            await using var transaccion = await cambio.Database.BeginTransactionAsync();
+            await cambio.Autorizaciones.Where(a => a.CoordinadorId == e.Coordinador && a.ProgramaId == e.Programa)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.PuedeValidar, false));
+            await validacion.Database.OpenConnectionAsync();
+            int pid = ((NpgsqlConnection)validacion.Database.GetDbConnection()).ProcessID;
+            var servicioValidacion = new ValidacionHorarioService(new HorarioRepository(validacion), new ValidacionHorarioRepository(validacion), TimeProvider.System);
+            Task intento = servicioValidacion.ValidarAsync(horarioId, e.Coordinador, null, CancellationToken.None);
+            await EsperarBloqueoOFinAsync(pid, intento);
+            Assert.False(intento.IsCompleted, "La validación debe esperar el cambio de autorización.");
+            await transaccion.CommitAsync();
+            DomainException rechazo = await Assert.ThrowsAsync<DomainException>(() => intento);
+            Assert.Equal(TipoErrorDominio.AutorizacionNegocio, rechazo.Tipo);
+            await using var lectura = new TimeblockDbContext(Opciones());
+            Assert.Empty(await lectura.Validaciones.Where(v => v.HorarioId == horarioId).ToListAsync());
+            Assert.Equal(EstadoHorario.PendienteValidacion, (await lectura.Horarios.AsNoTracking().SingleAsync(h => h.Id == horarioId)).Estado);
+        }
+        finally
+        {
+            await using var limpieza = new TimeblockDbContext(Opciones());
+            await limpieza.Horarios.Where(h => h.Id == horarioId).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Generado));
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task ValidacionPrimero_BloqueaUnaRevocacionQueInvalidariaElHistorial()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        Guid horarioId = Guid.NewGuid();
+        try
+        {
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                await db.Autorizaciones.Where(a => a.CoordinadorId == e.Coordinador && a.ProgramaId == e.Programa)
+                    .ExecuteUpdateAsync(u => u.SetProperty(a => a.PuedeValidar, true));
+                var repo = new HorarioRepository(db);
+                AutorizacionCoordinador autorizacion = Assert.Single(await repo.ObtenerAutorizacionesAsync(e.Coordinador, e.Programa, CancellationToken.None));
+                BloqueContenido bloque = Assert.Single(await repo.ObtenerBloquesAsync([e.Teoria], CancellationToken.None));
+                Horario horario = Horario.Crear(horarioId, DateTimeOffset.UtcNow,
+                    new PeriodoAcademico(e.Fecha, e.Fecha).ToString(), e.Programa, e.Coordinador, autorizacion);
+                horario.AgregarBloque(bloque, e.Fecha, De(8, 10, e.AulaA));
+                await repo.AgregarAsync(horario, CancellationToken.None);
+            }
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                var servicio = new ValidacionHorarioService(new HorarioRepository(db), new ValidacionHorarioRepository(db), TimeProvider.System);
+                await servicio.CambiarEstadoAsync(horarioId, e.Coordinador, AccionHorario.Enviar, CancellationToken.None);
+            }
+
+            await using var validacion = new TimeblockDbContext(Opciones());
+            await using var cambio = new TimeblockDbContext(Opciones());
+            await using var transaccion = await validacion.Database.BeginTransactionAsync();
+            var servicioValidacion = new ValidacionHorarioService(new HorarioRepository(validacion), new ValidacionHorarioRepository(validacion), TimeProvider.System);
+            await servicioValidacion.ValidarAsync(horarioId, e.Coordinador, null, CancellationToken.None);
+            await cambio.Database.OpenConnectionAsync();
+            int pid = ((NpgsqlConnection)cambio.Database.GetDbConnection()).ProcessID;
+            Task intento = cambio.Autorizaciones.Where(a => a.CoordinadorId == e.Coordinador && a.ProgramaId == e.Programa)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.PuedeValidar, false));
+            await EsperarBloqueoOFinAsync(pid, intento);
+            Assert.False(intento.IsCompleted, "La revocación debe esperar la validación.");
+            await transaccion.CommitAsync();
+            PostgresException rechazo = await Assert.ThrowsAsync<PostgresException>(() => intento);
+            Assert.Equal(PostgresErrorCodes.CheckViolation, rechazo.SqlState);
+            await using var lectura = new TimeblockDbContext(Opciones());
+            Assert.Single(await lectura.Validaciones.Where(v => v.HorarioId == horarioId).ToListAsync());
+            Assert.True((await lectura.Autorizaciones.AsNoTracking().SingleAsync(a => a.CoordinadorId == e.Coordinador && a.ProgramaId == e.Programa)).PuedeValidar);
+            Assert.Equal(EstadoHorario.EnRevision, (await lectura.Horarios.AsNoTracking().SingleAsync(h => h.Id == horarioId)).Estado);
+        }
+        finally
+        {
+            await using var limpieza = new TimeblockDbContext(Opciones());
+            await limpieza.Validaciones.Where(v => v.HorarioId == horarioId).ExecuteDeleteAsync();
+            await limpieza.Horarios.Where(h => h.Id == horarioId).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Generado));
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task CancelacionConcurrente_ImpideValidarElHorarioCancelado()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        Guid horarioId = Guid.NewGuid();
+        try
+        {
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                await db.Autorizaciones.Where(a => a.CoordinadorId == e.Coordinador && a.ProgramaId == e.Programa)
+                    .ExecuteUpdateAsync(u => u.SetProperty(a => a.PuedeValidar, true));
+                var repo = new HorarioRepository(db);
+                AutorizacionCoordinador autorizacion = Assert.Single(await repo.ObtenerAutorizacionesAsync(e.Coordinador, e.Programa, CancellationToken.None));
+                BloqueContenido bloque = Assert.Single(await repo.ObtenerBloquesAsync([e.Teoria], CancellationToken.None));
+                Horario horario = Horario.Crear(horarioId, DateTimeOffset.UtcNow,
+                    new PeriodoAcademico(e.Fecha, e.Fecha).ToString(), e.Programa, e.Coordinador, autorizacion);
+                horario.AgregarBloque(bloque, e.Fecha, De(8, 10, e.AulaA));
+                await repo.AgregarAsync(horario, CancellationToken.None);
+            }
+            await using (var db = new TimeblockDbContext(Opciones()))
+                await new ValidacionHorarioService(new HorarioRepository(db), new ValidacionHorarioRepository(db), TimeProvider.System)
+                    .CambiarEstadoAsync(horarioId, e.Coordinador, AccionHorario.Enviar, CancellationToken.None);
+
+            await using var cancelacion = new TimeblockDbContext(Opciones());
+            await using var validacion = new TimeblockDbContext(Opciones());
+            await using var transaccion = await cancelacion.Database.BeginTransactionAsync();
+            await new ValidacionHorarioService(new HorarioRepository(cancelacion), new ValidacionHorarioRepository(cancelacion), TimeProvider.System)
+                .CambiarEstadoAsync(horarioId, e.Coordinador, AccionHorario.Cancelar, CancellationToken.None);
+            await validacion.Database.OpenConnectionAsync();
+            int pid = ((NpgsqlConnection)validacion.Database.GetDbConnection()).ProcessID;
+            Task intento = new ValidacionHorarioService(new HorarioRepository(validacion), new ValidacionHorarioRepository(validacion), TimeProvider.System)
+                .ValidarAsync(horarioId, e.Coordinador, null, CancellationToken.None);
+            await EsperarBloqueoOFinAsync(pid, intento);
+            Assert.False(intento.IsCompleted, "La validación debe esperar la cancelación.");
+            await transaccion.CommitAsync();
+            DomainException rechazo = await Assert.ThrowsAsync<DomainException>(() => intento);
+            Assert.Equal(TipoErrorDominio.Conflicto, rechazo.Tipo);
+            await using var lectura = new TimeblockDbContext(Opciones());
+            Assert.Empty(await lectura.Validaciones.Where(v => v.HorarioId == horarioId).ToListAsync());
+            Assert.Equal(EstadoHorario.Cancelado, (await lectura.Horarios.AsNoTracking().SingleAsync(h => h.Id == horarioId)).Estado);
+        }
+        finally
+        {
+            await using var limpieza = new TimeblockDbContext(Opciones());
+            await limpieza.Horarios.Where(h => h.Id == horarioId).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Generado));
+            await LimpiarAsync(e);
+        }
+    }
+
     [PostgreSqlFact]
     public async Task CorreccionesSimultaneas_LaSegundaVersionDesactualizadaNoSobrescribe()
     {

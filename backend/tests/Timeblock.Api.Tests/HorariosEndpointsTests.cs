@@ -405,7 +405,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
     }
 
     [Theory]
-    [InlineData("estado=aprobado")]
+    [InlineData("estado=estado-inexistente")]
     [InlineData("estado=99")]
     [InlineData("programaId=no-es-uuid")]
     [InlineData("page=0")]

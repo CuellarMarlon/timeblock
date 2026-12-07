@@ -2,11 +2,19 @@ import { apiClient } from "./client";
 import type { NivelComplejidad, TipoActividad } from "./bloques";
 import type { PageParams, PagedResult } from "./types";
 
-// La API manda el estado en camelCase. Por ahora solo existe "generado"
-export type EstadoHorario = "generado";
+// La API manda el estado en camelCase.
+export type EstadoHorario =
+  | "generado"
+  | "pendienteValidacion"
+  | "validado"
+  | "enRevision"
+  | "aprobado"
+  | "requiereRegeneracion"
+  | "rechazado"
+  | "cancelado";
 
 export function etiquetaEstadoHorario(estado: EstadoHorario): string {
-  return estado.toUpperCase();
+  return estado.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
 }
 
 // Un bloque dentro de un horario, con la fecha en que se imparte (YYYY-MM-DD)

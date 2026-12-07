@@ -338,6 +338,46 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Timeblock.Domain.Horarios.ValidacionHorario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idValidacion");
+
+                    b.Property<Guid>("CoordinadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idCoordinadorVal");
+
+                    b.Property<DateOnly>("FechaInicioAutorizacion")
+                        .HasColumnType("date")
+                        .HasColumnName("fechaInicioVal");
+
+                    b.Property<DateTimeOffset>("FechaValidacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fechaValidacion");
+
+                    b.Property<Guid>("HorarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idHorario");
+
+                    b.Property<string>("Observaciones")
+                        .HasColumnType("text")
+                        .HasColumnName("observacionesValidacion");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idPrograma");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HorarioId")
+                        .IsUnique();
+
+                    b.HasIndex("CoordinadorId", "ProgramaId", "FechaInicioAutorizacion");
+
+                    b.ToTable("VALIDACION", (string)null);
+                });
+
             modelBuilder.Entity("Timeblock.Domain.Matriculas.Matricula", b =>
                 {
                     b.Property<Guid>("EstudianteId")
@@ -642,6 +682,21 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                     b.HasOne("Timeblock.Domain.Catalogo.ProgramaAcademico", null)
                         .WithMany()
                         .HasForeignKey("ProgramaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timeblock.Domain.Personas.AutorizacionCoordinador", null)
+                        .WithMany()
+                        .HasForeignKey("CoordinadorId", "ProgramaId", "FechaInicioAutorizacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Timeblock.Domain.Horarios.ValidacionHorario", b =>
+                {
+                    b.HasOne("Timeblock.Domain.Horarios.Horario", null)
+                        .WithMany()
+                        .HasForeignKey("HorarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

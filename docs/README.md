@@ -4,6 +4,7 @@
 - [Arquitectura](arquitectura.md): componentes y organización del proyecto.
 - [Contrato de la API](api/contrato-api.md): comportamiento de M4 y enlaces a los endpoints.
 - [Disponibilidad de aulas y horarios](api/endpoints/disponibilidad.md): consulta por fecha y franja, permisos y caché.
+- [Validación de horarios](api/endpoints/validacion-horarios.md): estados, autorizaciones y protección histórica.
 - [Rendimiento de disponibilidad](rendimiento/disponibilidad.md): carga, entorno y resultados de la medición de #93.
 - [Generador semestral: diseño y rendimiento](rendimiento/generacion-semestral.md): garantías, límites y mediciones de #90.
 - [Identidad y permisos para M6](reglas/identidad-y-permisos-m6.md): cuentas, perfiles y alcance de acceso acordados en #67.
