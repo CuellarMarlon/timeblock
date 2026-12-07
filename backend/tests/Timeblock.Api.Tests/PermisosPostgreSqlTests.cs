@@ -65,7 +65,7 @@ public sealed class PermisosPostgreSqlTests
             DateOnly hoy = DateOnly.FromDateTime(DateTime.UtcNow);
             var a1 = new AutorizacionCoordinador(coordinador, p1.Id, hoy.AddDays(-10), null, false, false);
             var aVencida = new AutorizacionCoordinador(coordinador, p2.Id, hoy.AddDays(-10), hoy.AddDays(-1), false, false);
-            var aOtro1 = new AutorizacionCoordinador(otroCoordinador, p1.Id, hoy.AddDays(-10), null, true, false);
+            var aOtro1 = new AutorizacionCoordinador(otroCoordinador, p1.Id, hoy.AddDays(-10), null, true, true);
             var aOtro2 = new AutorizacionCoordinador(otroCoordinador, p2.Id, hoy.AddDays(-10), null, true, false);
             var hasher = new Contrasenas();
             Guid aulaDisponibilidad = Guid.NewGuid();
@@ -102,6 +102,7 @@ public sealed class PermisosPostgreSqlTests
                 db.Cuentas.AddRange(
                     Cuenta.CrearAdministradora(Guid.NewGuid(), "admin", hasher.GenerarHash("clave")),
                     Cuenta.CrearParaPersona(Guid.NewGuid(), "coord", hasher.GenerarHash("clave"), coordinador),
+                    Cuenta.CrearParaPersona(Guid.NewGuid(), "otro", hasher.GenerarHash("clave"), otroCoordinador),
                     Cuenta.CrearParaPersona(Guid.NewGuid(), "estudiante", hasher.GenerarHash("clave"), estudiante),
                     Cuenta.CrearParaPersona(Guid.NewGuid(), "jefe", hasher.GenerarHash("clave"), jefe));
                 await db.SaveChangesAsync();
@@ -111,7 +112,8 @@ public sealed class PermisosPostgreSqlTests
                 db.Aulas.AddRange(Enumerable.Range(0, 200).Select(i => new AulaRecord
                     { IdAula = Guid.NewGuid(), Edificio = edificioDisponibilidad, Capacidad = 50 + i }));
                 await db.SaveChangesAsync();
-                Horario h1 = Horario.Crear(horario1, DateTimeOffset.UtcNow, "2026", p1.Id, otroCoordinador, aOtro1);
+                Horario h1 = Horario.Crear(horario1, DateTimeOffset.UtcNow,
+                    new PeriodoAcademico(hoy, hoy.AddDays(30)).ToString(), p1.Id, otroCoordinador, aOtro1);
                 Horario h2 = Horario.Crear(horario2, DateTimeOffset.UtcNow, "2026", p2.Id, otroCoordinador, aOtro2);
                 h1.AgregarBloque(bloque1, hoy.AddDays(1), new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(10, 0), aulaDisponibilidad));
                 h2.AgregarBloque(bloque2, hoy.AddDays(1));
@@ -133,8 +135,41 @@ public sealed class PermisosPostgreSqlTests
             Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync("/api/horarios")).StatusCode);
             string admin = await EntrarAsync(cliente, "admin");
             string coord = await EntrarAsync(cliente, "coord");
+            string otro = await EntrarAsync(cliente, "otro");
             string alumno = await EntrarAsync(cliente, "estudiante");
             string jefa = await EntrarAsync(cliente, "jefe");
+
+            // La identidad del actor proviene de la sesión y la validación se
+            // registra junto a su autorización real, incluso si el cuerpo intenta suplantarla.
+            string enviar = $"/api/horarios/{horario1}/enviar-validacion";
+            string validar = $"/api/horarios/{horario1}/validar";
+            Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.PostAsync(enviar, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Post, enviar, alumno)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Post, enviar, coord)).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await PedirAsync(cliente, HttpMethod.Post, $"/api/horarios/{horario2}/enviar-validacion", otro)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PedirAsync(cliente, HttpMethod.Post, enviar, otro)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PedirAsync(cliente, HttpMethod.Post, $"/api/horarios/{horario1}/devolver-correccion", otro)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PedirAsync(cliente, HttpMethod.Post, enviar, otro)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PedirAsync(cliente, HttpMethod.Post, $"/api/horarios/{horario2}/cancelar", otro)).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await PedirAsync(cliente, HttpMethod.Post, $"/api/horarios/{horario2}/cancelar", otro)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Post, validar, coord, new { observaciones = "sin permiso" })).StatusCode);
+            HttpResponseMessage validado = await PedirAsync(cliente, HttpMethod.Post, validar, otro,
+                new { coordinadorId = coordinador, observaciones = "Validado" });
+            Assert.Equal(HttpStatusCode.OK, validado.StatusCode);
+            using (JsonDocument respuestaValidacion = JsonDocument.Parse(await validado.Content.ReadAsStringAsync()))
+                Assert.Equal(otroCoordinador, respuestaValidacion.RootElement.GetProperty("coordinadorId").GetGuid());
+            string consultaValidacion = $"/api/horarios/{horario1}/validacion";
+            Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, consultaValidacion, alumno)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, consultaValidacion, admin)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await PedirAsync(cliente, HttpMethod.Get, consultaValidacion, coord)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await PedirAsync(cliente, HttpMethod.Get, consultaValidacion, jefa)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await PedirAsync(cliente, HttpMethod.Get, $"/api/horarios/{horario2}/validacion", coord)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await PedirAsync(cliente, HttpMethod.Get, $"/api/horarios/{horario2}/validacion", otro)).StatusCode);
+            HttpResponseMessage horarioValidado = await PedirAsync(cliente, HttpMethod.Get, $"/api/horarios/{horario1}", otro);
+            using (JsonDocument detalleValidado = JsonDocument.Parse(await horarioValidado.Content.ReadAsStringAsync()))
+                Assert.Equal("enRevision", detalleValidado.RootElement.GetProperty("estado").GetString());
+            Assert.Equal(HttpStatusCode.Conflict, (await PedirAsync(cliente, HttpMethod.Post, validar, otro, new { })).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await PedirAsync(cliente, HttpMethod.Post, $"/api/horarios/{horario1}/cancelar", otro)).StatusCode);
 
             // RF27: todos los perfiles consultan ocupación general sin datos personales.
             string rutaDisponibilidad = $"/api/disponibilidad/aulas?fecha={hoy.AddDays(1):yyyy-MM-dd}&horaInicio=08:00&horaFin=10:00&edificio={edificioDisponibilidad}";

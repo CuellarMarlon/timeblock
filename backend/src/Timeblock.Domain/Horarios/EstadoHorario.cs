@@ -2,5 +2,12 @@ namespace Timeblock.Domain.Horarios;
 
 public enum EstadoHorario
 {
-    Generado
+    Generado,
+    PendienteValidacion,
+    Validado,
+    EnRevision,
+    Aprobado,
+    RequiereRegeneracion,
+    Rechazado,
+    Cancelado
 }
