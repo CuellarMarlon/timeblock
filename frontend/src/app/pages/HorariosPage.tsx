@@ -1,7 +1,12 @@
+
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { CATALOGOS_VACIOS, cargarCatalogos, nombreDe } from "../../api/catalogos";
-import { etiquetaEstadoHorario, listarHorarios, type FiltrosHorarios } from "../../api/horarios";
+import {
+  etiquetaEstadoHorario,
+  listarHorarios,
+  type FiltrosHorarios,
+} from "../../api/horarios";
 import { useApiQuery } from "../../api/useApiQuery";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { FilterSelect } from "../components/FilterSelect";
@@ -23,22 +28,33 @@ export function HorariosPage() {
   const [page, setPage] = useState(1);
 
   const catalogosQuery = useApiQuery(cargarCatalogos);
-  const catalogos = catalogosQuery.status === "success" ? catalogosQuery.data : CATALOGOS_VACIOS;
+  const catalogos =
+    catalogosQuery.status === "success"
+      ? catalogosQuery.data
+      : CATALOGOS_VACIOS;
 
   const load = useCallback(
-    (signal: AbortSignal) => listarHorarios(filtros, { page, pageSize: PAGE_SIZE }, signal),
+    (signal: AbortSignal) =>
+      listarHorarios(filtros, { page, pageSize: PAGE_SIZE }, signal),
     [filtros, page],
   );
+
   const horarios = useApiQuery(load);
 
   function filtrarPorPrograma(programaId: string) {
-    setFiltros((actuales) => ({ ...actuales, programaId: programaId || undefined }));
+    setFiltros((actuales) => ({
+      ...actuales,
+      programaId: programaId || undefined,
+    }));
     setPage(1);
   }
 
   function filtrarPorPeriodo(event: FormEvent) {
     event.preventDefault();
-    setFiltros((actuales) => ({ ...actuales, periodoAcademico: periodo.trim() || undefined }));
+    setFiltros((actuales) => ({
+      ...actuales,
+      periodoAcademico: periodo.trim() || undefined,
+    }));
     setPage(1);
   }
 
@@ -49,30 +65,44 @@ export function HorariosPage() {
           <h1 id={headingId}>Horarios</h1>
           <p>Generación, consulta y creación manual de horarios docentes.</p>
         </div>
+
         <div className="header-actions">
           <Link className="btn btn-primary" to="/horarios/generar">
             Generar horario
           </Link>
-          
-          {sesion.status === "success" && sesion.data.rol === "coordinador" && (
-            <Link className="btn btn-primary" to="/horarios/nuevo">
-              + Nuevo horario
-            </Link>
-          )}
+
+          {sesion.status === "success" &&
+            sesion.data.rol === "coordinador" && (
+              <Link className="btn btn-primary" to="/horarios/nuevo">
+                + Nuevo horario
+              </Link>
+            )}
+        </div>
       </header>
 
       {catalogosQuery.status === "error" && (
-        <ErrorMessage error={catalogosQuery.error} onRetry={catalogosQuery.reload} />
+        <ErrorMessage
+          error={catalogosQuery.error}
+          onRetry={catalogosQuery.reload}
+        />
       )}
 
-      <form className="filters" aria-label="Filtros de horarios" onSubmit={filtrarPorPeriodo}>
+      <form
+        className="filters"
+        aria-label="Filtros de horarios"
+        onSubmit={filtrarPorPeriodo}
+      >
         <FilterSelect
           label="Filtrar por programa"
           placeholder="Todos los programas"
           value={filtros.programaId ?? ""}
-          options={catalogos.programas.map((p) => ({ value: p.id, label: p.nombre }))}
+          options={catalogos.programas.map((p) => ({
+            value: p.id,
+            label: p.nombre,
+          }))}
           onChange={filtrarPorPrograma}
         />
+
         <input
           type="text"
           aria-label="Filtrar por periodo académico"
@@ -80,6 +110,7 @@ export function HorariosPage() {
           value={periodo}
           onChange={(event) => setPeriodo(event.target.value)}
         />
+
         <button type="submit" className="btn">
           Filtrar
         </button>
@@ -107,12 +138,20 @@ export function HorariosPage() {
                   </th>
                 </tr>
               </thead>
+
               <tbody>
                 {pagina.items.map((horario) => (
                   <tr key={horario.id}>
-                    <td>{nombreDe(catalogos.programas, horario.programaId)}</td>
+                    <td>
+                      {nombreDe(catalogos.programas, horario.programaId)}
+                    </td>
                     <td>{horario.periodoAcademico}</td>
-                    <td>{nombreDe(catalogos.coordinadores, horario.coordinadorId)}</td>
+                    <td>
+                      {nombreDe(
+                        catalogos.coordinadores,
+                        horario.coordinadorId,
+                      )}
+                    </td>
                     <td>{formatearFechaHora(horario.fechaCreacion)}</td>
                     <td>
                       <span className="badge badge--generado">
