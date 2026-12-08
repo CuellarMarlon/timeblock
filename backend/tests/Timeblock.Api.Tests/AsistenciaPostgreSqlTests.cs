@@ -1,0 +1,183 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Timeblock.Api.Tests.Support;
+using Timeblock.Domain.Asignaciones;
+using Timeblock.Domain.Bloques;
+using Timeblock.Domain.Catalogo;
+using Timeblock.Domain.Cuentas;
+using Timeblock.Domain.Horarios;
+using Timeblock.Domain.Matriculas;
+using Timeblock.Domain.Personas;
+using Timeblock.Infrastructure.Persistence;
+using Timeblock.Infrastructure.Seguridad;
+
+namespace Timeblock.Api.Tests;
+
+public sealed class AsistenciaPostgreSqlTests
+{
+    [PostgreSqlSesionFact]
+    public async Task SesionesReales_RespetanAlcanceRII05EstadosYFaltaDeRegistro()
+    {
+        string conexion = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CONNECTION")!;
+        string esquema = $"asistencia_{Guid.NewGuid():N}";
+        await using var conexionBase = new NpgsqlConnection(conexion);
+        await conexionBase.OpenAsync();
+        await using (var crear = new NpgsqlCommand($"CREATE SCHEMA \"{esquema}\"", conexionBase)) await crear.ExecuteNonQueryAsync();
+        try
+        {
+            var cadena = new NpgsqlConnectionStringBuilder(conexion) { SearchPath = esquema };
+            var opciones = new DbContextOptionsBuilder<TimeblockDbContext>().UseNpgsql(cadena.ConnectionString).Options;
+            Guid c1 = Guid.NewGuid(), c2 = Guid.NewGuid(), jefe = Guid.NewGuid();
+            Guid e1 = Guid.NewGuid(), e2 = Guid.NewGuid(), sinRegistro = Guid.NewGuid();
+            Guid a1 = Guid.NewGuid(), a2 = Guid.NewGuid(), aula1 = Guid.NewGuid(), aula2 = Guid.NewGuid();
+            DateOnly hoy = DateOnly.FromDateTime(DateTime.UtcNow), fecha = hoy.AddDays(5);
+            var p1 = ProgramaAcademico.Crear(Guid.NewGuid(), "Programa uno", "Plan");
+            var p2 = ProgramaAcademico.Crear(Guid.NewGuid(), "Programa dos", "Plan");
+            p1.AsociarAsignatura(a1); p2.AsociarAsignatura(a2);
+            var aut1 = new AutorizacionCoordinador(c1, p1.Id, hoy.AddDays(-1), null, true, false);
+            var aut2 = new AutorizacionCoordinador(c2, p2.Id, hoy.AddDays(-1), null, true, false);
+            var b1 = BloqueContenido.Crear("Bloque uno", TipoActividad.Teoria, NivelComplejidad.Medio, a1, c1);
+            var b2 = BloqueContenido.Crear("Bloque dos", TipoActividad.Teoria, NivelComplejidad.Medio, a2, c2);
+            b1.AsociarPrograma(p1); b2.AsociarPrograma(p2);
+            Guid h1 = Guid.NewGuid(), h2 = Guid.NewGuid();
+            var hasher = new Contrasenas();
+
+            await using (var db = new TimeblockDbContext(opciones))
+            {
+                await db.Database.MigrateAsync();
+                foreach ((Guid id, string nombre, Perfil perfil) in new (Guid, string, Perfil)[]
+                {
+                    (c1, "Coordinador uno", new PerfilCoordinador("Sistemas")),
+                    (c2, "Coordinador dos", new PerfilCoordinador("Sistemas")),
+                    (jefe, "Jefe", new PerfilJefeDepartamento()),
+                    (e1, "Estudiante uno", new PerfilEstudiante(20, "A", c1)),
+                    (e2, "Estudiante dos", new PerfilEstudiante(21, "B", c2)),
+                    (sinRegistro, "Sin registro", new PerfilEstudiante(22, "A", c1)),
+                })
+                {
+                    PersonaPersistenceRows filas = PersonaPersistenceMapper.ToRows(Persona.Crear(id, nombre, perfil));
+                    db.Personas.Add(filas.Persona);
+                    if (filas.Coordinador is not null) db.Coordinadores.Add(filas.Coordinador);
+                    if (filas.Estudiante is not null) db.Estudiantes.Add(filas.Estudiante);
+                    if (filas.JefeDepartamento is not null) db.JefesDepartamento.Add(filas.JefeDepartamento);
+                }
+                db.Asignaturas.AddRange(Asignatura.Crear(a1, "Asignatura uno"), Asignatura.Crear(a2, "Asignatura dos"));
+                db.Programas.AddRange(p1, p2);
+                await db.SaveChangesAsync();
+                db.Autorizaciones.AddRange(aut1, aut2);
+                db.Matriculas.AddRange(new Matricula(e1, p1.Id), new Matricula(sinRegistro, p1.Id), new Matricula(e2, p2.Id));
+                db.Cuentas.AddRange(Cuenta.CrearAdministradora(Guid.NewGuid(), "admin", hasher.GenerarHash("clave")),
+                    Cuenta.CrearParaPersona(Guid.NewGuid(), "coord1", hasher.GenerarHash("clave"), c1),
+                    Cuenta.CrearParaPersona(Guid.NewGuid(), "coord2", hasher.GenerarHash("clave"), c2),
+                    Cuenta.CrearParaPersona(Guid.NewGuid(), "alumno1", hasher.GenerarHash("clave"), e1),
+                    Cuenta.CrearParaPersona(Guid.NewGuid(), "alumno2", hasher.GenerarHash("clave"), e2),
+                    Cuenta.CrearParaPersona(Guid.NewGuid(), "jefe", hasher.GenerarHash("clave"), jefe));
+                db.Aulas.AddRange(new AulaRecord { IdAula = aula1, Edificio = "A", Capacidad = 20 },
+                    new AulaRecord { IdAula = aula2, Edificio = "B", Capacidad = 20 });
+                await db.SaveChangesAsync();
+                db.Bloques.AddRange(b1, b2);
+                await db.SaveChangesAsync();
+                string periodo = new PeriodoAcademico(fecha, fecha).ToString();
+                var horario1 = Horario.Crear(h1, DateTimeOffset.UtcNow, periodo, p1.Id, c1, aut1);
+                var horario2 = Horario.Crear(h2, DateTimeOffset.UtcNow, periodo, p2.Id, c2, aut2);
+                horario1.AgregarBloque(b1, fecha, new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(9, 0), aula1));
+                horario2.AgregarBloque(b2, fecha, new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(9, 0), aula2));
+                db.Horarios.AddRange(horario1, horario2);
+                await db.SaveChangesAsync();
+                Guid[] ids = [h1, h2];
+                await db.Horarios.Where(h => ids.Contains(h.Id)).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Aprobado));
+                DateTimeOffset alta = new(fecha.ToDateTime(new TimeOnly(14, 0)), TimeSpan.Zero);
+                db.Asignaciones.AddRange(AsignacionHorario.Crear(e1, h1, alta), AsignacionHorario.Crear(sinRegistro, h1, alta),
+                    AsignacionHorario.Crear(e2, h2, alta));
+                await db.SaveChangesAsync();
+            }
+
+            using var factory = TimeblockApiFactory.ConSesionReal();
+            using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<TimeblockDbContext>();
+                services.AddScoped(_ => new TimeblockDbContext(opciones));
+            }));
+            using HttpClient cliente = app.CreateClient(new WebApplicationFactoryClientOptions
+                { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false, HandleCookies = false });
+            string coord1 = await EntrarAsync(cliente, "coord1"), coord2 = await EntrarAsync(cliente, "coord2");
+            string alumno1 = await EntrarAsync(cliente, "alumno1"), alumno2 = await EntrarAsync(cliente, "alumno2");
+            string jefeCookie = await EntrarAsync(cliente, "jefe"), admin = await EntrarAsync(cliente, "admin");
+            string baseRuta = $"/api/horarios/{h1}/imparticiones/{b1.Id}/{fecha:yyyy-MM-dd}/asistencias";
+            string ruta = $"{baseRuta}/{e1}";
+
+            Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync(ruta)).StatusCode);
+            using (HttpResponseMessage sin = await EnviarAsync(cliente, HttpMethod.Get, ruta, alumno1))
+            using (JsonDocument json = JsonDocument.Parse(await sin.Content.ReadAsStringAsync()))
+                Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("estado").ValueKind);
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Get, ruta, alumno2)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Get, baseRuta, alumno1)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Put, ruta, admin, new { estado = "presente" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Put, ruta, coord2, new { estado = "presente" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await EnviarAsync(cliente, HttpMethod.Put, $"{baseRuta}/{e2}", coord1, new { estado = "presente" })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await EnviarAsync(cliente, HttpMethod.Put, ruta, coord1, new { estado = "otro" })).StatusCode);
+
+            using HttpResponseMessage creada = await EnviarAsync(cliente, HttpMethod.Put, ruta, coord1,
+                new { estado = "justificada", coordinadorId = c2 });
+            Assert.Equal(HttpStatusCode.Created, creada.StatusCode);
+            Assert.NotNull(creada.Headers.Location);
+            Assert.Equal(HttpStatusCode.OK, (await EnviarAsync(cliente, HttpMethod.Get, creada.Headers.Location!.ToString(), alumno1)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await EnviarAsync(cliente, HttpMethod.Put, ruta, coord1, new { estado = "justificada" })).StatusCode);
+            using (HttpResponseMessage lista = await EnviarAsync(cliente, HttpMethod.Get, baseRuta + "?pageSize=1", coord1))
+            using (JsonDocument json = JsonDocument.Parse(await lista.Content.ReadAsStringAsync()))
+                Assert.Equal(2, json.RootElement.GetProperty("totalItems").GetInt32());
+            using (HttpResponseMessage lista = await EnviarAsync(cliente, HttpMethod.Get, baseRuta, coord1))
+            using (JsonDocument json = JsonDocument.Parse(await lista.Content.ReadAsStringAsync()))
+            {
+                JsonElement sinRegistroJson = json.RootElement.GetProperty("items").EnumerateArray()
+                    .Single(item => item.GetProperty("estudianteId").GetGuid() == sinRegistro);
+                Assert.Equal(JsonValueKind.Null, sinRegistroJson.GetProperty("estado").ValueKind);
+            }
+            using (HttpResponseMessage consulta = await EnviarAsync(cliente, HttpMethod.Get, ruta, jefeCookie))
+            using (JsonDocument json = JsonDocument.Parse(await consulta.Content.ReadAsStringAsync()))
+                Assert.Equal("justificada", json.RootElement.GetProperty("estado").GetString());
+            string otraRuta = $"/api/horarios/{h2}/imparticiones/{b2.Id}/{fecha:yyyy-MM-dd}/asistencias/{e2}";
+            Assert.Equal(HttpStatusCode.Created, (await EnviarAsync(cliente, HttpMethod.Put, otraRuta, coord2, new { estado = "ausente" })).StatusCode);
+            using (HttpResponseMessage listado = await EnviarAsync(cliente, HttpMethod.Get, "/api/asistencias?pageSize=1", coord1))
+            using (JsonDocument json = JsonDocument.Parse(await listado.Content.ReadAsStringAsync()))
+                Assert.Equal(1, json.RootElement.GetProperty("totalItems").GetInt32());
+            using (HttpResponseMessage listado = await EnviarAsync(cliente, HttpMethod.Get, "/api/asistencias?pageSize=1", jefeCookie))
+            using (JsonDocument json = JsonDocument.Parse(await listado.Content.ReadAsStringAsync()))
+                Assert.Equal(2, json.RootElement.GetProperty("totalItems").GetInt32());
+            using (HttpResponseMessage listado = await EnviarAsync(cliente, HttpMethod.Get, "/api/asistencias?estado=ausente", alumno1))
+            using (JsonDocument json = JsonDocument.Parse(await listado.Content.ReadAsStringAsync()))
+                Assert.Equal(0, json.RootElement.GetProperty("totalItems").GetInt32());
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Get, $"/api/asistencias?estudianteId={e2}", alumno1)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Get, $"/api/asistencias?horarioId={h2}", coord1)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await EnviarAsync(cliente, HttpMethod.Get,
+                $"/api/asistencias?fecha={fecha:yyyy-MM-dd}&desde={fecha:yyyy-MM-dd}", jefeCookie)).StatusCode);
+        }
+        finally
+        {
+            await using var borrar = new NpgsqlCommand($"DROP SCHEMA IF EXISTS \"{esquema}\" CASCADE", conexionBase);
+            await borrar.ExecuteNonQueryAsync();
+        }
+    }
+
+    private static async Task<string> EntrarAsync(HttpClient cliente, string usuario)
+    {
+        using HttpResponseMessage respuesta = await cliente.PostAsJsonAsync("/api/sesion", new { usuario, contrasena = "clave" });
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        return respuesta.Headers.GetValues("Set-Cookie").Single(v => v.StartsWith("timeblock.sesion=", StringComparison.Ordinal)).Split(';')[0];
+    }
+
+    private static async Task<HttpResponseMessage> EnviarAsync(HttpClient cliente, HttpMethod metodo, string ruta, string cookie, object? cuerpo = null)
+    {
+        using var request = new HttpRequestMessage(metodo, ruta);
+        request.Headers.Add("Cookie", cookie);
+        if (cuerpo is not null) request.Content = JsonContent.Create(cuerpo);
+        return await cliente.SendAsync(request);
+    }
+}

@@ -1,10 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timeblock.Application.Asignaciones;
+using Timeblock.Application.Asistencias;
 using Timeblock.Application.Common.Pagination;
 using Timeblock.Application.Common.Exceptions;
 using Timeblock.Application.Matriculas;
 using Timeblock.Domain.Asignaciones;
+using Timeblock.Domain.Asistencias;
+using Timeblock.Domain.Bloques;
+using Timeblock.Domain.Catalogo;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Personas;
 using Timeblock.Infrastructure.Persistence;
@@ -21,6 +25,163 @@ namespace Timeblock.Infrastructure.Tests;
 [Collection("Horarios PostgreSQL")]
 public sealed class AsignacionesIntegrationTests
 {
+    [PostgreSqlFact]
+    public async Task Asistencia_RespetaVigenciaPorDiaYConservaLaAusenciaDeRegistro()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        Guid asignatura = Guid.NewGuid(), bloqueId = Guid.NewGuid(), aulaId = Guid.NewGuid();
+        DateOnly fecha = new(2031, 3, 10);
+        try
+        {
+            await CrearImparticionesAsync(e, asignatura, bloqueId, aulaId, fecha);
+            DateTimeOffset alta = new(fecha.ToDateTime(new TimeOnly(14, 0)), TimeSpan.Zero);
+            Assert.All(await AsignarAsync(e, e.Horario, alta, e.Estudiante, e.OtroEstudiante), r => Assert.True(r.Asignada, r.Motivo));
+
+            await using var db = new TimeblockDbContext(Opciones());
+            var repo = new AsistenciaRepository(db);
+            var antes = await repo.ObtenerAsync(e.Estudiante, e.Horario, bloqueId, fecha, CancellationToken.None);
+            Assert.NotNull(antes);
+            Assert.Null(antes.Estado);
+            var pagina = await repo.ListarPorImparticionAsync(e.Horario, bloqueId, fecha, PageRequest.Create(1, 1), CancellationToken.None);
+            Assert.Equal(2, pagina.TotalItems);
+            Assert.Null(Assert.Single(pagina.Items).Estado);
+
+            DateTimeOffset ahora = DateTimeOffset.UtcNow;
+            var creada = await repo.RegistrarAsync(e.Coordinador, e.Estudiante, e.Horario, bloqueId, fecha,
+                EstadoAsistencia.Presente, ahora, CancellationToken.None);
+            Assert.True(creada.Creada);
+            DateTimeOffset fechaRegistroOriginal = creada.Asistencia.FechaRegistro;
+            var repetida = await repo.RegistrarAsync(e.Coordinador, e.Estudiante, e.Horario, bloqueId, fecha,
+                EstadoAsistencia.Presente, ahora.AddMinutes(1), CancellationToken.None);
+            Assert.False(repetida.Creada);
+            Assert.Equal(fechaRegistroOriginal, repetida.Asistencia.FechaRegistro);
+            var cambiada = await repo.RegistrarAsync(e.Coordinador, e.Estudiante, e.Horario, bloqueId, fecha,
+                EstadoAsistencia.AusenciaJustificada, ahora.AddMinutes(2), CancellationToken.None);
+            Assert.Equal(EstadoAsistencia.AusenciaJustificada, cambiada.Asistencia.Estado);
+            await Assert.ThrowsAsync<PostgresException>(() => db.Asistencias.Where(a => a.EstudianteId == e.Estudiante && a.HorarioId == e.Horario)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.EstudianteId, e.OtroEstudiante)));
+            PostgresException borrarAsignacion = await Assert.ThrowsAsync<PostgresException>(() =>
+                db.Asignaciones.Where(a => a.EstudianteId == e.Estudiante && a.HorarioId == e.Horario).ExecuteDeleteAsync());
+            Assert.Equal(PostgresErrorCodes.CheckViolation, borrarAsignacion.SqlState);
+            Assert.Null((await repo.ObtenerAsync(e.OtroEstudiante, e.Horario, bloqueId, fecha, CancellationToken.None))!.Estado);
+
+            // El fin es exclusivo: una asignación que termina a medianoche no cubre ese nuevo día.
+            var otra = await db.Asignaciones.SingleAsync(a => a.EstudianteId == e.OtroEstudiante && a.HorarioId == e.Horario);
+            otra.Cerrar(new DateTimeOffset(fecha.AddDays(7).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
+            await new AsignacionRepository(db).GuardarCambiosAsync(CancellationToken.None);
+            DateTimeOffset instanteVacio = new(fecha.AddDays(7).ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero);
+            var vacia = AsignacionHorario.Crear(e.OtroEstudiante, e.Horario, instanteVacio);
+            vacia.Cerrar(instanteVacio);
+            db.Asignaciones.Add(vacia);
+            await db.SaveChangesAsync();
+            Assert.Null(await repo.ObtenerAsync(e.OtroEstudiante, e.Horario, bloqueId, fecha.AddDays(7), CancellationToken.None));
+            await Assert.ThrowsAsync<ResourceConflictException>(() => repo.RegistrarAsync(e.Coordinador, e.OtroEstudiante,
+                e.Horario, bloqueId, fecha.AddDays(7), EstadoAsistencia.Ausente, ahora, CancellationToken.None));
+
+            // Cerrar antes del día registrado no puede invalidar el historial.
+            var asignacion = await db.Asignaciones.SingleAsync(a => a.EstudianteId == e.Estudiante && a.HorarioId == e.Horario);
+            asignacion.Cerrar(alta);
+            await Assert.ThrowsAsync<ResourceConflictException>(() => new AsignacionRepository(db).GuardarCambiosAsync(CancellationToken.None));
+        }
+        finally
+        {
+            await LimpiarDatosAsistenciaAsync(e, asignatura, bloqueId, aulaId);
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AsistenciaYCierreSimultaneos_NoInvalidanRII05(bool cerrarPrimero)
+    {
+        Escenario e = await CrearEscenarioAsync();
+        Guid asignatura = Guid.NewGuid(), bloqueId = Guid.NewGuid(), aulaId = Guid.NewGuid();
+        DateOnly fecha = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7);
+        DateTimeOffset alta = DateTimeOffset.UtcNow.AddMinutes(-1);
+        try
+        {
+            await CrearImparticionesAsync(e, asignatura, bloqueId, aulaId, fecha);
+            Assert.True(Assert.Single(await AsignarAsync(e, e.Horario, alta, e.Estudiante)).Asignada);
+            await using var primera = new TimeblockDbContext(Opciones());
+            await using var segunda = new TimeblockDbContext(Opciones());
+            await using var transaccion = await primera.Database.BeginTransactionAsync();
+
+            if (cerrarPrimero)
+            {
+                AsignacionHorario asignacion = await primera.Asignaciones.SingleAsync(a => a.EstudianteId == e.Estudiante && a.HorarioId == e.Horario);
+                asignacion.Cerrar(alta.AddSeconds(1));
+                await new AsignacionRepository(primera).GuardarCambiosAsync(CancellationToken.None);
+                Task<ResultadoAsistencia> registrar = EnConexionVigiladaAsync(segunda, () =>
+                    new AsistenciaRepository(segunda).RegistrarAsync(e.Coordinador, e.Estudiante, e.Horario, bloqueId,
+                        fecha, EstadoAsistencia.Presente, DateTimeOffset.UtcNow, CancellationToken.None));
+                await EsperarBloqueoAsync(segunda, registrar);
+                await transaccion.CommitAsync();
+                await Assert.ThrowsAsync<ResourceConflictException>(() => registrar);
+                Assert.Empty(await segunda.Asistencias.AsNoTracking().Where(a => a.HorarioId == e.Horario).ToListAsync());
+            }
+            else
+            {
+                await primera.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO "ASISTENCIA" ("idEstudiante", "idHorario", "idBloque", fecha, "estadoAsistencia", "fechaRegistro")
+                    VALUES ({e.Estudiante}, {e.Horario}, {bloqueId}, {fecha}, 'PRESENTE', {DateTimeOffset.UtcNow})
+                    """);
+                AsignacionHorario asignacion = await segunda.Asignaciones.SingleAsync(a => a.EstudianteId == e.Estudiante && a.HorarioId == e.Horario);
+                asignacion.Cerrar(alta.AddSeconds(1));
+                Task cerrar = EnConexionVigiladaAsync(segunda, async () =>
+                {
+                    await new AsignacionRepository(segunda).GuardarCambiosAsync(CancellationToken.None);
+                    return true;
+                });
+                await EsperarBloqueoAsync(segunda, cerrar);
+                await transaccion.CommitAsync();
+                await Assert.ThrowsAsync<ResourceConflictException>(() => cerrar);
+                await using var lectura = new TimeblockDbContext(Opciones());
+                Assert.Single(await lectura.Asistencias.Where(a => a.HorarioId == e.Horario).ToListAsync());
+                Assert.Null((await lectura.Asignaciones.SingleAsync(a => a.EstudianteId == e.Estudiante && a.HorarioId == e.Horario)).FechaFinAsignacion);
+            }
+        }
+        finally
+        {
+            await LimpiarDatosAsistenciaAsync(e, asignatura, bloqueId, aulaId);
+            await LimpiarAsync(e);
+        }
+    }
+
+    private static async Task LimpiarDatosAsistenciaAsync(Escenario e, Guid asignatura, Guid bloqueId, Guid aulaId)
+    {
+        await using var limpieza = new TimeblockDbContext(Opciones());
+        await limpieza.Asistencias.Where(a => a.HorarioId == e.Horario).ExecuteDeleteAsync();
+        await limpieza.BloquesEnHorario.Where(b => b.HorarioId == e.Horario).ExecuteDeleteAsync();
+        await limpieza.BloquesProgramas.Where(b => b.BloqueId == bloqueId).ExecuteDeleteAsync();
+        await limpieza.Bloques.Where(b => b.Id == bloqueId).ExecuteDeleteAsync();
+        await limpieza.ProgramasAsignaturas.Where(a => a.ProgramaId == e.Programa && a.AsignaturaId == asignatura).ExecuteDeleteAsync();
+        await limpieza.Asignaturas.Where(a => a.Id == asignatura).ExecuteDeleteAsync();
+        await limpieza.Aulas.Where(a => a.IdAula == aulaId).ExecuteDeleteAsync();
+    }
+
+    private static async Task CrearImparticionesAsync(Escenario e, Guid asignaturaId, Guid bloqueId, Guid aulaId, DateOnly fecha)
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        var programa = await db.Programas.Include(p => p.Asignaturas).SingleAsync(p => p.Id == e.Programa);
+        db.Asignaturas.Add(Asignatura.Crear(asignaturaId, $"Asistencia-{asignaturaId:N}"));
+        programa.AsociarAsignatura(asignaturaId);
+        db.Aulas.Add(new AulaRecord { IdAula = aulaId, Edificio = "Asistencia", Capacidad = 30 });
+        await db.SaveChangesAsync();
+        var bloque = BloqueContenido.Crear(bloqueId, $"Asistencia-{bloqueId:N}", TipoActividad.Teoria,
+            NivelComplejidad.Medio, asignaturaId, e.Coordinador);
+        bloque.AsociarPrograma(programa);
+        db.Bloques.Add(bloque);
+        await db.SaveChangesAsync();
+        await db.Horarios.Where(h => h.Id == e.Horario).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Generado));
+        db.ChangeTracker.Clear();
+        Horario horario = await db.Horarios.Include(h => h.Bloques).SingleAsync(h => h.Id == e.Horario);
+        horario.AgregarBloque(bloque, fecha, new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(9, 0), aulaId));
+        horario.AgregarBloque(bloque, fecha.AddDays(7), new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(9, 0), aulaId));
+        await db.SaveChangesAsync();
+        await db.Horarios.Where(h => h.Id == e.Horario).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Aprobado));
+    }
+
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(10);
 
     private static string Conexion =>
