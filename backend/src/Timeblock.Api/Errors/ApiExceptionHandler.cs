@@ -37,6 +37,9 @@ internal sealed class ApiExceptionHandler(
             ResourceConflictException =>
                 (StatusCodes.Status409Conflict, exception.Message),
 
+            ProblemaRevisionException =>
+                (StatusCodes.Status409Conflict, exception.Message),
+
             ProblemaGeneracionException { Tipo: TipoProblemaGeneracion.BusquedaInterrumpida } =>
                 (StatusCodes.Status503ServiceUnavailable, exception.Message),
 
@@ -81,6 +84,11 @@ internal sealed class ApiExceptionHandler(
         if (exception is ValidacionCamposException campos)
         {
             problema.Extensions["errors"] = campos.Errores;
+        }
+
+        if (exception is ProblemaRevisionException revision)
+        {
+            problema.Type = ErroresHttp.TipoDe(revision.Tipo);
         }
 
         if (exception is ProblemaGeneracionException generacion)

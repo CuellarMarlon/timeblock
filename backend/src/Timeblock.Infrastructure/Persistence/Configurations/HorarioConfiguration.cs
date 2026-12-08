@@ -72,8 +72,18 @@ public sealed class HorarioConfiguration : IEntityTypeConfiguration<Horario>
         builder.Property(h => h.CoberturaSolicitada)
             .HasColumnName("coberturaAsignatura")
             .HasColumnType("numeric");
-        builder.Property<Guid?>("idRevisionOrigen")
+        builder.Property(horario => horario.RevisionOrigenId)
             .HasColumnName("idRevisionOrigen");
+        builder.HasOne<Revision>()
+            .WithMany()
+            .HasForeignKey(horario => horario.RevisionOrigenId)
+            .HasConstraintName("FK_HORARIO_REVISION_idRevisionOrigen")
+            .OnDelete(DeleteBehavior.Restrict);
+        // Cada revisión origina como máximo un horario nuevo.
+        builder.HasIndex(horario => horario.RevisionOrigenId)
+            .IsUnique()
+            .HasFilter("\"idRevisionOrigen\" IS NOT NULL")
+            .HasDatabaseName("UX_HORARIO_RevisionOrigen");
 
         builder.HasOne<ProgramaAcademico>()
             .WithMany()

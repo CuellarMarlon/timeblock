@@ -14,7 +14,8 @@ public sealed class Horario
         string periodoAcademico,
         Guid programaId,
         Guid coordinadorId,
-        DateOnly fechaInicioAutorizacion)
+        DateOnly fechaInicioAutorizacion,
+        Guid? revisionOrigenId = null)
     {
         Id = Guard.IdValido(id, "horarioId");
         FechaCreacion = PrecisionTemporal.EnMicrosegundosUtc(fechaCreacion);
@@ -23,6 +24,7 @@ public sealed class Horario
         CoordinadorId = Guard.IdValido(coordinadorId, "coordinadorId");
         FechaInicioAutorizacion = fechaInicioAutorizacion;
         Estado = EstadoHorario.Generado;
+        RevisionOrigenId = revisionOrigenId;
     }
 
     public Guid Id { get; }
@@ -61,6 +63,12 @@ public sealed class Horario
         Estado = EstadoHorario.EnRevision;
     }
 
+    /// <summary>
+    /// Revisión que pidió generar este horario como sustituto de otro (RF20). Cada
+    /// revisión origina como máximo un horario.
+    /// </summary>
+    public Guid? RevisionOrigenId { get; }
+
     public string PeriodoAcademico { get; private set; }
 
     public Guid ProgramaId { get; }
@@ -76,6 +84,27 @@ public sealed class Horario
     public decimal? ProporcionPractica { get; private set; }
     public decimal? ProporcionLaboratorio { get; private set; }
     public decimal? CoberturaSolicitada { get; private set; }
+
+    /// <summary>La revisión aprobó el horario: <c>EN_REVISION</c> → <c>APROBADO</c>.</summary>
+    public void Aprobar() => Transicionar(EstadoHorario.EnRevision, EstadoHorario.Aprobado);
+
+    /// <summary>La revisión pidió otra generación: <c>EN_REVISION</c> → <c>REQUIERE_REGENERACION</c>.</summary>
+    public void SolicitarRegeneracion() => Transicionar(EstadoHorario.EnRevision, EstadoHorario.RequiereRegeneracion);
+
+    /// <summary>
+    /// Se generó el sustituto: <c>REQUIERE_REGENERACION</c> → <c>RECHAZADO</c>. Solo
+    /// debe invocarse cuando el sustituto se generó correctamente.
+    /// </summary>
+    public void Rechazar() => Transicionar(EstadoHorario.RequiereRegeneracion, EstadoHorario.Rechazado);
+
+    private void Transicionar(EstadoHorario desde, EstadoHorario hacia)
+    {
+        if (Estado != desde)
+            throw new DomainException(
+                $"El horario no puede pasar a {hacia}: debe estar en {desde} y está en {Estado}.",
+                TipoErrorDominio.Conflicto);
+        Estado = hacia;
+    }
 
     public void FijarParametrosGeneracion(ParametrosGeneracion parametros)
     {
@@ -164,7 +193,8 @@ public sealed class Horario
         string periodoAcademico,
         Guid programaId,
         Guid coordinadorId,
-        AutorizacionCoordinador autorizacion)
+        AutorizacionCoordinador autorizacion,
+        Guid? revisionOrigenId = null)
     {
         ArgumentNullException.ThrowIfNull(autorizacion);
 
@@ -195,17 +225,19 @@ public sealed class Horario
             periodoAcademico,
             programaId,
             coordinadorId,
-            autorizacion.FechaInicio);
+            autorizacion.FechaInicio,
+            revisionOrigenId);
     }
 
     /// <summary>Crea un horario semestral con fechas exactas y sus criterios.</summary>
     public static Horario CrearGenerado(
         Guid id, DateTimeOffset fechaCreacion, PeriodoAcademico periodo,
         Guid programaId, Guid coordinadorId, AutorizacionCoordinador autorizacion,
-        ParametrosGeneracion parametros)
+        ParametrosGeneracion parametros, Guid? revisionOrigenId = null)
     {
         ArgumentNullException.ThrowIfNull(periodo);
-        Horario horario = Crear(id, fechaCreacion, periodo.ToString(), programaId, coordinadorId, autorizacion);
+        if (revisionOrigenId == Guid.Empty) throw new DomainException("La revisión de origen no es válida.");
+        Horario horario = Crear(id, fechaCreacion, periodo.ToString(), programaId, coordinadorId, autorizacion, revisionOrigenId);
         horario.FijarParametrosGeneracion(parametros);
         return horario;
     }

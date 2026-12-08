@@ -111,7 +111,8 @@ public sealed record HorarioResponse(
     int CantTotalBloques,
     ParametrosResponse? Parametros,
     ResumenResponse? Resumen,
-    IReadOnlyList<BloqueEnHorarioResponse> Bloques)
+    IReadOnlyList<BloqueEnHorarioResponse> Bloques,
+    Guid? RevisionOrigenId = null)
 {
     public static HorarioResponse FromDetalle(HorarioDetalle detalle)
     {
@@ -161,7 +162,8 @@ public sealed record HorarioResponse(
                     item.Asociacion.PeriodoImp,
                     item.Asociacion.AulaId,
                     item.Bloque.Activo))
-                .ToArray());
+                .ToArray(),
+            horario.RevisionOrigenId);
     }
 
     private static int Porcentaje(decimal fraccion) => (int)decimal.Round(fraccion * 100m, MidpointRounding.AwayFromZero);
