@@ -152,6 +152,8 @@ public sealed class AsignacionesIntegrationTests
     {
         await using var limpieza = new TimeblockDbContext(Opciones());
         await limpieza.Asistencias.Where(a => a.HorarioId == e.Horario).ExecuteDeleteAsync();
+        await limpieza.Horarios.Where(h => h.Id == e.Horario)
+            .ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Generado));
         await limpieza.BloquesEnHorario.Where(b => b.HorarioId == e.Horario).ExecuteDeleteAsync();
         await limpieza.BloquesProgramas.Where(b => b.BloqueId == bloqueId).ExecuteDeleteAsync();
         await limpieza.Bloques.Where(b => b.Id == bloqueId).ExecuteDeleteAsync();
