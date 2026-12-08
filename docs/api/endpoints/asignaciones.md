@@ -83,7 +83,7 @@ Todas las rutas exigen sesión (`401`), como se define en [identidad y permisos]
 ## Reglas y validaciones
 
 - El horario y el coordinador deben existir (`404`). El coordinador debe tener hoy una autorización vigente para el programa del horario, con cualquier permiso (`403`).
-- Solo se asignan horarios `APROBADO` (`409`). El ciclo que lleva a ese estado llega con M6-13 y M6-14.
+- Solo se asignan horarios `APROBADO` (`409`). Un horario llega a ese estado tras la validación del coordinador (M6-13) y la revisión aprobada del jefe de departamento (M6-14).
 - `estudiantesIds` debe contener al menos un UUID válido (`400`). Los repetidos se tratan una vez y el resultado conserva el orden recibido.
 - Cada estudiante se asigna por separado. Se rechaza, con su motivo, si no existe, si no está matriculado en el programa del horario o si ya tiene una asignación vigente que se solape:
   - **al mismo horario:** se rechaza por repetida;
