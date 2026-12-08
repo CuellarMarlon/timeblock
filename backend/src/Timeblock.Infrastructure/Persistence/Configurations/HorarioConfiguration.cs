@@ -104,14 +104,26 @@ public sealed class HorarioConfiguration : IEntityTypeConfiguration<Horario>
     private static string EstadoHorarioToDatabase(EstadoHorario estado) => estado switch
     {
         EstadoHorario.Generado => "GENERADO",
+        EstadoHorario.PendienteValidacion => "PENDIENTE_VALIDACION",
+        EstadoHorario.Validado => "VALIDADO",
+        EstadoHorario.EnRevision => "EN_REVISION",
         EstadoHorario.Aprobado => "APROBADO",
-        _ => throw new ArgumentOutOfRangeException(nameof(estado)),
+        EstadoHorario.RequiereRegeneracion => "REQUIERE_REGENERACION",
+        EstadoHorario.Rechazado => "RECHAZADO",
+        EstadoHorario.Cancelado => "CANCELADO",
+        _ => throw new ArgumentOutOfRangeException(nameof(estado))
     };
 
     private static EstadoHorario EstadoHorarioFromDatabase(string valor) => valor switch
     {
         "GENERADO" => EstadoHorario.Generado,
+        "PENDIENTE_VALIDACION" => EstadoHorario.PendienteValidacion,
+        "VALIDADO" => EstadoHorario.Validado,
+        "EN_REVISION" => EstadoHorario.EnRevision,
         "APROBADO" => EstadoHorario.Aprobado,
-        _ => throw new ArgumentOutOfRangeException(nameof(valor)),
+        "REQUIERE_REGENERACION" => EstadoHorario.RequiereRegeneracion,
+        "RECHAZADO" => EstadoHorario.Rechazado,
+        "CANCELADO" => EstadoHorario.Cancelado,
+        _ => throw new ArgumentOutOfRangeException(nameof(valor))
     };
 }

@@ -438,7 +438,8 @@ public sealed class HorarioRepositoryIntegrationTests
         Assert.Equal(3, creado.CantTotalBloques);
         Assert.Equal(3, creado.Bloques.Count);
 
-        creado.Horario.FijarParametrosGeneracion(new ParametrosGeneracion(
+        Horario seguimiento = await db.Horarios.SingleAsync(h => h.Id == creado.Horario.Id);
+        seguimiento.FijarParametrosGeneracion(new ParametrosGeneracion(
             3, .5m, .5m, 0m, .8m, NivelComplejidad.Medio));
         await db.SaveChangesAsync();
 
@@ -619,6 +620,34 @@ public sealed class HorarioRepositoryIntegrationTests
     }
 
     [PostgreSqlFact]
+    public async Task ReemplazarProgramacion_ConVersionDesactualizada_RechazaSinSobrescribir()
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        await db.Database.MigrateAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        Escenario e = await CrearEscenarioAsync(db);
+        Guid aula = await SembrarAulaAsync(db);
+        var repo = new HorarioRepository(db);
+        var periodo = new PeriodoAcademico(new DateOnly(2031, 3, 1), new DateOnly(2031, 3, 31));
+        var parametros = new ParametrosGeneracion(1, 1m, 0m, 0m, 0m, NivelComplejidad.Medio);
+        HorarioDetalle creado = await Servicio(db).CrearAsync(
+            Comando(e, periodo.ToString(), new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+        db.ChangeTracker.Clear();
+        Horario primeraLectura = (await repo.ObtenerAsync(creado.Horario.Id, CancellationToken.None))!;
+        Horario segundaLectura = (await repo.ObtenerAsync(creado.Horario.Id, CancellationToken.None))!;
+        var primera = new ClaseProgramada(e.Teoria, Fecha1, new TimeOnly(8, 0), new TimeOnly(9, 30), aula);
+        var segunda = new ClaseProgramada(e.Teoria, Fecha2, new TimeOnly(8, 0), new TimeOnly(9, 30), aula);
+
+        await repo.ReemplazarProgramacionAsync(primeraLectura, periodo, parametros, [primera], CancellationToken.None);
+        db.ChangeTracker.Clear();
+        await Assert.ThrowsAsync<ResourceConflictException>(() =>
+            repo.ReemplazarProgramacionAsync(segundaLectura, periodo, parametros, [segunda], CancellationToken.None));
+        Horario conservado = (await repo.ObtenerAsync(creado.Horario.Id, CancellationToken.None))!;
+        Assert.Equal(Fecha1, Assert.Single(conservado.Bloques).Fecha);
+        await transaction.RollbackAsync();
+    }
+
+    [PostgreSqlFact]
     public async Task ReemplazarProgramacion_SustituyeImparticionesYCriteriosEnUnaTransaccion()
     {
         await using var db = new TimeblockDbContext(Opciones());
@@ -634,7 +663,7 @@ public sealed class HorarioRepositoryIntegrationTests
             Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
         db.ChangeTracker.Clear();
 
-        await repositorio.ReemplazarProgramacionAsync(horario.Horario.Id, periodo, parametros,
+        await repositorio.ReemplazarProgramacionAsync(horario.Horario, periodo, parametros,
         [
             new ClaseProgramada(e.Teoria, Fecha1, new TimeOnly(8, 0), new TimeOnly(9, 30), aula),
             new ClaseProgramada(e.Teoria, Fecha2, new TimeOnly(8, 0), new TimeOnly(9, 30), aula),
@@ -670,7 +699,7 @@ public sealed class HorarioRepositoryIntegrationTests
         await tx_savepoint(db, transaction);
 
         await Assert.ThrowsAsync<ResourceConflictException>(() =>
-            repositorio.ReemplazarProgramacionAsync(uno.Horario.Id, periodo, parametros, [clase], CancellationToken.None));
+            repositorio.ReemplazarProgramacionAsync(uno.Horario, periodo, parametros, [clase], CancellationToken.None));
         await transaction.RollbackToSavepointAsync("antes_reemplazo");
         db.ChangeTracker.Clear();
 

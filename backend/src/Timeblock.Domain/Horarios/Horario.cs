@@ -29,7 +29,37 @@ public sealed class Horario
 
     public DateTimeOffset FechaCreacion { get; }
 
-    public EstadoHorario Estado { get; }
+    public EstadoHorario Estado { get; private set; }
+
+    public void EnviarAValidacion()
+    {
+        if (Estado != EstadoHorario.Generado)
+            throw new DomainException("Solo se puede enviar a validación un horario generado.", TipoErrorDominio.Conflicto);
+        if (_bloques.Count == 0 || _bloques.Any(b => !b.EstaCompleta))
+            throw new DomainException("El horario debe tener imparticiones completas antes de enviarse a validar.", TipoErrorDominio.Conflicto);
+        Estado = EstadoHorario.PendienteValidacion;
+    }
+
+    public void DevolverParaCorreccion()
+    {
+        if (Estado != EstadoHorario.PendienteValidacion)
+            throw new DomainException("Solo se puede devolver un horario pendiente de validación.", TipoErrorDominio.Conflicto);
+        Estado = EstadoHorario.Generado;
+    }
+
+    public void Cancelar()
+    {
+        if (Estado is not (EstadoHorario.Generado or EstadoHorario.PendienteValidacion))
+            throw new DomainException("Solo se puede cancelar un horario generado o pendiente de validación.", TipoErrorDominio.Conflicto);
+        Estado = EstadoHorario.Cancelado;
+    }
+
+    public void ValidarYEnviarARevision()
+    {
+        if (Estado != EstadoHorario.PendienteValidacion)
+            throw new DomainException("Solo se puede validar un horario pendiente de validación.", TipoErrorDominio.Conflicto);
+        Estado = EstadoHorario.EnRevision;
+    }
 
     public string PeriodoAcademico { get; private set; }
 
@@ -50,6 +80,8 @@ public sealed class Horario
     public void FijarParametrosGeneracion(ParametrosGeneracion parametros)
     {
         ArgumentNullException.ThrowIfNull(parametros);
+        if (Estado != EstadoHorario.Generado)
+            throw new DomainException("Solo pueden modificarse los criterios de un horario generado.", TipoErrorDominio.Conflicto);
         var periodo = global::Timeblock.Domain.Horarios.PeriodoAcademico.Parse(PeriodoAcademico);
         if (_bloques.Any(b => !periodo.Contiene(b.Fecha)))
             throw new DomainException("Hay imparticiones fuera del período académico.");
@@ -108,6 +140,23 @@ public sealed class Horario
 
     public IReadOnlyCollection<BloqueEnHorario> Bloques =>
         _bloques.AsReadOnly();
+
+    /// <summary>Compara los datos que deben permanecer iguales entre validación y guardado.</summary>
+    public bool TieneMismaProgramacion(Horario otro)
+    {
+        ArgumentNullException.ThrowIfNull(otro);
+        return Id == otro.Id && Estado == otro.Estado && PeriodoAcademico == otro.PeriodoAcademico &&
+            ProgramaId == otro.ProgramaId && CoordinadorId == otro.CoordinadorId &&
+            FechaInicioAutorizacion == otro.FechaInicioAutorizacion &&
+            CantidadImparticionesSolicitada == otro.CantidadImparticionesSolicitada &&
+            ComplejidadSolicitada == otro.ComplejidadSolicitada &&
+            ProporcionTeoria == otro.ProporcionTeoria && ProporcionPractica == otro.ProporcionPractica &&
+            ProporcionLaboratorio == otro.ProporcionLaboratorio && CoberturaSolicitada == otro.CoberturaSolicitada &&
+            _bloques.OrderBy(b => b.Fecha).ThenBy(b => b.BloqueId)
+                .Select(b => (b.BloqueId, b.Fecha, b.HoraInicio, b.HoraFin, b.PeriodoImp, b.AulaId))
+                .SequenceEqual(otro._bloques.OrderBy(b => b.Fecha).ThenBy(b => b.BloqueId)
+                    .Select(b => (b.BloqueId, b.Fecha, b.HoraInicio, b.HoraFin, b.PeriodoImp, b.AulaId)));
+    }
 
     public static Horario Crear(
         Guid id,
@@ -173,6 +222,8 @@ public sealed class Horario
         ProgramacionImparticion? programacion = null)
     {
         ArgumentNullException.ThrowIfNull(bloque);
+        if (Estado != EstadoHorario.Generado)
+            throw new DomainException("Solo puede modificarse un horario generado.", TipoErrorDominio.Conflicto);
 
         if (CantidadImparticionesSolicitada.HasValue && !global::Timeblock.Domain.Horarios.PeriodoAcademico.Parse(PeriodoAcademico).Contiene(fecha))
             throw new DomainException("La fecha de la impartición está fuera del período académico.");

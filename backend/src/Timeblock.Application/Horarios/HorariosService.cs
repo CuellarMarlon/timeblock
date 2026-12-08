@@ -82,7 +82,7 @@ public sealed class HorariosService(
         Resultado resultado = await BuscarAsync(datos, candidatos, horario.Id, ct);
 
         await horarios.ReemplazarProgramacionAsync(
-            horario.Id, resultado.Periodo, resultado.Parametros,
+            horario, resultado.Periodo, resultado.Parametros,
             resultado.Clases.Select(c => new ClaseProgramada(bloques[c.BloqueId], c.Fecha, c.HoraInicio, c.HoraFin, c.AulaId)).ToList(),
             ct);
 
@@ -157,7 +157,7 @@ public sealed class HorariosService(
                 problemas.GroupBy(p => p.Campo).ToDictionary(g => g.Key, g => g.Select(p => p.Mensaje).Distinct().ToArray()));
         }
 
-        await horarios.ReemplazarProgramacionAsync(horario.Id, periodo, parametros, clases, ct);
+        await horarios.ReemplazarProgramacionAsync(horario, periodo, parametros, clases, ct);
         Horario actualizado = await horarios.ObtenerAsync(horario.Id, ct)
             ?? throw new ResourceNotFoundException($"No existe el horario '{command.HorarioId}'.");
         return Detalle(actualizado, bloques);

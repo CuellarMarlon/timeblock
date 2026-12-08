@@ -109,12 +109,14 @@ public sealed class HorarioRepository(TimeblockDbContext db) : IHorarioRepositor
     /// conserva su programación anterior.
     /// </summary>
     public async Task ReemplazarProgramacionAsync(
-        Guid horarioId,
+        Horario versionEsperada,
         PeriodoAcademico periodo,
         ParametrosGeneracion parametros,
         IReadOnlyList<ClaseProgramada> clases,
         CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(versionEsperada);
+        Guid horarioId = versionEsperada.Id;
         // Si el llamador ya abrió una transacción (por ejemplo, otra operación del
         // mismo caso de uso), se participa en ella en lugar de abrir otra.
         await using var propia = db.Database.CurrentTransaction is null
@@ -125,6 +127,12 @@ public sealed class HorarioRepository(TimeblockDbContext db) : IHorarioRepositor
             // Serializa regeneraciones y correcciones simultáneas del mismo horario.
             await db.Database.ExecuteSqlAsync(
                 $"SELECT 1 FROM \"HORARIO\" WHERE \"idHorario\" = {horarioId} FOR UPDATE", ct);
+
+            Horario actual = await db.Horarios.AsNoTracking().Include(h => h.Bloques)
+                .SingleOrDefaultAsync(h => h.Id == horarioId, ct)
+                ?? throw new ResourceNotFoundException($"No existe el horario '{horarioId}'.");
+            if (!versionEsperada.TieneMismaProgramacion(actual))
+                throw new ResourceConflictException("El horario cambió durante la operación. Vuelve a cargarlo e inténtalo de nuevo.");
 
             Horario horario = await db.Horarios.SingleOrDefaultAsync(h => h.Id == horarioId, ct)
                 ?? throw new ResourceNotFoundException($"No existe el horario '{horarioId}'.");

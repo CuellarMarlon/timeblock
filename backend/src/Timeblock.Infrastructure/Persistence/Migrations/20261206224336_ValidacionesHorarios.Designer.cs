@@ -12,8 +12,8 @@ using Timeblock.Infrastructure.Persistence;
 namespace Timeblock.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(TimeblockDbContext))]
-    [Migration("20261206012454_AsignacionesHorario")]
-    partial class AsignacionesHorario
+    [Migration("20261206224336_ValidacionesHorarios")]
+    partial class ValidacionesHorarios
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -25,35 +25,6 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
-
-            modelBuilder.Entity("Timeblock.Domain.Asignaciones.AsignacionHorario", b =>
-                {
-                    b.Property<Guid>("EstudianteId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("idEstudiante");
-
-                    b.Property<Guid>("HorarioId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("idHorario");
-
-                    b.Property<DateTimeOffset>("FechaAsignacion")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("fechaAsignacion");
-
-                    b.Property<DateTimeOffset?>("FechaFinAsignacion")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("fechaFinAsignacion");
-
-                    b.HasKey("EstudianteId", "HorarioId", "FechaAsignacion");
-
-                    b.HasIndex("HorarioId")
-                        .HasDatabaseName("IX_HORARIO_ESTUDIANTE_idHorario");
-
-                    b.ToTable("HORARIO_ESTUDIANTE", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_HORARIO_ESTUDIANTE_FinPosterior", "\"fechaFinAsignacion\" IS NULL OR \"fechaFinAsignacion\" >= \"fechaAsignacion\"");
-                        });
-                });
 
             modelBuilder.Entity("Timeblock.Domain.Bloques.BloqueContenido", b =>
                 {
@@ -370,6 +341,46 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Timeblock.Domain.Horarios.ValidacionHorario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idValidacion");
+
+                    b.Property<Guid>("CoordinadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idCoordinadorVal");
+
+                    b.Property<DateOnly>("FechaInicioAutorizacion")
+                        .HasColumnType("date")
+                        .HasColumnName("fechaInicioVal");
+
+                    b.Property<DateTimeOffset>("FechaValidacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fechaValidacion");
+
+                    b.Property<Guid>("HorarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idHorario");
+
+                    b.Property<string>("Observaciones")
+                        .HasColumnType("text")
+                        .HasColumnName("observacionesValidacion");
+
+                    b.Property<Guid>("ProgramaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idPrograma");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HorarioId")
+                        .IsUnique();
+
+                    b.HasIndex("CoordinadorId", "ProgramaId", "FechaInicioAutorizacion");
+
+                    b.ToTable("VALIDACION", (string)null);
+                });
+
             modelBuilder.Entity("Timeblock.Domain.Matriculas.Matricula", b =>
                 {
                     b.Property<Guid>("EstudianteId")
@@ -590,21 +601,6 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                     b.ToTable("PERSONA", (string)null);
                 });
 
-            modelBuilder.Entity("Timeblock.Domain.Asignaciones.AsignacionHorario", b =>
-                {
-                    b.HasOne("Timeblock.Infrastructure.Persistence.EstudiantePerfilRecord", null)
-                        .WithMany()
-                        .HasForeignKey("EstudianteId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Timeblock.Domain.Horarios.Horario", null)
-                        .WithMany()
-                        .HasForeignKey("HorarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Timeblock.Domain.Bloques.BloqueContenido", b =>
                 {
                     b.HasOne("Timeblock.Domain.Catalogo.Asignatura", null)
@@ -689,6 +685,21 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                     b.HasOne("Timeblock.Domain.Catalogo.ProgramaAcademico", null)
                         .WithMany()
                         .HasForeignKey("ProgramaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timeblock.Domain.Personas.AutorizacionCoordinador", null)
+                        .WithMany()
+                        .HasForeignKey("CoordinadorId", "ProgramaId", "FechaInicioAutorizacion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Timeblock.Domain.Horarios.ValidacionHorario", b =>
+                {
+                    b.HasOne("Timeblock.Domain.Horarios.Horario", null)
+                        .WithMany()
+                        .HasForeignKey("HorarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

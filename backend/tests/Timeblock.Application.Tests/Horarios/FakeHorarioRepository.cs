@@ -96,7 +96,7 @@ public sealed class FakeHorarioRepository : IHorarioRepository
     }
 
     public Task ReemplazarProgramacionAsync(
-        Guid horarioId, PeriodoAcademico periodo, ParametrosGeneracion parametros,
+        Horario versionEsperada, PeriodoAcademico periodo, ParametrosGeneracion parametros,
         IReadOnlyList<ClaseProgramada> clases, CancellationToken ct)
     {
         if (ErrorAlGuardar is not null)
@@ -104,7 +104,10 @@ public sealed class FakeHorarioRepository : IHorarioRepository
             throw ErrorAlGuardar;
         }
 
-        Horarios.Single(h => h.Id == horarioId).ReemplazarProgramacion(periodo, parametros, clases);
+        Horario actual = Horarios.Single(h => h.Id == versionEsperada.Id);
+        if (!versionEsperada.TieneMismaProgramacion(actual))
+            throw new Timeblock.Application.Common.Exceptions.ResourceConflictException("El horario cambió durante la operación.");
+        actual.ReemplazarProgramacion(periodo, parametros, clases);
         return Task.CompletedTask;
     }
 
