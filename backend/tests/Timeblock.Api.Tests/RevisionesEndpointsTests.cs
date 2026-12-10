@@ -191,7 +191,9 @@ public sealed class RevisionesEndpointsTests : IClassFixture<TimeblockApiFactory
 
         using HttpResponseMessage respuesta = await Revisar(jefe, horario.Id, new
         {
-            decision = "solicitarNuevaGeneracion", observaciones = "Mucha teoría", criteriosNuevaGeneracion = "Más práctica",
+            decision = "solicitarNuevaGeneracion",
+            observaciones = "Mucha teoría",
+            criteriosNuevaGeneracion = "Más práctica",
         });
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
@@ -241,7 +243,8 @@ public sealed class RevisionesEndpointsTests : IClassFixture<TimeblockApiFactory
         using HttpClient jefe = Cliente(_jefe);
         JsonElement revision = await (await Revisar(jefe, original.Id, new
         {
-            decision = "solicitarNuevaGeneracion", criteriosNuevaGeneracion = "Más práctica",
+            decision = "solicitarNuevaGeneracion",
+            criteriosNuevaGeneracion = "Más práctica",
         })).LeerJsonAsync();
         Guid revisionId = revision.GetProperty("id").GetGuid();
 
@@ -269,7 +272,8 @@ public sealed class RevisionesEndpointsTests : IClassFixture<TimeblockApiFactory
         using HttpClient jefe = Cliente(_jefe);
         Guid revisionId = (await (await Revisar(jefe, original.Id, new
         {
-            decision = "solicitarNuevaGeneracion", criteriosNuevaGeneracion = "x",
+            decision = "solicitarNuevaGeneracion",
+            criteriosNuevaGeneracion = "x",
         })).LeerJsonAsync()).GetProperty("id").GetGuid();
         using HttpClient coordinador = Cliente(_otroCoordinador);
 
@@ -307,7 +311,8 @@ public sealed class RevisionesEndpointsTests : IClassFixture<TimeblockApiFactory
         using HttpClient jefe = Cliente(_jefe);
         Guid revisionId = (await (await Revisar(jefe, original.Id, new
         {
-            decision = "solicitarNuevaGeneracion", criteriosNuevaGeneracion = "x",
+            decision = "solicitarNuevaGeneracion",
+            criteriosNuevaGeneracion = "x",
         })).LeerJsonAsync()).GetProperty("id").GetGuid();
         using HttpClient coordinador = Cliente(_otroCoordinador);
         Assert.Equal(HttpStatusCode.Created, (await Sustituir(coordinador, revisionId, Generacion(_otroCoordinador, 6, 0))).StatusCode);
@@ -337,7 +342,8 @@ public sealed class RevisionesEndpointsTests : IClassFixture<TimeblockApiFactory
         using HttpClient jefeCompleto = Cliente(_jefe);
         Guid revisionId = (await (await Revisar(jefeCompleto, original.Id, new
         {
-            decision = "solicitarNuevaGeneracion", criteriosNuevaGeneracion = "x",
+            decision = "solicitarNuevaGeneracion",
+            criteriosNuevaGeneracion = "x",
         })).LeerJsonAsync()).GetProperty("id").GetGuid();
         using HttpClient jefe = ClienteConRoles(_jefe, "jefeDepartamento");
 
