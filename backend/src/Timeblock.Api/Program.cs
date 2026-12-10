@@ -10,6 +10,7 @@ using Timeblock.Application.Aulas;
 using Timeblock.Application.Catalogo;
 using Timeblock.Application.Bloques;
 using Timeblock.Application.Horarios;
+using Timeblock.Application.Revisiones;
 using Timeblock.Application.Matriculas;
 using Timeblock.Application.Personas;
 using Timeblock.Application.Seguridad;
@@ -47,6 +48,7 @@ builder.Services.AddScoped<IPersonaRepository, PersonaRepository>();
 builder.Services.AddScoped<IPanelCuentasRepository, PersonaRepository>();
 builder.Services.AddScoped<IHorarioRepository, HorarioRepository>();
 builder.Services.AddScoped<IValidacionHorarioRepository, ValidacionHorarioRepository>();
+builder.Services.AddScoped<IRevisionRepository, RevisionRepository>();
 builder.Services.AddScoped<PersonasService>();
 builder.Services.AddScoped<IMatriculaRepository, MatriculaRepository>();
 

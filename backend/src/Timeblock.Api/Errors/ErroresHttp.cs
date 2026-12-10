@@ -35,8 +35,16 @@ public static class ErroresHttp
         _ => "generacion/busqueda-interrumpida",
     };
 
-    public static bool EsTipoDeGeneracion(string? tipo) =>
-        tipo is not null && tipo.StartsWith("generacion/", StringComparison.Ordinal);
+    /// <summary>Valor del campo <c>type</c> de Problem Details para los fallos de la revisión del jefe.</summary>
+    public static string TipoDe(TipoProblemaRevision tipo) => tipo switch
+    {
+        TipoProblemaRevision.SustitutoExistente => "revision/sustituto-existente",
+        _ => "revision/estado-invalido",
+    };
+
+    public static bool EsTipoDeNegocio(string? tipo) =>
+        tipo is not null &&
+        (tipo.StartsWith("generacion/", StringComparison.Ordinal) || tipo.StartsWith("revision/", StringComparison.Ordinal));
 
     public static string? TituloDe(int status) => status switch
     {

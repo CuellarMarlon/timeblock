@@ -74,6 +74,8 @@ export interface Horario {
   parametros?: ParametrosHorario | null;
   resumen?: ResumenHorario | null;
   bloques: BloqueEnHorario[];
+  // Revisión que pidió generar este horario como sustituto de otro; nula en los demás
+  revisionOrigenId?: string | null;
 }
 
 export interface FiltrosHorarios {
