@@ -19,7 +19,7 @@
 
 Reglas de alcance:
 
-- El filtro de alcance se aplica **en la consulta base de horarios**, antes de unir bloques, agrupar, contar, ordenar o paginar. Nunca se recorta el resultado después de agregar.
+- El filtro de alcance se aplica **en la consulta base de cada reporte** (horarios o validaciones), antes de unir, agrupar, contar, ordenar o paginar. Nunca se recorta el resultado después de agregar.
 - Un bloque cuenta si está en un horario de un programa visible, aunque lo haya creado otro coordinador: el alcance se define por el horario, no por el creador del bloque.
 - Con un `programaId` que el coordinador no atiende, la consulta responde `403`.
 - En la comparación, el coordinador debe atender **todos** los programas solicitados; si no, `403`.
@@ -256,7 +256,7 @@ Las respuestas de error siguen Problem Details (`application/problem+json`).
 ## Implementación
 
 - Sin migraciones ni cambios de esquema. Las consultas son de solo lectura (`AsNoTracking`).
-- El alcance se aplica en la consulta base de `HORARIO`; después se unen bloques, se agrupa y se cuenta en la base, y solo se pagina al final.
+- El alcance se aplica en la consulta base: horarios visibles (RF35, RF36 y RF39) o validaciones de los programas que el actor atiende (RF37); después se une, se agrupa y se cuenta en la base, y solo se pagina al final.
 - RF36 y RF39 agregan con `GROUP BY` en la base; RF39 completa el cálculo por horario en memoria a partir de filas ya agregadas, sin cargar cada impartición.
 - Se reutilizan las fórmulas de dominio de #71 (`Distribucion()` y `CumpleComplejidad(...)`), sin duplicar umbrales.
 - No se usa la caché de disponibilidad. Se apoyan en los índices existentes; si una consulta lo exigiera, se valoraría un índice con medición previa.
