@@ -23,7 +23,7 @@ Reglas de alcance:
 - Un bloque cuenta si está en un horario de un programa visible, aunque lo haya creado otro coordinador: el alcance se define por el horario, no por el creador del bloque.
 - Con un `programaId` que el coordinador no atiende, la consulta responde `403`.
 - En la comparación, el coordinador debe atender **todos** los programas solicitados; si no, `403`.
-- Entradas inválidas → `400`; identificadores inexistentes → `404`.
+- Entradas inválidas → `400`. Un identificador inexistente → `404` cuando el actor tiene alcance global; un coordinador recibe `403` si el programa no está entre los que atiende, porque el alcance se comprueba antes que la existencia.
 
 ## Endpoints
 
@@ -248,8 +248,8 @@ Los horarios sin parámetros cuentan en las distribuciones (`imparticiones`, `po
 |---|---|
 | `400` | Falta `programaId`; `programaId`, `asignaturaId`, `coordinadorId` o algún `programaIds` vacío; `estado` o `complejidad` no válidos; `desde` posterior a `hasta`; menos de dos programas o programas repetidos en la comparación; `limite` fuera de `1..100`; paginación fuera de rango. |
 | `401` | Falta una sesión válida. |
-| `403` | Perfil distinto de coordinador o jefe; coordinador que no atiende el programa solicitado; comparación con algún programa que no atiende. |
-| `404` | Programa, asignatura o coordinador inexistente. |
+| `403` | Perfil distinto de coordinador o jefe; coordinador que no atiende el programa solicitado (también si el programa no existe); comparación con algún programa que no atiende. |
+| `404` | Programa, asignatura o coordinador inexistente cuando el actor tiene alcance global. |
 
 Las respuestas de error siguen Problem Details (`application/problem+json`).
 
