@@ -123,7 +123,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Implementar `VALIDACION`, guardar autorización, fecha y observaciones y proteger la comprobación de RII02 ante cambios concurrentes.
 - Implementar envío a validación, devolución a `GENERADO`, cancelación autorizada y transición automática `VALIDADO` → `EN_REVISION`; congelar datos validados y proteger las transiciones ante carreras.
 
-**M6-14 — Revisión del jefe y regeneración vinculada** · RF18–RF20, RF22, RI17–RI18; depende de M6-09 y M6-13.
+**M6-14 — Revisión del jefe y regeneración vinculada** · RF18–RF20, RF22, RI17–RI18; depende de M6-09 y M6-13. **Implementado** (contrato en [Revisión del jefe y regeneración vinculada](../api/endpoints/revisiones.md)); se integra con el estado `EN_REVISION` que produce M6-13.
 
 - Crear `REVISION`; registrar jefe, decisión, observaciones y criterios en texto. Aprobar o solicitar nueva generación según #71.
 - Vincular un único sustituto a cada revisión, conservar el original y cambiarlo a `RECHAZADO` solo si se genera el sustituto. Probar fallos, concurrencia y acceso de jefes.

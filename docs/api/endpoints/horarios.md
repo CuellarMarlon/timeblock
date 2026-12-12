@@ -32,6 +32,7 @@ Respuesta de consulta:
   "fechaInicioAutorizacion": "2026-09-07",
   "fechaCreacion": "2026-10-12T14:30:00Z",
   "estado": "generado",
+  "revisionOrigenId": null,
   "cantTotalBloques": 10,
   "parametros": {
     "cantidadImparticiones": 10,
@@ -72,6 +73,8 @@ Respuesta de consulta:
 - Una impartición ocupa el intervalo semiabierto `[horaInicio, horaFin)` de su fecha. No puede solaparse con otra impartición de la misma aula y fecha, de este u otro horario (RF17, RII04), ni con otra del mismo horario aunque use otra aula. Los intervalos contiguos, en los que una termina cuando empieza la otra, sí se permiten.
 - `cantTotalBloques` representa imparticiones: si un mismo bloque aparece en varias fechas, cada aparición cuenta. En un horario generado es la cantidad solicitada y persistida.
 - `parametros` contiene la cantidad solicitada, proporciones y cobertura (porcentajes enteros) y el nivel de complejidad; es `null` en horarios sin criterios de generación. `resumen` se calcula de las imparticiones; su `cobertura` es siempre `null` en consultas porque la lista de candidatos no se conserva.
+- `estado` usa los valores del diseño en camelCase: `generado`, `pendienteValidacion`, `validado`, `enRevision`, `aprobado`, `requiereRegeneracion`, `rechazado` y `cancelado`. Los cambios de estado de la revisión están en [Revisión del jefe y regeneración vinculada](revisiones.md).
+- `revisionOrigenId` es la revisión que pidió generar este horario como sustituto de otro; es `null` en los demás.
 - `bloqueActivo` muestra el estado actual del bloque sin eliminarlo de horarios anteriores.
 - La fecha de creación la determina el servidor en UTC. El estado lo establece el servidor como `GENERADO`.
 - La creación de un horario con todas sus imparticiones y su regeneración son atómicas.

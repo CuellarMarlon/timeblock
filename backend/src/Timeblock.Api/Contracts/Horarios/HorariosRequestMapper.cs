@@ -43,7 +43,7 @@ public static class HorariosRequestMapper
     }
 
     /// <summary>Los textos de día y hora mal formados se informan como errores de campo (400).</summary>
-    private static DatosGeneracionCommand ToDatos(DatosGeneracionRequest request)
+    public static DatosGeneracionCommand ToDatos(DatosGeneracionRequest request)
     {
         var errores = new Dictionary<string, string[]>();
         var franjas = new List<FranjaCommand>();

@@ -26,33 +26,49 @@ public sealed class HorariosService(
     public async Task<HorarioDetalle> GenerarAsync(GenerarHorarioCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        ValidarId(command.ProgramaId, "programaId");
         DatosGeneracionCommand datos = command.Datos ?? throw new InvalidRequestException("El cuerpo de la solicitud es obligatorio.");
+
+        HorarioDetalle generado = await PrepararGeneracionAsync(command.ProgramaId, datos, revisionOrigenId: null, ct);
+        await horarios.AgregarAsync(generado.Horario, ct);
+        return generado;
+    }
+
+    /// <summary>
+    /// Valida los datos y los permisos del coordinador, busca la programación y arma el
+    /// horario <c>GENERADO</c> <b>sin guardarlo</b>. Lo usan la generación normal y la
+    /// del sustituto de una revisión (<paramref name="revisionOrigenId"/>), que lo
+    /// guarda junto con el cambio de estado del original.
+    /// </summary>
+    public async Task<HorarioDetalle> PrepararGeneracionAsync(
+        Guid programaId, DatosGeneracionCommand datos, Guid? revisionOrigenId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(datos);
+        ValidarId(programaId, "programaId");
         ValidarDatos(datos);
 
-        if (!await horarios.ExisteProgramaAsync(command.ProgramaId, ct))
-            throw new ResourceNotFoundException($"No existe el programa '{command.ProgramaId}'.");
+        if (!await horarios.ExisteProgramaAsync(programaId, ct))
+            throw new ResourceNotFoundException($"No existe el programa '{programaId}'.");
         if (!await horarios.ExisteCoordinadorAsync(datos.CoordinadorId, ct))
             throw new ResourceNotFoundException($"No existe el coordinador '{datos.CoordinadorId}'.");
 
         DateTimeOffset ahora = reloj.GetUtcNow();
         AutorizacionCoordinador autorizacion = await ResolverAutorizacionAsync(
-            datos.CoordinadorId, command.ProgramaId, DateOnly.FromDateTime(ahora.UtcDateTime), ct);
+            datos.CoordinadorId, programaId, DateOnly.FromDateTime(ahora.UtcDateTime), ct);
 
         Dictionary<Guid, BloqueContenido> bloques = await ObtenerBloquesPorIdAsync(datos.BloqueIds.ToArray(), ct);
-        List<BloqueContenido> candidatos = ComprobarCandidatos(datos.BloqueIds, bloques, command.ProgramaId);
+        List<BloqueContenido> candidatos = ComprobarCandidatos(datos.BloqueIds, bloques, programaId);
 
         Resultado resultado = await BuscarAsync(datos, candidatos, excluirHorarioId: null, ct);
 
         Horario horario = Horario.CrearGenerado(
-            Guid.NewGuid(), ahora, resultado.Periodo, command.ProgramaId, datos.CoordinadorId, autorizacion, resultado.Parametros);
+            Guid.NewGuid(), ahora, resultado.Periodo, programaId, datos.CoordinadorId, autorizacion,
+            resultado.Parametros, revisionOrigenId);
         foreach (ClaseGenerada clase in resultado.Clases)
         {
             horario.AgregarBloque(bloques[clase.BloqueId], clase.Fecha,
                 new ProgramacionImparticion(clase.HoraInicio, clase.HoraFin, clase.AulaId));
         }
 
-        await horarios.AgregarAsync(horario, ct);
         return Detalle(horario, bloques, Cobertura(candidatos, resultado.Parametros, resultado.Clases), resultado.Optimo);
     }
 
