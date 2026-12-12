@@ -36,7 +36,8 @@ public sealed class AsignacionesIntegrationTests
         Guid Horario,
         Guid OtroHorario,
         Guid HorarioOtroPeriodo,
-        Guid HorarioGenerado);
+        Guid HorarioGenerado,
+        Guid Jefe);
 
     [PostgreSqlFact]
     public async Task AsignarCerrarYListar_SeGuardaConElHistorial()
@@ -440,6 +441,11 @@ public sealed class AsignacionesIntegrationTests
             Persona.Crear(coordinador, $"Coordinador asignaciones {sufijo}", new PerfilCoordinador("Asignaciones")));
         db.Personas.Add(filasCoordinador.Persona);
         db.Coordinadores.Add(filasCoordinador.Coordinador!);
+        Guid jefe = Guid.NewGuid();
+        PersonaPersistenceRows filasJefe = PersonaPersistenceMapper.ToRows(
+            Persona.Crear(jefe, $"Jefe asignaciones {sufijo}", new PerfilJefeDepartamento()));
+        db.Personas.Add(filasJefe.Persona);
+        db.JefesDepartamento.Add(filasJefe.JefeDepartamento!);
 
         var programa = Domain.Catalogo.ProgramaAcademico.Crear(Guid.NewGuid(), $"Asignaciones {sufijo}", "Plan 2026");
         db.Programas.Add(programa);
@@ -468,27 +474,48 @@ public sealed class AsignacionesIntegrationTests
         db.Horarios.AddRange(horarios);
         await db.SaveChangesAsync();
 
+        // Solo se llega a APROBADO con la revisión del jefe (M6-14). La llegada a
+        // EN_REVISION se toma como atajo: la validación se prueba en M6-13.
         Guid[] aprobados = horarios.Take(3).Select(h => h.Id).ToArray();
         await db.Database.ExecuteSqlAsync(
-            $"""UPDATE "HORARIO" SET "estadoHorario" = 'APROBADO' WHERE "idHorario" = ANY({aprobados})""");
+            $"""UPDATE "HORARIO" SET "estadoHorario" = 'EN_REVISION' WHERE "idHorario" = ANY({aprobados})""");
+        db.ChangeTracker.Clear();
+        var revisiones = new RevisionRepository(db);
+        foreach (Guid horario in aprobados)
+        {
+            await revisiones.RegistrarAsync(
+                Revision.Crear(Guid.NewGuid(), horario, jefe, DateTimeOffset.UtcNow, DecisionRevision.Aprobado, null, null),
+                CancellationToken.None);
+        }
 
         return new Escenario(
             coordinador, programa.Id, estudiantes[0], estudiantes[1],
-            horarios[0].Id, horarios[1].Id, horarios[2].Id, horarios[3].Id);
+            horarios[0].Id, horarios[1].Id, horarios[2].Id, horarios[3].Id, jefe);
     }
 
     private static async Task LimpiarAsync(Escenario e)
     {
         await using var db = new TimeblockDbContext(Opciones());
         Guid[] estudiantes = [e.Estudiante, e.OtroEstudiante];
-        Guid[] personas = [e.Estudiante, e.OtroEstudiante, e.Coordinador];
+        Guid[] personas = [e.Estudiante, e.OtroEstudiante, e.Coordinador, e.Jefe];
 
         await db.Asignaciones.Where(a => estudiantes.Contains(a.EstudianteId)).ExecuteDeleteAsync();
+        // Las revisiones son inmutables: la limpieza apaga su disparador un momento.
+        await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "REVISION" DISABLE TRIGGER "TR_REVISION_Inmutable" """);
+        try
+        {
+            await db.Database.ExecuteSqlAsync($"""DELETE FROM "REVISION" WHERE "idJefeDepto" = {e.Jefe}""");
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "REVISION" ENABLE TRIGGER "TR_REVISION_Inmutable" """);
+        }
         await db.Horarios.Where(h => h.ProgramaId == e.Programa).ExecuteDeleteAsync();
         await db.Matriculas.Where(m => m.ProgramaId == e.Programa).ExecuteDeleteAsync();
         await db.Autorizaciones.Where(a => a.CoordinadorId == e.Coordinador).ExecuteDeleteAsync();
         await db.Estudiantes.Where(x => estudiantes.Contains(x.IdEstudiante)).ExecuteDeleteAsync();
         await db.Coordinadores.Where(c => c.IdCoordinador == e.Coordinador).ExecuteDeleteAsync();
+        await db.JefesDepartamento.Where(j => j.IdJefeDepartamento == e.Jefe).ExecuteDeleteAsync();
         await db.Personas.Where(p => personas.Contains(p.IdPersona)).ExecuteDeleteAsync();
         await db.Programas.Where(p => p.Id == e.Programa).ExecuteDeleteAsync();
     }
