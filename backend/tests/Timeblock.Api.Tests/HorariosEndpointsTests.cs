@@ -118,7 +118,7 @@ public sealed class HorariosEndpointsTests : IClassFixture<TimeblockApiFactory>
             new[]
             {
                 "bloques", "cantTotalBloques", "coordinadorId", "estado", "fechaCreacion", "fechaInicioAutorizacion",
-                "id", "parametros", "periodoAcademico", "programaId", "resumen",
+                "id", "parametros", "periodoAcademico", "programaId", "resumen", "revisionOrigenId",
             },
             json.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal("07-09-2026 - 18-12-2026", json.GetProperty("periodoAcademico").GetString());

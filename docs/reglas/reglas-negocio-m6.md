@@ -117,7 +117,7 @@ La vigencia de las autorizaciones se comprueba con la fecha UTC del servidor, co
 - En M6 solo se crearán horarios mediante generación automática. La creación manual de M4 dejó de ofrecerse en M6-10: se retiraron `POST /api/horarios`, su caso de uso y la pantalla de armado manual.
 - Se acordó eliminar todos los horarios actuales de desarrollo o prueba y sus asociaciones de imparticiones al preparar la transición. Se conservan personas, programas, bloques y los demás datos reutilizables. Esta limpieza todavía no se ha ejecutado: M6-10 dejó preparado `scripts/limpieza/limpiar-horarios-prueba.sql`, que simula por defecto y solo actúa sobre los horarios cuyos identificadores se indiquen.
 - La interpretación de `cantTotalBloques` cambia de bloques distintos en M4 a imparticiones. No hay horarios de M4 que migrar en los datos actuales.
-- Las tablas de revisión, validación y asignación, y las restricciones correspondientes, todavía deben implementarse. La existencia de un estado en el esquema no significa que el flujo ya funcione.
+- La tabla `REVISION` y las restricciones de la revisión se implementaron en M6-14; las de validación y asignación todavía deben implementarse. La existencia de un estado en el esquema no significa que el flujo ya funcione.
 
 ## 6. Casos para probar
 

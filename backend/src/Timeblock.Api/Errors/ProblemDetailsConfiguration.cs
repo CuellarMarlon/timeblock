@@ -16,7 +16,7 @@ public static class ProblemDetailsConfiguration
             {
                 ProblemDetails problema = context.ProblemDetails;
 
-                if (!ErroresHttp.EsTipoDeGeneracion(problema.Type))
+                if (!ErroresHttp.EsTipoDeNegocio(problema.Type))
                 {
                     problema.Type = ErroresHttp.TipoProblema;
                 }

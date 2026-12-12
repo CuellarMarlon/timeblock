@@ -95,6 +95,7 @@ La generación automática, regeneración y corrección están en [Generación d
 - [Bloques de contenido](endpoints/bloques.md)
 - [Horarios](endpoints/horarios.md)
 - [Generación de horarios](endpoints/generacion-horarios.md)
+- [Revisión del jefe y regeneración vinculada](endpoints/revisiones.md)
 - [Sesión](endpoints/sesion.md)
 - [Cuentas](endpoints/cuentas.md)
 - [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)
