@@ -171,7 +171,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 
 ### E. Reportes y datos históricos
 
-**M6-23 — Reportes de horarios y bloques** · RF35–RF37, RF39, RI32–RI34, RI36; depende de M6-09, M6-14 y M6-28.
+**M6-23 — Reportes de horarios y bloques** · RF35–RF37, RF39, RI32–RI34, RI36; depende de M6-09, M6-14 y M6-28. **Implementado:** contrato en [Reportes de horarios y bloques](../api/endpoints/reportes-horarios-bloques.md); la fórmula de equilibrio queda documentada como propuesta.
 
 - Listar horarios generados por programa con creador, fecha y parámetros; bloques más impartidos en horarios finales por complejidad y asignatura; y horarios validados por coordinador con fecha y observaciones.
 - Comparar horarios de varios programas por asignatura y complejidad y sus criterios de equilibrio. Contar las imparticiones de los bloques y aplicar los permisos antes de agregar o comparar. Probar cada consulta con datos conocidos.
