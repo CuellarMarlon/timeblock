@@ -1,7 +1,7 @@
 import { apiClient } from "./client";
-import type { EstadoHorario } from "./horarios";
+import type { EstadoHorario, Horario } from "./horarios";
 import type { PageParams, PagedResult } from "./types";
-
+import type { DatosGeneracion } from "./generacion";
 export type DecisionRevision = "aprobado" | "solicitarNuevaGeneracion";
 
 /** Revisión del jefe de departamento sobre un horario. */
@@ -56,4 +56,16 @@ export function listarRevisiones(
 
 export function obtenerRevision(id: string, signal?: AbortSignal): Promise<Revision> {
   return apiClient.get<Revision>(`/api/revisiones/${id}`, { signal });
+}
+
+/**
+ * Genera el horario sustituto de una revisión que solicitó nueva generación.
+ * El cuerpo es el de la generación sin `programaId`; el original pasa a
+ * `rechazado` si el sustituto se genera. Responde 201 con el horario nuevo.
+ */
+export function regenerarDesdeRevision(
+  revisionId: string,
+  datos: DatosGeneracion,
+): Promise<Horario> {
+  return apiClient.post<Horario>(`/api/revisiones/${revisionId}/regenerar`, datos);
 }
