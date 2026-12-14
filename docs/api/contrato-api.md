@@ -85,7 +85,7 @@ Los valores se envían como cadenas sin tildes:
 
 Incluye personas y perfiles, autorizaciones de coordinadores por programa, programas, asignaturas, matrícula, bloques de contenido y horarios con una fecha para cada bloque (en M4 se armaban manualmente; desde M6-10 solo se crean con el generador).
 
-La generación automática, regeneración y corrección están en [Generación de horarios](endpoints/generacion-horarios.md). No incluye revisión y validación completa, asignación de horarios a estudiantes, asistencia, solicitudes de cambio, reportes ni consultas analíticas en ClickHouse. Esos puntos se completarán en hitos posteriores. En M6, la programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) ya están en [Horarios](endpoints/horarios.md).
+La generación automática, regeneración y corrección están en [Generación de horarios](endpoints/generacion-horarios.md). No incluye revisión y validación completa, asignación de horarios a estudiantes, asistencia, solicitudes de cambio ni consultas analíticas en ClickHouse. Esos puntos se completarán en hitos posteriores. En M6, la programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) ya están en [Horarios](endpoints/horarios.md); los reportes de horarios y bloques de M6-23 están en [Reportes de horarios y bloques](endpoints/reportes-horarios-bloques.md).
 
 ## Documentos por grupo
 
@@ -96,6 +96,7 @@ La generación automática, regeneración y corrección están en [Generación d
 - [Horarios](endpoints/horarios.md)
 - [Generación de horarios](endpoints/generacion-horarios.md)
 - [Revisión del jefe y regeneración vinculada](endpoints/revisiones.md)
+- [Reportes de horarios y bloques](endpoints/reportes-horarios-bloques.md)
 - [Sesión](endpoints/sesion.md)
 - [Cuentas](endpoints/cuentas.md)
 - [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)
