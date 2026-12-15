@@ -4,6 +4,7 @@ using Timeblock.Api.Configuration;
 using Timeblock.Api.Commands;
 using Timeblock.Api.Errors;
 using Timeblock.Application;
+using Timeblock.Application.Asignaciones;
 using Timeblock.Application.Cuentas;
 using Timeblock.Application.Disponibilidad;
 using Timeblock.Application.Aulas;
@@ -53,6 +54,7 @@ builder.Services.AddScoped<IRevisionRepository, RevisionRepository>();
 builder.Services.AddScoped<IReportesRepository, ReportesRepository>();
 builder.Services.AddScoped<PersonasService>();
 builder.Services.AddScoped<IMatriculaRepository, MatriculaRepository>();
+builder.Services.AddScoped<IAsignacionRepository, AsignacionRepository>();
 
 builder.Services.AddApplication();
 builder.Services.AddControllers();

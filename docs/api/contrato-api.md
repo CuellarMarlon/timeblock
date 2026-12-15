@@ -79,7 +79,7 @@ Los valores se envían como cadenas sin tildes:
 - `tipoActividad`: `teoria`, `practica`, `laboratorio`.
 - `nivelComplejidad`: `bajo`, `medio`, `alto`.
 - `tipoPerfil`: `estudiante`, `coordinador`, `jefeDepartamento`.
-- `estadoHorario`: `generado` para los horarios constituidos durante M4. En la base de datos corresponde al estado `GENERADO`.
+- `estadoHorario`: `generado` para los horarios constituidos durante M4, y `aprobado` desde M6-15, el único estado que se asigna a estudiantes. En la base de datos corresponden a `GENERADO` y `APROBADO`. El resto de estados del diseño llegan con M6-13 y M6-14.
 
 ## Alcance M4
 
@@ -100,6 +100,7 @@ La generación automática, regeneración y corrección están en [Generación d
 - [Sesión](endpoints/sesion.md)
 - [Cuentas](endpoints/cuentas.md)
 - [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)
+- [Asignaciones de horarios](endpoints/asignaciones.md) (M6-15)
 
 ## Decisiones de modelo que afectan al contrato
 
@@ -134,3 +135,5 @@ Respuesta `200`: `PagedResult<MatriculaResponse>`
 ## Corrección y baja de matrículas
 
 Se puede desmatricular con `DELETE /api/programas/{programaId}/matriculas/{estudianteId}` y matricular nuevamente a la pareja correcta. Son operaciones independientes: no existe un cambio de matrícula atómico ni se conserva historial de bajas en M4.
+
+Desde M6-15, la baja se rechaza con `409` si el estudiante tiene asignaciones de horario activas en ese programa; deben cerrarse antes. Véase [asignaciones](endpoints/asignaciones.md#desmatriculación).

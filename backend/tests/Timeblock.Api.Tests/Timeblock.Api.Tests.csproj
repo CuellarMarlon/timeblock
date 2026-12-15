@@ -27,6 +27,8 @@
     <!-- Repositorio en memoria compartido con las pruebas de Application. -->
     <Compile Include="..\Timeblock.Application.Tests\Bloques\FakeBloqueRepository.cs"
              Link="Support\FakeBloqueRepository.cs" />
+    <Compile Include="..\Timeblock.Application.Tests\Asignaciones\FakeAsignacionRepository.cs"
+             Link="Support\FakeAsignacionRepository.cs" />
   </ItemGroup>
 
 </Project>
