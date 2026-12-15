@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timeblock.Application.Common.Exceptions;
 using Timeblock.Domain.Asignaciones;
+using Timeblock.Domain.Asistencias;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
 using Timeblock.Domain.Cuentas;
@@ -26,6 +27,7 @@ public sealed class TimeblockDbContext(
     public DbSet<ValidacionHorario> Validaciones => Set<ValidacionHorario>();
 
     public DbSet<Revision> Revisiones => Set<Revision>();
+    public DbSet<Asistencia> Asistencias => Set<Asistencia>();
     public DbSet<BloqueEnHorario> BloquesEnHorario => Set<BloqueEnHorario>();
     public DbSet<Cuenta> Cuentas => Set<Cuenta>();
     public DbSet<AsignacionHorario> Asignaciones => Set<AsignacionHorario>();
