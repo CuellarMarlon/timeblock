@@ -40,7 +40,7 @@ Solo lectura (`GET`). Los nombres de las rutas son una **propuesta**: M5/M6 no f
 
 1. **«Horarios finales» (RF36 y RF39):** solo `APROBADO`, el único estado terminal usable (un horario aprobado es el que puede asignarse a estudiantes). Se implementa como una constante documentada.
 2. **«Generados automáticamente» (RF35):** horarios con parámetros de generación completos (cantidad de imparticiones, proporciones, cobertura y complejidad). Quedan fuera los horarios manuales de M4, que no tienen parámetros. Por defecto se listan **todos los estados**; el filtro `estado` permite acotarlos, incluidos `cancelado` y `rechazado`.
-3. **«Criterios de equilibrio» (RF39):** no están definidos en el diseño ni en el código. Se adopta la fórmula derivada de los criterios de generación de #71 descrita en [Fórmula de equilibrio](#fórmula-de-equilibrio-propuesta). Es una **propuesta** pendiente de ratificación. La cobertura original **no** se evalúa (ver más abajo).
+3. **«Criterios de equilibrio» (RF39):** se adopta como regla del sistema la fórmula derivada de los criterios de generación de #71 descrita en [Fórmula de equilibrio](#fórmula-de-equilibrio). La cobertura original **no** se evalúa (ver más abajo).
 4. **RF37 y alcance:** las validaciones se localizan por la tabla `VALIDACION`, no por el estado del horario, porque un horario validado pasa después a `EN_REVISION` y a otros estados. Un coordinador que consulta validaciones (propias o ajenas) ve solo las de programas que atiende hoy; el jefe ve todas.
 5. **Rutas:** las de esta página son propuestas; no estaban fijadas en M5/M6.
 
@@ -211,12 +211,12 @@ Respuesta `200 OK` (lista, un elemento por programa):
 - `porAsignatura` ordena por nombre y luego por identificador. Cada elemento informa las imparticiones y los bloques distintos usados de esa asignatura (indicador de variedad, no de cobertura).
 - `porComplejidad` siempre incluye los tres niveles, con `0` si no hay imparticiones.
 - `proporciones` es el porcentaje entero (redondeo al más cercano, mitades hacia arriba) de cada tipo sobre `imparticiones`; es `0` cuando no hay imparticiones.
-- `complejidadPromedio` es el promedio de las imparticiones (bajo = 1, medio = 2, alto = 3) redondeado a dos decimales; es `null` si no hay imparticiones. `nivelComplejidad` aplica los umbrales de #71 y también es `null` sin imparticiones.
+- `complejidadPromedio` es el promedio de las imparticiones (bajo = 1, medio = 2, alto = 3) redondeado a dos decimales; es `null` si no hay imparticiones. `nivelComplejidad` aplica los umbrales de #71 **sobre ese promedio ya redondeado** y también es `null` sin imparticiones.
 - Un programa sin horarios finales aparece con ceros, `porAsignatura` vacío, `complejidadPromedio` y `nivelComplejidad` en `null` y `equilibrado` en `false`.
 
-## Fórmula de equilibrio (propuesta)
+## Fórmula de equilibrio
 
-> **Propuesta pendiente de ratificación.** El diseño no define los «criterios de equilibrio»; esta fórmula se deriva de los criterios de generación de #71 y se implementa reutilizando `ParametrosGeneracion.Distribucion()` y `ParametrosGeneracion.CumpleComplejidad(...)`.
+La fórmula acordada deriva de los criterios de generación de #71 y reutiliza `ParametrosGeneracion.Distribucion()` y `ParametrosGeneracion.CumpleComplejidad(...)`.
 
 Se evalúa **cada horario final** del programa con parámetros de generación completos:
 
@@ -269,7 +269,6 @@ Las respuestas de error siguen Problem Details (`application/problem+json`).
 
 ## Puntos abiertos
 
-- La fórmula de equilibrio es una propuesta y debe ratificarse con el equipo.
 - «Final» se fijó como `APROBADO`; incluir `EN_REVISION` cambiaría los conteos de RF36 y RF39.
 - Los horarios manuales de M4 no aparecen en RF35 y, en RF39, cuentan en las distribuciones pero no pueden evaluarse.
 - La pantalla de tablas, gráficos y exportación PDF corresponde a M6-24; esta página solo define los contratos de datos.
