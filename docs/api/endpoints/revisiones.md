@@ -101,6 +101,6 @@ La migración `Revisiones` crea `REVISION` y la clave foránea `HORARIO.idRevisi
 
 ## Puntos abiertos
 
-- **Aulas del original.** La restricción de aulas de la base no distingue estados, así que un original `RECHAZADO` conserva sus imparticiones y sigue ocupando sus aulas y fechas: el sustituto solo puede usar fechas y aulas libres (hay una prueba que lo documenta). Si el diseño decide que `RECHAZADO` (y `CANCELADO`) liberan aulas, hay que cambiar la restricción y la disponibilidad en conjunto, también para M6-13.
+- **Aulas del original.** Al guardar correctamente el sustituto, las imparticiones del original se eliminan dentro de la misma transacción y sus aulas y fechas quedan libres. Si falla la generación o el guardado, el rollback conserva las imparticiones originales.
 - Los límites de 2000 y 4000 caracteres son una propuesta; el diseño no fija longitudes.
 - La pantalla de revisión (M6-16) queda fuera de este issue.

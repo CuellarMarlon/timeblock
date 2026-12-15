@@ -400,19 +400,18 @@ public sealed class RevisionesServiceTests
     }
 
     [Fact]
-    public async Task ElOriginalRechazadoSigueOcupandoSusAulas_ElSustitutoNoReutilizaSusFechas()
+    public async Task ElOriginalRechazado_LiberaSusAulasParaElSustituto()
     {
-        // Mientras no se decida qué estados liberan aulas, el original conserva sus imparticiones y la
-        // restricción de aulas de la base no distingue estados: el sustituto solo usa fechas libres.
+        // El sustituto puede reutilizar las aulas y fechas del horario que reemplaza.
         _horarios.Aulas.Clear();
         _horarios.Aulas.Add(Guid.NewGuid());
         (Horario original, RevisionDetalle revision) = await SolicitarRegeneracion(); // usa 10 de las 30 fechas posibles
 
-        var problema = await Assert.ThrowsAsync<ProblemaGeneracionException>(
-            () => Sustituir(revision.Revision.Id, Datos(_otroCoordinador, cantidad: 25, cobertura: 0)));
+        HorarioDetalle sustituto = await Sustituir(
+            revision.Revision.Id, Datos(_otroCoordinador, cantidad: 25, cobertura: 0));
 
-        Assert.Equal(TipoProblemaGeneracion.SinSolucion, problema.Tipo);
-        Assert.Equal(EstadoHorario.RequiereRegeneracion, original.Estado);
+        Assert.Equal(EstadoHorario.Rechazado, original.Estado);
+        Assert.Equal(revision.Revision.Id, sustituto.Horario.RevisionOrigenId);
     }
 
     // ------------------------------------------------------------ Consultas

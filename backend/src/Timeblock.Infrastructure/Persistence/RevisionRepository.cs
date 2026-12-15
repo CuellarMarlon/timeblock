@@ -82,6 +82,12 @@ public sealed class RevisionRepository(TimeblockDbContext db) : IRevisionReposit
                     $"El horario original debe estar en REQUIERE_REGENERACION y está en {original.Estado}.");
             }
 
+            // Libera las aulas del original dentro de la misma transacción. Si el sustituto
+            // falla, el rollback conserva las imparticiones originales.
+            await db.Database.ExecuteSqlRawAsync(
+                "SET LOCAL timeblock.reemplazar_horario = 'on'", ct);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM \"BLOQUE_EN_HORARIO\" WHERE \"idHorario\" = {originalId}", ct);
             db.Horarios.Add(sustituto);
             await db.SaveChangesAsync(ct);
 

@@ -40,7 +40,8 @@ public sealed class HorariosService(
     /// guarda junto con el cambio de estado del original.
     /// </summary>
     public async Task<HorarioDetalle> PrepararGeneracionAsync(
-        Guid programaId, DatosGeneracionCommand datos, Guid? revisionOrigenId, CancellationToken ct)
+        Guid programaId, DatosGeneracionCommand datos, Guid? revisionOrigenId, CancellationToken ct,
+        Guid? excluirHorarioId = null)
     {
         ArgumentNullException.ThrowIfNull(datos);
         ValidarId(programaId, "programaId");
@@ -58,7 +59,7 @@ public sealed class HorariosService(
         Dictionary<Guid, BloqueContenido> bloques = await ObtenerBloquesPorIdAsync(datos.BloqueIds.ToArray(), ct);
         List<BloqueContenido> candidatos = ComprobarCandidatos(datos.BloqueIds, bloques, programaId);
 
-        Resultado resultado = await BuscarAsync(datos, candidatos, excluirHorarioId: null, ct);
+        Resultado resultado = await BuscarAsync(datos, candidatos, excluirHorarioId, ct);
 
         Horario horario = Horario.CrearGenerado(
             Guid.NewGuid(), ahora, resultado.Periodo, programaId, datos.CoordinadorId, autorizacion,

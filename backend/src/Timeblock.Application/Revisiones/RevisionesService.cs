@@ -85,7 +85,8 @@ public sealed class RevisionesService(
         // Valida datos y permisos del coordinador sobre el programa del original y genera
         // (sin guardar). Cualquier fallo termina aquí con el original intacto.
         HorarioDetalle nuevo = await generador.PrepararGeneracionAsync(
-            detalle.ProgramaId, command.Datos, detalle.Revision.Id, ct);
+            detalle.ProgramaId, command.Datos, detalle.Revision.Id, ct,
+            excluirHorarioId: detalle.Revision.HorarioId);
 
         await revisiones.AgregarSustitutoAsync(nuevo.Horario, ct);
         return nuevo;
