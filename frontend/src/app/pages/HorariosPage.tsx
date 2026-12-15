@@ -1,7 +1,13 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { CATALOGOS_VACIOS, cargarCatalogos, nombreDe } from "../../api/catalogos";
-import { etiquetaEstadoHorario, listarHorarios, type FiltrosHorarios } from "../../api/horarios";
+import {
+  ESTADOS_HORARIO,
+  etiquetaEstadoHorario,
+  listarHorarios,
+  type EstadoHorario,
+  type FiltrosHorarios,
+} from "../../api/horarios";
 import { useApiQuery } from "../../api/useApiQuery";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { FilterSelect } from "../components/FilterSelect";
@@ -31,6 +37,10 @@ export function HorariosPage() {
 
   function filtrarPorPrograma(programaId: string) {
     setFiltros((actuales) => ({ ...actuales, programaId: programaId || undefined }));
+    setPage(1);
+  }
+  function filtrarPorEstado(estado: string) {
+    setFiltros((actuales) => ({ ...actuales, estado: (estado as EstadoHorario) || undefined }));
     setPage(1);
   }
 
@@ -65,6 +75,13 @@ export function HorariosPage() {
           value={filtros.programaId ?? ""}
           options={catalogos.programas.map((p) => ({ value: p.id, label: p.nombre }))}
           onChange={filtrarPorPrograma}
+        />
+        <FilterSelect
+          label="Filtrar por estado"
+          placeholder="Todos los estados"
+          value={filtros.estado ?? ""}
+          options={ESTADOS_HORARIO.map((e) => ({ value: e, label: etiquetaEstadoHorario(e) }))}
+          onChange={filtrarPorEstado}
         />
         <input
           type="text"

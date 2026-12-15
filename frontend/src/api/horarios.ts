@@ -3,15 +3,18 @@ import type { NivelComplejidad, TipoActividad } from "./bloques";
 import type { PageParams, PagedResult } from "./types";
 
 // La API manda el estado en camelCase.
-export type EstadoHorario =
-  | "generado"
-  | "pendienteValidacion"
-  | "validado"
-  | "enRevision"
-  | "aprobado"
-  | "requiereRegeneracion"
-  | "rechazado"
-  | "cancelado";
+export const ESTADOS_HORARIO = [
+  "generado",
+  "pendienteValidacion",
+  "validado",
+  "enRevision",
+  "aprobado",
+  "requiereRegeneracion",
+  "rechazado",
+  "cancelado",
+] as const;
+
+export type EstadoHorario = (typeof ESTADOS_HORARIO)[number];
 
 export function etiquetaEstadoHorario(estado: EstadoHorario): string {
   return estado.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
@@ -98,6 +101,7 @@ export function listarHorarios(
 export function obtenerHorario(id: string, signal?: AbortSignal): Promise<Horario> {
   return apiClient.get<Horario>(`/api/horarios/${id}`, { signal });
 }
+
 /** Validación registrada de un horario. */
 export interface Validacion {
   id: string;
