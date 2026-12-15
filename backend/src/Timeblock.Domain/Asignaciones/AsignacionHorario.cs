@@ -47,8 +47,9 @@ public sealed class AsignacionHorario
 
     /// <summary>
     /// Indica si la asignación está vigente en algún momento del día UTC
-    /// indicado, como piden RII05 y RII06 para una fecha de impartición o de
-    /// solicitud. El día del cambio están vigentes la anterior y la nueva.
+    /// indicado, como pide RII05 para una fecha de impartición. El día del
+    /// cambio están vigentes la anterior y la nueva. RII06 se comprueba con el
+    /// instante de la solicitud (<see cref="EstaVigenteEn"/>).
     /// </summary>
     public bool EstaVigenteEnFecha(DateOnly fecha)
     {
