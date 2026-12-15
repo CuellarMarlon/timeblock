@@ -3,7 +3,7 @@
 **Requisitos relacionados:** RII05 y los acuerdos de asistencia de [Identidad y permisos de M6](../../reglas/identidad-y-permisos-m6.md#asistencia).
 **Tareas:** M6-17 (#98, backend) y M6-18 (#99, pantallas). El contrato parte de la propuesta de frontend.
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).
-**Estado:** implementación de backend propuesta sobre la rama de asignaciones #96; su integración definitiva depende de que #96 se incorpore.
+**Estado:** implementación de backend integrada sobre `develop`; las pantallas de #99 consumen este contrato.
 
 Una asistencia registra el estado de un estudiante en una impartición. La impartición se identifica con horario, bloque y fecha, la clave de `BLOQUE_EN_HORARIO` descrita en [Horarios](horarios.md). Un estudiante tiene como máximo un registro por impartición.
 

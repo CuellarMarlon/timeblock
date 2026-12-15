@@ -92,7 +92,17 @@ public sealed class AsistenciaPostgreSqlTests
                 db.Horarios.AddRange(horario1, horario2);
                 await db.SaveChangesAsync();
                 Guid[] ids = [h1, h2];
-                await db.Horarios.Where(h => ids.Contains(h.Id)).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Aprobado));
+                await db.Horarios.Where(h => ids.Contains(h.Id))
+                    .ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.EnRevision));
+                db.ChangeTracker.Clear();
+                var revisiones = new RevisionRepository(db);
+                foreach (Guid id in ids)
+                {
+                    await revisiones.RegistrarAsync(
+                        Revision.Crear(Guid.NewGuid(), id, jefe, DateTimeOffset.UtcNow,
+                            DecisionRevision.Aprobado, "Aprobado para asistencia", null),
+                        CancellationToken.None);
+                }
                 DateTimeOffset alta = new(fecha.ToDateTime(new TimeOnly(14, 0)), TimeSpan.Zero);
                 db.Asignaciones.AddRange(AsignacionHorario.Crear(e1, h1, alta), AsignacionHorario.Crear(sinRegistro, h1, alta),
                     AsignacionHorario.Crear(e2, h2, alta));

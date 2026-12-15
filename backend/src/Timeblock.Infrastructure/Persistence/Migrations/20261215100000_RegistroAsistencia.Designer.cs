@@ -12,7 +12,7 @@ using Timeblock.Infrastructure.Persistence;
 namespace Timeblock.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(TimeblockDbContext))]
-    [Migration("20261207222909_RegistroAsistencia")]
+    [Migration("20261215100000_RegistroAsistencia")]
     partial class RegistroAsistencia
     {
         /// <inheritdoc />

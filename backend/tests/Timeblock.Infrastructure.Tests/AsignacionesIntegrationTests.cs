@@ -29,6 +29,7 @@ public sealed class AsignacionesIntegrationTests
     public async Task Asistencia_RespetaVigenciaPorDiaYConservaLaAusenciaDeRegistro()
     {
         Escenario e = await CrearEscenarioAsync();
+        e = e with { Horario = e.HorarioGenerado };
         Guid asignatura = Guid.NewGuid(), bloqueId = Guid.NewGuid(), aulaId = Guid.NewGuid();
         DateOnly fecha = new(2031, 3, 10);
         try
@@ -96,6 +97,7 @@ public sealed class AsignacionesIntegrationTests
     public async Task AsistenciaYCierreSimultaneos_NoInvalidanRII05(bool cerrarPrimero)
     {
         Escenario e = await CrearEscenarioAsync();
+        e = e with { Horario = e.HorarioGenerado };
         Guid asignatura = Guid.NewGuid(), bloqueId = Guid.NewGuid(), aulaId = Guid.NewGuid();
         DateOnly fecha = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7);
         DateTimeOffset alta = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -152,9 +154,28 @@ public sealed class AsignacionesIntegrationTests
     {
         await using var limpieza = new TimeblockDbContext(Opciones());
         await limpieza.Asistencias.Where(a => a.HorarioId == e.Horario).ExecuteDeleteAsync();
-        await limpieza.Horarios.Where(h => h.Id == e.Horario)
-            .ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Generado));
-        await limpieza.BloquesEnHorario.Where(b => b.HorarioId == e.Horario).ExecuteDeleteAsync();
+        await limpieza.Asignaciones.Where(a => a.HorarioId == e.Horario).ExecuteDeleteAsync();
+        await limpieza.Database.ExecuteSqlRawAsync("ALTER TABLE \"REVISION\" DISABLE TRIGGER \"TR_REVISION_Inmutable\"");
+        try
+        {
+            await limpieza.Revisiones.Where(r => r.HorarioId == e.Horario).ExecuteDeleteAsync();
+        }
+        finally
+        {
+            await limpieza.Database.ExecuteSqlRawAsync("ALTER TABLE \"REVISION\" ENABLE TRIGGER \"TR_REVISION_Inmutable\"");
+        }
+        await limpieza.Database.ExecuteSqlRawAsync("ALTER TABLE \"BLOQUE_EN_HORARIO\" DISABLE TRIGGER \"TR_BH_CongelarHorario\"");
+        try
+        {
+            await limpieza.BloquesEnHorario.Where(b => b.HorarioId == e.Horario).ExecuteDeleteAsync();
+        }
+        finally
+        {
+            await limpieza.Database.ExecuteSqlRawAsync("ALTER TABLE \"BLOQUE_EN_HORARIO\" ENABLE TRIGGER \"TR_BH_CongelarHorario\"");
+        }
+        // Los horarios aprobados son inmutables; la limpieza elimina el horario
+        // para no falsear la invariante de revisión.
+        await limpieza.Horarios.Where(h => h.Id == e.Horario).ExecuteDeleteAsync();
         await limpieza.BloquesProgramas.Where(b => b.BloqueId == bloqueId).ExecuteDeleteAsync();
         await limpieza.Bloques.Where(b => b.Id == bloqueId).ExecuteDeleteAsync();
         await limpieza.ProgramasAsignaturas.Where(a => a.ProgramaId == e.Programa && a.AsignaturaId == asignatura).ExecuteDeleteAsync();
@@ -181,7 +202,11 @@ public sealed class AsignacionesIntegrationTests
         horario.AgregarBloque(bloque, fecha, new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(9, 0), aulaId));
         horario.AgregarBloque(bloque, fecha.AddDays(7), new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(9, 0), aulaId));
         await db.SaveChangesAsync();
-        await db.Horarios.Where(h => h.Id == e.Horario).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.Aprobado));
+        await db.Horarios.Where(h => h.Id == e.Horario).ExecuteUpdateAsync(u => u.SetProperty(h => h.Estado, EstadoHorario.EnRevision));
+        db.ChangeTracker.Clear();
+        await new RevisionRepository(db).RegistrarAsync(
+            Revision.Crear(Guid.NewGuid(), e.Horario, e.Jefe, DateTimeOffset.UtcNow, DecisionRevision.Aprobado, null, null),
+            CancellationToken.None);
     }
 
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(10);
@@ -403,7 +428,7 @@ public sealed class AsignacionesIntegrationTests
         Escenario e = await CrearEscenarioAsync();
         try
         {
-            DateTimeOffset inicio = new(2026, 11, 2, 9, 30, 0, TimeSpan.Zero);
+            DateTimeOffset inicio = DateTimeOffset.UtcNow.AddMinutes(-1);
             DateTimeOffset primerCierre = inicio.AddMinutes(1);
             await AsignarAsync(e, e.Horario, inicio, e.Estudiante);
 
@@ -423,8 +448,9 @@ public sealed class AsignacionesIntegrationTests
             Exception? error = await segundoCierre;
             Assert.IsType<ResourceConflictException>(error);
             await using var lectura = new TimeblockDbContext(Opciones());
-            AsignacionHorario asignacion = Assert.Single(lectura.Asignaciones);
-            Assert.Equal(primerCierre, asignacion.FechaFinAsignacion);
+            AsignacionHorario asignacion = await lectura.Asignaciones.SingleAsync(
+                a => a.HorarioId == e.Horario && a.EstudianteId == e.Estudiante);
+            Assert.Equal(primerCierre.Ticks - primerCierre.Ticks % 10, asignacion.FechaFinAsignacion!.Value.Ticks);
         }
         finally
         {
