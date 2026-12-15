@@ -21,6 +21,8 @@ import { CuentasPage } from "./pages/CuentasPage";
 import { DisponibilidadPage } from "./pages/DisponibilidadPage";
 import { LoginPage } from "./pages/LoginPage";
 import { CuentaPage } from "./pages/CuentaPage";
+import { RegenerarSustitutoPage } from "./pages/RegenerarSustitutoPage";
+import { RevisionesPage } from "./pages/RevisionesPage";
 /** Definición de rutas de la aplicación. Se exporta para poder probarla. */
 export const routes: RouteObject[] = [
   { path: "/login", element: <LoginPage /> },
@@ -47,6 +49,8 @@ export const routes: RouteObject[] = [
       { path: "cuentas", element: <CuentasPage /> },
       { path: "disponibilidad", element: <DisponibilidadPage /> },
       { path: "cuenta", element: <CuentaPage /> },
+      { path: "revisiones", element: <RevisionesPage /> },
+      { path: "revisiones/:revisionId/regenerar", element: <RegenerarSustitutoPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

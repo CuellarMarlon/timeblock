@@ -76,7 +76,7 @@ export function AppLayout() {
             )}
             {(rol === "coordinador" || rol === "jefeDepartamento") && (
               <li>
-                <NavLink to="/horarios">Horarios</NavLink>
+                <NavLink to="/revisiones">Revisiones</NavLink>
               </li>
             )}
             {rol && (
