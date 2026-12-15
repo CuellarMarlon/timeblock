@@ -149,7 +149,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 
 - Registrar, modificar y consultar por estudiante, horario y bloque; distinguir visualmente registros faltantes y estados de asistencia.
 
-**M6-19 — Crear y consultar solicitudes de cambio** · RF30–RF31, RF34, RI28–RI29, RII06; depende de M6-04 y M6-15.
+**M6-19 — Crear y consultar solicitudes de cambio** · RF30–RF31, RF34, RI28–RI29, RII06; depende de M6-04 y M6-15. **Implementado:** contrato, reglas y protección en PostgreSQL en [Solicitudes de cambio de horario](../api/endpoints/solicitudes-cambio.md).
 
 - Crear `SOLICITUD_CAMBIO` y sus estados; comprobar propiedad y asignación vigente, impedir dos solicitudes activas para el mismo horario original y conservar motivo y fecha.
 - Permitir seleccionar, añadir o cambiar apoyo habilitado mientras esté pendiente o en revisión; consultar estado y resultado propios. Proteger duplicados concurrentes.
