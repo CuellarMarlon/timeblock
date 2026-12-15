@@ -60,6 +60,12 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                             USING ERRCODE = '23514';
                     END IF;
 
+                    IF TG_OP = 'UPDATE' AND OLD."fechaFinAsignacion" IS NOT NULL
+                        AND NEW."fechaFinAsignacion" IS DISTINCT FROM OLD."fechaFinAsignacion" THEN
+                        RAISE EXCEPTION 'ASIGNACION_HORARIO: La asignación ya está cerrada.'
+                            USING ERRCODE = '23514';
+                    END IF;
+
                     PERFORM 1 FROM "ESTUDIANTE" WHERE "idEstudiante" = NEW."idEstudiante" FOR NO KEY UPDATE;
                     SELECT "idPrograma", "periodoAcademico", "estadoHorario" INTO programa, periodo, estado
                     FROM "HORARIO" WHERE "idHorario" = NEW."idHorario";

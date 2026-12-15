@@ -202,6 +202,73 @@ public sealed class AsignacionesIntegrationTests
         }
     }
 
+    [PostgreSqlFact]
+    public async Task AsignacionCerradaTrasDesmatricular_NoPuedeReabrirseConSql()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        try
+        {
+            await AsignarAsync(e, e.Horario, Ahora, e.Estudiante);
+            await using (var db = new TimeblockDbContext(Opciones()))
+            {
+                await Servicio(db, Ahora).CerrarAsync(
+                    e.Horario, e.Estudiante, new CerrarAsignacionCommand(e.Coordinador), CancellationToken.None);
+            }
+
+            await DesmatricularAsync(e);
+
+            await using var conexion = new NpgsqlConnection(Conexion);
+            await conexion.OpenAsync();
+            PostgresException error = await Assert.ThrowsAsync<PostgresException>(() => EjecutarAsync(conexion, $"""
+                UPDATE "HORARIO_ESTUDIANTE" SET "fechaFinAsignacion" = NULL
+                WHERE "idEstudiante" = '{e.Estudiante}' AND "idHorario" = '{e.Horario}'
+                """));
+
+            Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+            Assert.StartsWith("ASIGNACION_HORARIO: La asignación ya está cerrada.", error.MessageText,
+                StringComparison.Ordinal);
+        }
+        finally
+        {
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task CierresSimultaneos_SoloElPrimeroConservaLaFechaDeCierre()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        try
+        {
+            DateTimeOffset inicio = new(2026, 11, 2, 9, 30, 0, TimeSpan.Zero);
+            DateTimeOffset primerCierre = inicio.AddMinutes(1);
+            await AsignarAsync(e, e.Horario, inicio, e.Estudiante);
+
+            await using var db1 = new TimeblockDbContext(Opciones());
+            await using var transaccion = await db1.Database.BeginTransactionAsync();
+            await Servicio(db1, primerCierre).CerrarAsync(
+                e.Horario, e.Estudiante, new CerrarAsignacionCommand(e.Coordinador), CancellationToken.None);
+
+            await using var db2 = new TimeblockDbContext(Opciones());
+            Task<Exception?> segundoCierre = EnConexionVigiladaAsync(db2, () => IntentarAsync(() =>
+                Servicio(db2, inicio.AddMinutes(2)).CerrarAsync(
+                    e.Horario, e.Estudiante, new CerrarAsignacionCommand(e.Coordinador), CancellationToken.None)));
+            await EsperarBloqueoAsync(db2, segundoCierre);
+
+            await transaccion.CommitAsync();
+
+            Exception? error = await segundoCierre;
+            Assert.IsType<ResourceConflictException>(error);
+            await using var lectura = new TimeblockDbContext(Opciones());
+            AsignacionHorario asignacion = Assert.Single(lectura.Asignaciones);
+            Assert.Equal(primerCierre, asignacion.FechaFinAsignacion);
+        }
+        finally
+        {
+            await LimpiarAsync(e);
+        }
+    }
+
     /// <summary>
     /// Dos asignaciones del mismo estudiante a horarios distintos del mismo
     /// programa y período: la segunda espera a la primera. Si la primera

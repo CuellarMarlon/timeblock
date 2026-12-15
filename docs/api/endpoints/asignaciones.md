@@ -104,6 +104,7 @@ Los triggers de la migración `AsignacionesHorario` aplican las reglas aunque la
 
 - **Al insertar:** exige que el horario esté `APROBADO` y que el estudiante esté matriculado en su programa.
 - **Siempre:** comprueba RII08 y que no se repita la asignación al mismo horario. Además, impide cambiar estudiante, horario o fecha de asignación.
+- **Cierre:** una asignación cerrada es inmutable; no puede reabrirse ni cambiar su fecha de fin.
 - **Concurrencia:** bloquea la fila del estudiante (`FOR NO KEY UPDATE`), así que sus asignaciones simultáneas se resuelven una tras otra. También toma `FOR KEY SHARE` sobre la matrícula, que choca con su borrado.
 
 `TR_MATRICULA_SinAsignacionesActivas`:
