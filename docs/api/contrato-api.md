@@ -85,7 +85,7 @@ Los valores se envían como cadenas sin tildes:
 
 Incluye personas y perfiles, autorizaciones de coordinadores por programa, programas, asignaturas, matrícula, bloques de contenido y horarios armados manualmente con una fecha para cada bloque.
 
-No incluye generación automática, revisión y validación completa, asignación de horarios a estudiantes, asistencia, solicitudes de cambio, reportes ni consultas analíticas en ClickHouse. Esos puntos se completarán en hitos posteriores. En M6, la programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) ya están en [Horarios](endpoints/horarios.md).
+No incluye solicitudes de cambio, reportes ni consultas analíticas en ClickHouse. La generación, revisión, validación, asignaciones y asistencia se incorporan mediante los contratos de M6. En M6, la programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) ya están en [Horarios](endpoints/horarios.md). La asistencia está descrita en [Asistencia](endpoints/asistencia.md).
 
 ## Documentos por grupo
 
@@ -98,6 +98,7 @@ No incluye generación automática, revisión y validación completa, asignació
 - [Sesión](endpoints/sesion.md)
 - [Cuentas](endpoints/cuentas.md)
 - [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)
+- [Asistencia](endpoints/asistencia.md) (M6-17 y M6-18, registro, consulta y permisos)
 
 ## Decisiones de modelo que afectan al contrato
 

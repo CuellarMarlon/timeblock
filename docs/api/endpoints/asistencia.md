@@ -1,9 +1,9 @@
 # Asistencia
 
 **Requisitos relacionados:** RII05 y los acuerdos de asistencia de [Identidad y permisos de M6](../../reglas/identidad-y-permisos-m6.md#asistencia).
-**Tarea:** M6-18 (#99). Define lo que las pantallas necesitan de la API de M6-17 (#98), que debe confirmarla.
+**Tareas:** M6-17 (#98), integrada en `develop` mediante el PR #134; M6-18 (#99), pantallas frontend.
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).
-**Estado:** propuesta del frontend para revisión conjunta con backend; todavía sin implementar. Las decisiones abiertas están en [Decisiones pendientes](#decisiones-pendientes).
+**Estado:** contrato implementado por M6-17 y consumido por las pantallas de M6-18. La autorización efectiva siempre se valida en el servidor.
 
 Una asistencia registra el estado de un estudiante en una impartición. La impartición se identifica con horario, bloque y fecha, la clave de `BLOQUE_EN_HORARIO` descrita en [Horarios](horarios.md). Un estudiante tiene como máximo un registro por impartición.
 
@@ -164,13 +164,13 @@ Un horario de un programa que el coordinador no atiende responde `403`, como en 
 
 ## Pantallas
 
-Propuesta para #99. Las rutas del frontend deben ajustarse a las ya existentes.
+Las pantallas frontend de M6-18 se organizan por perfil:
 
-- **Asistencia de una impartición (coordinador):** el coordinador elige programa, horario, bloque y fecha, y ve la lista de estudiantes con su estado. Puede registrar o corregir cada uno con `PUT`; mientras se guarda, la fila queda bloqueada, y un `409` o `403` se muestra en esa fila.
-- **Mi asistencia (estudiante):** consulta sus propios registros con filtros de horario, bloque y fechas, solo lectura.
-- **Consulta de asistencia (jefe):** consulta global con filtros de estudiante, horario y bloque, solo lectura.
+- **Asistencia de una impartición (coordinador),** ruta `/asistencia/registro`: selecciona un horario y una impartición (bloque y fecha), consulta a los estudiantes con asignación vigente y registra o corrige cada estado con `PUT`. La fila se bloquea mientras se guarda; los errores de permisos (`403`) y de asignación (`409`) se muestran en la fila afectada.
+- **Mi asistencia (estudiante),** ruta `/asistencia/mi`: consulta únicamente sus propios registros con filtros de horario, bloque, fecha o rango, y estado. Es de solo lectura. El listado general devuelve registros existentes; no permite inferir que la falta de un registro sea una ausencia.
+- **Consulta de asistencia (jefe),** ruta `/asistencia/consulta`: consulta el historial con filtros de estudiante, horario, bloque, fechas y estado. Si especifica horario, bloque y fecha exacta, puede consultar un estudiante directamente (incluido el caso `estado: null`) o listar toda la impartición con estudiantes sin registro. Las combinaciones de filtros del historial usan `/api/asistencias`, que devuelve solo registros existentes. Es de solo lectura.
 
-La pantalla consulta `/api/sesion` para decidir qué acciones muestra. Si no puede comprobar la sesión, no habilita el registro; el servidor vuelve a comprobar el acceso en cualquier caso.
+Las pantallas consultan `/api/sesion` para decidir qué vistas y acciones mostrar. Si no puede comprobarse la sesión, no se habilitan acciones; el servidor vuelve a comprobar el acceso en cualquier caso. La navegación presenta el enlace de registro al coordinador, la consulta propia al estudiante y la consulta global al jefe de departamento.
 
 Cómo se muestra cada estado. Se usa la insignia `.badge` de `ui.css` con un modificador por estado, como `.badge--libre` y `.badge--ocupada`, y los colores salen de los tokens de `index.css`. El tema solo define un color de estado (`--danger`), así que el ámbar y el azul se definen en `estadoAsistencia.css`, sin tocar el tema global. Ningún estado depende solo del color: todos llevan texto y una marca propia antes del texto.
 
@@ -194,7 +194,7 @@ El componente que lo use debe importar `estadoAsistencia.css`. Todas las insigni
 
 La interfaz nunca presenta «Sin registrar» como «Ausente»: no usa `ausente` como valor por defecto y los contadores de ambos se muestran por separado.
 
-Errores en pantalla: `400` y `409` muestran el mensaje del servidor junto al campo o la fila; `401` lleva al inicio de sesión; `403` muestra que no tiene permiso; `404` indica que la impartición o el estudiante ya no existen.
+Errores en pantalla: `400` muestra el mensaje de validación; `409` y `403` se muestran en la fila al registrar; `401` informa que la sesión no es válida; `404` indica que el horario, la impartición o el estudiante ya no existen. Los errores de las consultas se presentan con el componente común de error y permiten reintentar.
 
 ## Fuera de alcance de esta tarea
 
@@ -202,11 +202,9 @@ Errores en pantalla: `400` y `409` muestran el mensaje del servidor junto al cam
 - Justificantes, observaciones y otros datos del registro que no estén en el diseño.
 - Eliminar registros de asistencia.
 
-## Decisiones pendientes
+## Decisiones de implementación
 
-1. **Nombres de los estados.** Los cuatro valores son una propuesta basada en los «cuatro estados del diseño» de #98; deben confirmarse con el diseño de la base de datos antes de implementar.
-2. **Fechas futuras.** Se propone rechazar con `409` el registro de una impartición con fecha posterior a hoy (UTC). No está en los acuerdos de #67.
-3. **Registro por lote.** Se propone empezar con una petición `PUT` por estudiante; si el pase de lista de grupos grandes lo requiere, añadir un `PUT` atómico para toda la impartición.
-4. **Quién registró y cuándo, y observaciones.** El diseño no los incluye; añadirlos exige una migración.
-5. **Concurrencia.** Se documenta «prevalece la última confirmada». Si hace falta detectar ediciones simultáneas, habría que añadir una versión del registro.
-6. **Datos del estudiante en el listado.** `nombreEstudiante` debe alinearse con los datos de persona de [Personas y perfiles](personas-y-perfiles.md).
+1. **Fechas futuras.** El contrato no establece una validación de fecha futura; no se añade una regla en el frontend.
+2. **Registro por lote.** El frontend realiza una petición `PUT` por estudiante. No existe una operación de guardado por lote.
+3. **Quién registró y cuándo, y observaciones.** No forman parte de los datos expuestos por este contrato.
+4. **Concurrencia.** Prevalece la última operación confirmada por el servidor.
