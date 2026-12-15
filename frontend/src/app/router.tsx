@@ -19,6 +19,8 @@ import { PersonasPage } from "./pages/PersonasPage";
 import { ProgramasPage } from "./pages/ProgramasPage";
 import { CuentasPage } from "./pages/CuentasPage";
 import { DisponibilidadPage } from "./pages/DisponibilidadPage";
+import { AsistenciaCoordinadorPage } from "./pages/AsistenciaCoordinadorPage";
+import { ConsultaAsistenciaPage, MiAsistenciaPage } from "./pages/AsistenciaConsultaPage";
 
 /** Definición de rutas de la aplicación. Se exporta para poder probarla. */
 export const routes: RouteObject[] = [
@@ -44,6 +46,9 @@ export const routes: RouteObject[] = [
       { path: "aulas/:aulaId/editar", element: <AulaEditarPage /> },
       { path: "cuentas", element: <CuentasPage /> },
       { path: "disponibilidad", element: <DisponibilidadPage /> },
+      { path: "asistencia/registro", element: <AsistenciaCoordinadorPage /> },
+      { path: "asistencia/mi", element: <MiAsistenciaPage /> },
+      { path: "asistencia/consulta", element: <ConsultaAsistenciaPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
