@@ -97,6 +97,7 @@ No incluye solicitudes de cambio ni consultas analíticas en ClickHouse. La gene
 - [Generación de horarios](endpoints/generacion-horarios.md)
 - [Revisión del jefe y regeneración vinculada](endpoints/revisiones.md)
 - [Reportes de horarios y bloques](endpoints/reportes-horarios-bloques.md)
+- [Tablas, gráficos y exportación a PDF](endpoints/reportes-tablas-graficos-pdf.md)
 - [Sesión](endpoints/sesion.md)
 - [Cuentas](endpoints/cuentas.md)
 - [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)
