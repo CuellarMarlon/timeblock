@@ -37,6 +37,15 @@ internal sealed class ApiExceptionHandler(
             ResourceConflictException =>
                 (StatusCodes.Status409Conflict, exception.Message),
 
+            ProblemaRevisionException =>
+                (StatusCodes.Status409Conflict, exception.Message),
+
+            ProblemaGeneracionException { Tipo: TipoProblemaGeneracion.BusquedaInterrumpida } =>
+                (StatusCodes.Status503ServiceUnavailable, exception.Message),
+
+            ProblemaGeneracionException =>
+                (StatusCodes.Status409Conflict, exception.Message),
+
             ArgumentException invalida =>
                 (StatusCodes.Status400BadRequest, invalida.Message),
 
@@ -44,7 +53,7 @@ internal sealed class ApiExceptionHandler(
                 ErroresHttp.DetalleErrorInesperado),
         };
 
-        if (status >= StatusCodes.Status500InternalServerError)
+        if (status == StatusCodes.Status500InternalServerError)
         {
             logger.LogError(
                 exception,
@@ -75,6 +84,17 @@ internal sealed class ApiExceptionHandler(
         if (exception is ValidacionCamposException campos)
         {
             problema.Extensions["errors"] = campos.Errores;
+        }
+
+        if (exception is ProblemaRevisionException revision)
+        {
+            problema.Type = ErroresHttp.TipoDe(revision.Tipo);
+        }
+
+        if (exception is ProblemaGeneracionException generacion)
+        {
+            problema.Type = ErroresHttp.TipoDe(generacion.Tipo);
+            if (generacion.Errores.Count > 0) problema.Extensions["errors"] = generacion.Errores;
         }
 
         // La excepción no se entrega al escritor para no exponer su contenido.

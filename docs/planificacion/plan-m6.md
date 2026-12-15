@@ -94,13 +94,13 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Persistir los parámetros exigidos; interpretar la cantidad como imparticiones, el período como `DD-MM-AAAA - DD-MM-AAAA` y `periodoImp` como el mismo período. No hay horarios de M4 que migrar en los datos actuales.
 - Probar cobertura por asignatura y redondeo hacia arriba, proporciones y restos mayores, promedios y límites, orden estricto y preferencias acordadas.
 
-**M6-09 — Generador automático para el semestre** · RF12–RF15; depende de M6-05, M6-07 y M6-08.
+**M6-09 — Generador automático para el semestre** · RF12–RF15; depende de M6-05, M6-07 y M6-08. **Implementado:** `GeneradorSemestral` y `ValidadorProgramacion` en el dominio; diseño y mediciones en [Generador semestral](../rendimiento/generacion-semestral.md).
 
 - Seleccionar entre candidatos ordenados y construir espacios semanales fijos de asignatura, hora y aula, con bloques y tipos que pueden variar por semana. Repetir solo dentro de las fechas indicadas; no añadir feriados ni excepciones.
 - Aplicar cantidad, proporciones, cobertura, complejidad, orden y restricciones. Priorizar uso de candidatos y después estabilidad de tipos solo entre soluciones válidas.
 - Detectar imposibilidades y conservar atomicidad; distinguir búsqueda interrumpida de ausencia demostrada de solución. Probar criterios, claves, prioridades entre soluciones y casos imposibles; medir el comportamiento con un semestre y volumen de candidatos representativos.
 
-**M6-10 — Crear, corregir y regenerar horarios** · RF13, RF14, RF16; depende de M6-04, M6-08 y M6-09.
+**M6-10 — Crear, corregir y regenerar horarios** · RF13, RF14, RF16; depende de M6-04, M6-08 y M6-09. **Implementado:** contrato en [Generación de horarios](../api/endpoints/generacion-horarios.md); la creación manual se retiró y la limpieza está preparada, sin ejecutar, en `scripts/limpieza/`.
 
 - API de generación y corrección por el creador autorizado; al cambiar parámetros se regenera el mismo horario y se vuelven a seleccionar y ordenar candidatos.
 - Conservar programación y parámetros válidos ante fallo; comprobar que las correcciones mantienen las reglas acordadas, una vez resueltos los puntos de la sección 2.
@@ -123,7 +123,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Implementar `VALIDACION`, guardar autorización, fecha y observaciones y proteger la comprobación de RII02 ante cambios concurrentes.
 - Implementar envío a validación, devolución a `GENERADO`, cancelación autorizada y transición automática `VALIDADO` → `EN_REVISION`; congelar datos validados y proteger las transiciones ante carreras.
 
-**M6-14 — Revisión del jefe y regeneración vinculada** · RF18–RF20, RF22, RI17–RI18; depende de M6-09 y M6-13.
+**M6-14 — Revisión del jefe y regeneración vinculada** · RF18–RF20, RF22, RI17–RI18; depende de M6-09 y M6-13. **Implementado** (contrato en [Revisión del jefe y regeneración vinculada](../api/endpoints/revisiones.md)); se integra con el estado `EN_REVISION` que produce M6-13.
 
 - Crear `REVISION`; registrar jefe, decisión, observaciones y criterios en texto. Aprobar o solicitar nueva generación según #71.
 - Vincular un único sustituto a cada revisión, conservar el original y cambiarlo a `RECHAZADO` solo si se genera el sustituto. Probar fallos, concurrencia y acceso de jefes.
@@ -171,7 +171,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 
 ### E. Reportes y datos históricos
 
-**M6-23 — Reportes de horarios y bloques** · RF35–RF37, RF39, RI32–RI34, RI36; depende de M6-09, M6-14 y M6-28.
+**M6-23 — Reportes de horarios y bloques** · RF35–RF37, RF39, RI32–RI34, RI36; depende de M6-09, M6-14 y M6-28. **Implementado:** contrato y fórmula de equilibrio acordada en [Reportes de horarios y bloques](../api/endpoints/reportes-horarios-bloques.md).
 
 - Listar horarios generados por programa con creador, fecha y parámetros; bloques más impartidos en horarios finales por complejidad y asignatura; y horarios validados por coordinador con fecha y observaciones.
 - Comparar horarios de varios programas por asignatura y complejidad y sus criterios de equilibrio. Contar las imparticiones de los bloques y aplicar los permisos antes de agregar o comparar. Probar cada consulta con datos conocidos.

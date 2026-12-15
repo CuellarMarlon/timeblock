@@ -1,4 +1,4 @@
-import { useCallback, useId } from "react";
+import { useCallback, useId, useState } from "react";
 import {
   etiquetaNivelComplejidad,
   etiquetaTipoActividad,
@@ -9,6 +9,7 @@ import { MAX_PAGE_SIZE, nombreDe, type Catalogos } from "../../api/catalogos";
 import { useApiQuery } from "../../api/useApiQuery";
 import { moverEnGrupo } from "../generacion";
 import { QueryContent } from "./QueryContent";
+import { Pagination } from "./Pagination";
 import "../pages/BloquesHorarios.css";
 import "../pages/Generacion.css";
 
@@ -27,12 +28,23 @@ export function SelectorCandidatos({
   onChange,
   error,
 }: SelectorCandidatosProps) {
+  const [page, setPage] = useState(1);
+  const [seleccionados, setSeleccionados] = useState<Bloque[]>([]);
   const cargar = useCallback(
     (signal: AbortSignal) =>
-      listarBloques({ programaId }, { page: 1, pageSize: MAX_PAGE_SIZE }, signal),
-    [programaId],
+      listarBloques({ programaId }, { page, pageSize: MAX_PAGE_SIZE }, signal),
+    [programaId, page],
   );
   const bloques = useApiQuery(cargar);
+
+  function elegir(bloque: Bloque, marcado: boolean) {
+    setSeleccionados((anteriores) =>
+      marcado
+        ? [...anteriores.filter((b) => b.id !== bloque.id), bloque]
+        : anteriores.filter((b) => b.id !== bloque.id),
+    );
+    onChange(marcado ? [...orden, bloque.id] : orden.filter((id) => id !== bloque.id));
+  }
 
   return (
     <QueryContent
@@ -42,14 +54,24 @@ export function SelectorCandidatos({
       emptyMessage="Este programa no tiene bloques asociados. Asócialos desde Bloques de contenido."
     >
       {(pagina) => (
-        <ListaCandidatos
-          bloques={pagina.items.filter((bloque) => bloque.activo !== false)}
-          total={pagina.totalItems}
-          catalogos={catalogos}
-          orden={orden}
-          onChange={onChange}
-          error={error}
-        />
+        <>
+          <ListaCandidatos
+            bloques={pagina.items.filter((bloque) => bloque.activo !== false)}
+            seleccionados={seleccionados}
+            catalogos={catalogos}
+            orden={orden}
+            onChange={onChange}
+            onElegir={elegir}
+            error={error}
+          />
+          <Pagination
+            label="Paginación de candidatos"
+            page={pagina.page}
+            pageSize={pagina.pageSize}
+            totalItems={pagina.totalItems}
+            onPageChange={setPage}
+          />
+        </>
       )}
     </QueryContent>
   );
@@ -57,23 +79,25 @@ export function SelectorCandidatos({
 
 interface ListaCandidatosProps {
   bloques: Bloque[];
-  total: number;
+  seleccionados: Bloque[];
   catalogos: Catalogos;
   orden: string[];
   onChange: (orden: string[]) => void;
+  onElegir: (bloque: Bloque, marcado: boolean) => void;
   error?: string;
 }
 
 function ListaCandidatos({
   bloques,
-  total,
+  seleccionados,
   catalogos,
   orden,
   onChange,
+  onElegir,
   error,
 }: ListaCandidatosProps) {
   const errorId = `${useId()}-error`;
-  const porId = new Map(bloques.map((bloque) => [bloque.id, bloque]));
+  const porId = new Map([...seleccionados, ...bloques].map((bloque) => [bloque.id, bloque]));
 
   const grupos = new Map<string, Bloque[]>();
   for (const id of orden) {
@@ -82,22 +106,12 @@ function ListaCandidatos({
     grupos.set(bloque.asignaturaId, [...(grupos.get(bloque.asignaturaId) ?? []), bloque]);
   }
 
-  function alternar(id: string, marcado: boolean) {
-    onChange(marcado ? [...orden, id] : orden.filter((actual) => actual !== id));
-  }
-
-  if (bloques.length === 0) {
+  if (bloques.length === 0 && orden.length === 0) {
     return <p role="status">Este programa no tiene bloques activos para usar como candidatos.</p>;
   }
 
   return (
     <>
-      {total > bloques.length && (
-        <p className="notice" role="status">
-          Se muestran los primeros {bloques.length} de {total} bloques.
-        </p>
-      )}
-
       <div className="card">
         <table className="table table--seleccion">
           <thead>
@@ -117,7 +131,7 @@ function ListaCandidatos({
                     type="checkbox"
                     checked={orden.includes(bloque.id)}
                     aria-label={`Incluir ${bloque.descripcion}`}
-                    onChange={(event) => alternar(bloque.id, event.target.checked)}
+                    onChange={(event) => onElegir(bloque, event.target.checked)}
                   />
                 </td>
                 <td>{bloque.descripcion}</td>
@@ -152,6 +166,14 @@ function ListaCandidatos({
                 {lista.map((bloque, posicion) => (
                   <li key={bloque.id}>
                     <span>{bloque.descripcion}</span>
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-label={`Quitar ${bloque.descripcion}`}
+                      onClick={() => onElegir(bloque, false)}
+                    >
+                      Quitar
+                    </button>{" "}
                     <button
                       type="button"
                       className="btn"

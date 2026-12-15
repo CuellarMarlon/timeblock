@@ -72,8 +72,18 @@ public sealed class HorarioConfiguration : IEntityTypeConfiguration<Horario>
         builder.Property(h => h.CoberturaSolicitada)
             .HasColumnName("coberturaAsignatura")
             .HasColumnType("numeric");
-        builder.Property<Guid?>("idRevisionOrigen")
+        builder.Property(horario => horario.RevisionOrigenId)
             .HasColumnName("idRevisionOrigen");
+        builder.HasOne<Revision>()
+            .WithMany()
+            .HasForeignKey(horario => horario.RevisionOrigenId)
+            .HasConstraintName("FK_HORARIO_REVISION_idRevisionOrigen")
+            .OnDelete(DeleteBehavior.Restrict);
+        // Cada revisión origina como máximo un horario nuevo.
+        builder.HasIndex(horario => horario.RevisionOrigenId)
+            .IsUnique()
+            .HasFilter("\"idRevisionOrigen\" IS NOT NULL")
+            .HasDatabaseName("UX_HORARIO_RevisionOrigen");
 
         builder.HasOne<ProgramaAcademico>()
             .WithMany()
@@ -101,13 +111,29 @@ public sealed class HorarioConfiguration : IEntityTypeConfiguration<Horario>
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
-    private static string EstadoHorarioToDatabase(EstadoHorario estado) =>
-        estado == EstadoHorario.Generado
-            ? "GENERADO"
-            : throw new ArgumentOutOfRangeException(nameof(estado));
+    private static string EstadoHorarioToDatabase(EstadoHorario estado) => estado switch
+    {
+        EstadoHorario.Generado => "GENERADO",
+        EstadoHorario.PendienteValidacion => "PENDIENTE_VALIDACION",
+        EstadoHorario.Validado => "VALIDADO",
+        EstadoHorario.EnRevision => "EN_REVISION",
+        EstadoHorario.Aprobado => "APROBADO",
+        EstadoHorario.RequiereRegeneracion => "REQUIERE_REGENERACION",
+        EstadoHorario.Rechazado => "RECHAZADO",
+        EstadoHorario.Cancelado => "CANCELADO",
+        _ => throw new ArgumentOutOfRangeException(nameof(estado))
+    };
 
-    private static EstadoHorario EstadoHorarioFromDatabase(string valor) =>
-        valor == "GENERADO"
-            ? EstadoHorario.Generado
-            : throw new ArgumentOutOfRangeException(nameof(valor));
+    private static EstadoHorario EstadoHorarioFromDatabase(string valor) => valor switch
+    {
+        "GENERADO" => EstadoHorario.Generado,
+        "PENDIENTE_VALIDACION" => EstadoHorario.PendienteValidacion,
+        "VALIDADO" => EstadoHorario.Validado,
+        "EN_REVISION" => EstadoHorario.EnRevision,
+        "APROBADO" => EstadoHorario.Aprobado,
+        "REQUIERE_REGENERACION" => EstadoHorario.RequiereRegeneracion,
+        "RECHAZADO" => EstadoHorario.Rechazado,
+        "CANCELADO" => EstadoHorario.Cancelado,
+        _ => throw new ArgumentOutOfRangeException(nameof(valor))
+    };
 }

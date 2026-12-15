@@ -13,23 +13,59 @@ namespace Timeblock.Api.Controllers;
 [Route("api/horarios")]
 public sealed class HorariosController(HorariosService horarios, IActorActual actor) : ControllerBase
 {
-    [HttpPost]
+    /// <summary>Genera un horario nuevo para el semestre con los criterios indicados.</summary>
+    [HttpPost("generar")]
     [Authorize(Roles = "coordinador")]
     [ProducesResponseType<HorarioResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<HorarioResponse>> Crear(
-        CrearHorarioRequest request,
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<HorarioResponse>> Generar(
+        GenerarHorarioRequest request,
         CancellationToken ct)
     {
         if (request.CoordinadorId != actor.PersonaId) return Forbid();
         HorarioResponse creado = HorarioResponse.FromDetalle(
-            await horarios.CrearAsync(HorariosRequestMapper.ToCommand(request), ct));
+            await horarios.GenerarAsync(HorariosRequestMapper.ToCommand(request), ct));
 
         return CreatedAtAction(nameof(Obtener), new { horarioId = creado.Id }, creado);
     }
+
+    /// <summary>Vuelve a generar el mismo horario con nuevos criterios y candidatos.</summary>
+    [HttpPost("{horarioId:guid}/regenerar")]
+    [Authorize(Roles = "coordinador")]
+    [ProducesResponseType<HorarioResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<HorarioResponse>> Regenerar(
+        Guid horarioId,
+        DatosGeneracionRequest request,
+        CancellationToken ct)
+    {
+        if (request.CoordinadorId != actor.PersonaId) return Forbid();
+        return Ok(HorarioResponse.FromDetalle(
+            await horarios.RegenerarAsync(HorariosRequestMapper.ToCommand(horarioId, request), ct)));
+    }
+
+    /// <summary>Sustituye la programación de un horario generado si cumple las reglas de edición.</summary>
+    [HttpPut("{horarioId:guid}/imparticiones")]
+    [Authorize(Roles = "coordinador")]
+    [ProducesResponseType<HorarioResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<HorarioResponse>> Corregir(
+        Guid horarioId,
+        CorregirProgramacionRequest request,
+        CancellationToken ct) =>
+        Ok(HorarioResponse.FromDetalle(await horarios.CorregirAsync(
+            HorariosRequestMapper.ToCommand(horarioId, actor.PersonaId, request), ct)));
 
     [HttpGet]
     [ProducesResponseType<PagedResult<HorarioResponse>>(StatusCodes.Status200OK)]

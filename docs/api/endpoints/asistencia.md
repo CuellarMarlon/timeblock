@@ -121,10 +121,23 @@ En el ejemplo, Luis está ausente y Marta todavía no tiene registro: son situac
 ## Reglas y validaciones
 
 - La impartición debe existir: debe haber una asociación del horario con ese bloque en esa fecha.
+- La impartición debe estar completa, con hora de inicio, hora de fin y aula.
 - El estudiante debe tener una asignación vigente al horario en la fecha de la impartición (RII05). La vigencia se evalúa para esa fecha, no para la fecha en que se registra. Cerrar una asignación más tarde no invalida los registros de fechas anteriores.
 - `estado` es obligatorio y debe ser uno de los cuatro valores. Se ignoran las demás propiedades del cuerpo.
 - Existe un único registro por estudiante e impartición. Dos peticiones simultáneas sobre el mismo registro no crean duplicados; prevalece la última confirmada.
 - Los registros se conservan si el estudiante se desmatricula o la asignación se cierra, y siguen siendo consultables por quienes tengan permiso.
+- Se admiten fechas futuras: el usuario decidió no añadir una restricción temporal adicional a RII05.
+- El estado `justificada` corresponde a `AUSENCIA_JUSTIFICADA` en el diseño y la base de datos. `fechaRegistro` se guarda en UTC y cambia cuando cambia el estado; repetir el mismo estado no la modifica.
+- La vigencia es semiabierta y cubre la fecha si comparte algún instante del día UTC. Una asignación vacía (`inicio == fin`) no cubre ningún día.
+
+### Concurrencia y conservación
+
+PostgreSQL verifica RII05 incluso para escrituras directas. Los cambios de
+asistencia y de asignación se serializan por estudiante; cerrar o eliminar una
+asignación se rechaza si deja un registro histórico sin ninguna asignación que
+cubra el día. La clave de la impartición está protegida con una clave foránea;
+una impartición con asistencia no puede quedar incompleta. La identidad de un
+registro no puede cambiarse: solo se corrige su estado.
 
 ## Errores esperados
 
@@ -204,7 +217,8 @@ Errores en pantalla: `400` muestra el mensaje de validación; `409` y `403` se m
 
 ## Decisiones de implementación
 
-1. **Fechas futuras.** El contrato no establece una validación de fecha futura; no se añade una regla en el frontend.
-2. **Registro por lote.** El frontend realiza una petición `PUT` por estudiante. No existe una operación de guardado por lote.
-3. **Quién registró y cuándo, y observaciones.** No forman parte de los datos expuestos por este contrato.
-4. **Concurrencia.** Prevalece la última operación confirmada por el servidor.
+- **Fechas futuras:** se admiten; no se añade una restricción temporal en el frontend.
+- **Registro por lote:** se realiza una petición `PUT` por estudiante; no existe una operación de guardado por lote.
+- **Fecha, autor y observaciones:** el diseño incluye la fecha de registro, pero no el autor ni observaciones. Estos datos no forman parte de los datos expuestos por el contrato.
+- **Concurrencia:** las operaciones simultáneas sobre el mismo registro se serializan por estudiante; prevalece la última confirmada.
+- **Nombre del estudiante:** el nombre mostrado en la lista corresponde al nombre de persona existente.

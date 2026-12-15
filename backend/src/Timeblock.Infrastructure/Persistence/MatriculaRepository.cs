@@ -33,16 +33,30 @@ public sealed class MatriculaRepository(TimeblockDbContext db) : IMatriculaRepos
         }
     }
 
+    /// <summary>
+    /// PostgreSQL rechaza la baja si el estudiante tiene asignaciones activas
+    /// en el programa, también si se crean a la vez que se intenta la baja.
+    /// </summary>
     public async Task<bool> EliminarAsync(Guid estudianteId, Guid programaId, CancellationToken ct)
     {
-        int eliminadas = await db.Matriculas
-            .Where(matricula =>
-                matricula.EstudianteId == estudianteId &&
-                matricula.ProgramaId == programaId)
-            .ExecuteDeleteAsync(ct);
+        try
+        {
+            int eliminadas = await db.Matriculas
+                .Where(matricula =>
+                    matricula.EstudianteId == estudianteId &&
+                    matricula.ProgramaId == programaId)
+                .ExecuteDeleteAsync(ct);
 
-        return eliminadas > 0;
+            return eliminadas > 0;
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.CheckViolation &&
+                                           ex.MessageText.StartsWith(PrefijoAsignacionActiva, StringComparison.Ordinal))
+        {
+            throw new ResourceConflictException(ex.MessageText[PrefijoAsignacionActiva.Length..], ex);
+        }
     }
+
+    private const string PrefijoAsignacionActiva = "ASIGNACION_ACTIVA: ";
 
     public Task<PagedResult<Matricula>> ListarPorProgramaAsync(Guid programaId, PageRequest page, CancellationToken ct) =>
         db.Matriculas.AsNoTracking()

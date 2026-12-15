@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   cargarCatalogos: vi.fn(),
   obtenerHorario: vi.fn(),
   listarAulas: vi.fn(),
+  sesion: vi.fn(),
 }));
 
 vi.mock("../../api/aulas", async (importOriginal) => ({
@@ -23,6 +24,7 @@ vi.mock("../../api/horarios", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/horarios")>()),
   obtenerHorario: mocks.obtenerHorario,
 }));
+vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
 
 const catalogos = {
   programas: [{ id: "p1", nombre: "Ingeniería Informática", planEstudio: "2024" }],
@@ -73,6 +75,10 @@ describe("HorarioDetallePage", () => {
     vi.resetAllMocks();
     mocks.cargarCatalogos.mockResolvedValue(catalogos);
     mocks.obtenerHorario.mockResolvedValue(horario);
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { rol: "coordinador", personaId: "c1" },
+    });
     mocks.listarAulas.mockResolvedValue({
       items: [{ id: "u1", edificio: "Edificio A", capacidad: 30 }],
       page: 1,
@@ -93,6 +99,17 @@ describe("HorarioDetallePage", () => {
     expect(screen.getByRole("row", { name: /2026-11-20/ })).toHaveTextContent("Derivadas");
     expect(screen.getByRole("row", { name: /2026-11-27/ })).toHaveTextContent("Cálculo");
     expect(screen.getAllByRole("link", { name: "Derivadas" })).toHaveLength(2);
+  });
+
+  it("no ofrece corrección ni regeneración a otro coordinador", async () => {
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { rol: "coordinador", personaId: "otro" },
+    });
+    renderPagina();
+    await screen.findByText("GENERADO");
+    expect(screen.queryByRole("link", { name: "Corregir horario" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Regenerar horario" })).not.toBeInTheDocument();
   });
 
   it("muestra el aviso de éxito tras crear el horario", async () => {

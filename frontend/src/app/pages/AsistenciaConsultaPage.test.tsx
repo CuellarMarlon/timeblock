@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "../../api/errors";
 import { MiAsistenciaPage, ConsultaAsistenciaPage } from "./AsistenciaConsultaPage";
@@ -57,7 +57,7 @@ describe("pantallas de consulta de asistencia", () => {
     render(<MiAsistenciaPage />);
 
     expect(await screen.findByText("2026-12-15")).toBeInTheDocument();
-    expect(screen.getByText("Presente")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Presente")).toBeInTheDocument();
     expect(screen.queryByLabelText("Identificador del estudiante")).not.toBeInTheDocument();
     expect(mocks.listarAsistencias).toHaveBeenCalledWith(
       {},
@@ -88,8 +88,8 @@ describe("pantallas de consulta de asistencia", () => {
     await user.click(screen.getByRole("button", { name: "Consultar" }));
 
     expect(await screen.findByText("Ana Pérez")).toBeInTheDocument();
-    expect(screen.getByText("Ausente")).toBeInTheDocument();
-    expect(screen.getByText("Sin registrar")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /Ana Pérez/ })).getByText("Ausente")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /Luis Gómez/ })).getByText("Sin registrar")).toBeInTheDocument();
     expect(mocks.listarAsistenciaImparticion).toHaveBeenCalledWith(
       { horarioId: "h1", bloqueId: "b1", fecha: "2026-12-15" },
       { page: 1, pageSize: 100 },

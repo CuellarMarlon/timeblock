@@ -99,7 +99,7 @@ Respuesta `200 OK`:
 Mismos parámetros de fecha y franja, más `programaId` (opcional). Devuelve los
 horarios que tienen al menos una clase que se solape con la franja. Incluye las
 imparticiones completas de todos los estados que ocupan un aula;
-actualmente el único estado implementado es `GENERADO`. Esto es coherente con
+las imparticiones de horarios rechazados por regeneración se eliminan al guardar el sustituto; los demás horarios con imparticiones completas siguen ocupando sus aulas. Esto es coherente con
 la restricción de solapamiento de aulas, que también protege esos horarios.
 
 ```json

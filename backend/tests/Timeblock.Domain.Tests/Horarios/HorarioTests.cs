@@ -12,6 +12,37 @@ public sealed class HorarioTests
         new(2026, 10, 12, 14, 30, 0, TimeSpan.Zero);
 
     [Fact]
+    public void Validacion_ExigeProgramacionCompletaYAplicaTransiciones()
+    {
+        var (horario, bloque) = CrearHorarioYBloqueAsociado();
+        Assert.Throws<DomainException>(() => horario.EnviarAValidacion());
+        horario.AgregarBloque(bloque, new DateOnly(2026, 10, 19),
+            new ProgramacionImparticion(new TimeOnly(8, 0), new TimeOnly(9, 0), Guid.NewGuid()));
+        horario.EnviarAValidacion();
+        Assert.Equal(EstadoHorario.PendienteValidacion, horario.Estado);
+        Assert.Throws<DomainException>(() => horario.AgregarBloque(bloque, new DateOnly(2026, 10, 20)));
+        horario.DevolverParaCorreccion();
+        Assert.Equal(EstadoHorario.Generado, horario.Estado);
+        horario.EnviarAValidacion();
+        horario.ValidarYEnviarARevision();
+        Assert.Equal(EstadoHorario.EnRevision, horario.Estado);
+        Assert.Throws<DomainException>(() => horario.Cancelar());
+        Assert.Throws<DomainException>(() => horario.DevolverParaCorreccion());
+        Assert.Throws<DomainException>(() => horario.FijarParametrosGeneracion(
+            new ParametrosGeneracion(1, 1, 0, 0, 0, NivelComplejidad.Medio)));
+    }
+
+    [Fact]
+    public void Cancelacion_ConservaElHorarioEImpideNuevasTransiciones()
+    {
+        var (horario, _) = CrearHorarioYBloqueAsociado();
+        horario.Cancelar();
+        Assert.Equal(EstadoHorario.Cancelado, horario.Estado);
+        Assert.Throws<DomainException>(() => horario.EnviarAValidacion());
+        Assert.Throws<DomainException>(() => horario.ValidarYEnviarARevision());
+    }
+
+    [Fact]
     public void CrearGenerado_GuardaParametrosYRechazaFechasFueraDelPeriodo()
     {
         var (manual, bloque) = CrearHorarioYBloqueAsociado();

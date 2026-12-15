@@ -49,3 +49,18 @@ export function generarHorario(datos: GenerarHorario): Promise<Horario> {
 export function regenerarHorario(horarioId: string, datos: DatosGeneracion): Promise<Horario> {
   return apiClient.post<Horario>(`/api/horarios/${horarioId}/regenerar`, datos);
 }
+
+export interface ImparticionCorregida {
+  bloqueId: string;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  aulaId: string;
+}
+
+export function corregirHorario(
+  horarioId: string,
+  imparticiones: ImparticionCorregida[],
+): Promise<Horario> {
+  return apiClient.put<Horario>(`/api/horarios/${horarioId}/imparticiones`, { imparticiones });
+}

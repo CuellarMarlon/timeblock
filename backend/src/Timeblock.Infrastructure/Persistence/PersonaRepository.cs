@@ -265,6 +265,10 @@ public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepositor
                 restriccion.SqlState == PostgresErrorCodes.CheckViolation &&
                 restriccion.MessageText.StartsWith("AUTORIZACION_HORARIO:", StringComparison.Ordinal))
                 throw new ResourceConflictException("El cambio invalidaría horarios que utilizan esta autorización.", ex);
+            if (ex is DbUpdateException { InnerException: PostgresException validacion } &&
+                validacion.SqlState == PostgresErrorCodes.CheckViolation &&
+                validacion.MessageText.StartsWith("VALIDACION_AUTORIZACION:", StringComparison.Ordinal))
+                throw new ResourceConflictException("El cambio invalidaría una validación histórica.", ex);
             throw;
         }
     }
@@ -288,6 +292,12 @@ public sealed class PersonaRepository(TimeblockDbContext db) : IPersonaRepositor
             ex.ConstraintName == "FK_HORARIO_COORDINADOR_EN_PROGRAMA_idCoordinadorGen_idPrograma~")
         {
             throw new ResourceConflictException("No se puede eliminar la autorización porque un horario la utiliza.", ex);
+        }
+        catch (PostgresException ex) when (
+            (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation || ex.SqlState == "23001") &&
+            ex.ConstraintName == "FK_VALIDACION_COORDINADOR_EN_PROGRAMA_idCoordinadorVal_idProgr~")
+        {
+            throw new ResourceConflictException("No se puede eliminar la autorización porque una validación la utiliza.", ex);
         }
     }
 

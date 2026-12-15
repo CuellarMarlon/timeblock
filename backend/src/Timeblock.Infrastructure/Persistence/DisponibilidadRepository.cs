@@ -82,10 +82,18 @@ public sealed class DisponibilidadRepository(TimeblockDbContext db, IMemoryCache
             .Select(c => new { c.HorarioId, AulaId = c.AulaId!.Value, c.Fecha, HoraInicio = c.HoraInicio!.Value, HoraFin = c.HoraFin!.Value })
             .ToListAsync(ct);
         var items = pagina.Select(h => new HorarioDisponible(h.Id, h.ProgramaId, h.ProgramaNombre,
-            h.PeriodoAcademico, h.Estado.ToString().ToUpperInvariant(), filas.Where(c => c.HorarioId == h.Id)
+            h.PeriodoAcademico, EstadoTexto(h.Estado), filas.Where(c => c.HorarioId == h.Id)
                 .Select(c => new ClaseDisponible(c.AulaId, c.Fecha, c.HoraInicio, c.HoraFin)).ToList())).ToList();
         return new PagedResult<HorarioDisponible>(items, q.Pagina.Page, q.Pagina.PageSize, total);
     }
 
     private static string EscaparLike(string valor) => valor.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    private static string EstadoTexto(Timeblock.Domain.Horarios.EstadoHorario estado) => estado switch
+    {
+        Timeblock.Domain.Horarios.EstadoHorario.PendienteValidacion => "PENDIENTE_VALIDACION",
+        Timeblock.Domain.Horarios.EstadoHorario.EnRevision => "EN_REVISION",
+        Timeblock.Domain.Horarios.EstadoHorario.RequiereRegeneracion => "REQUIERE_REGENERACION",
+        _ => estado.ToString().ToUpperInvariant()
+    };
 }

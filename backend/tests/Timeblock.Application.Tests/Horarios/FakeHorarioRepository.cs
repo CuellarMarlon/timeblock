@@ -72,6 +72,45 @@ public sealed class FakeHorarioRepository : IHorarioRepository
         return Task.FromResult(existentes);
     }
 
+    /// <summary>Ocupaciones adicionales de aulas, además de las de los horarios guardados.</summary>
+    public List<ImparticionOcupada> OcupacionesExtra { get; } = [];
+
+    public Task<IReadOnlyList<Guid>> ObtenerAulasAsync(CancellationToken ct)
+    {
+        Consultas++;
+        return Task.FromResult<IReadOnlyList<Guid>>(Aulas.Order().ToList());
+    }
+
+    public Task<IReadOnlyList<ImparticionOcupada>> ObtenerImparticionesOcupadasAsync(
+        DateOnly desde, DateOnly hasta, Guid? excluirHorarioId, CancellationToken ct)
+    {
+        Consultas++;
+        IReadOnlyList<ImparticionOcupada> ocupadas = Horarios
+            .Where(h => h.Id != excluirHorarioId)
+            .SelectMany(h => h.Bloques)
+            .Where(b => b.AulaId.HasValue && b.Fecha >= desde && b.Fecha <= hasta)
+            .Select(b => new ImparticionOcupada(b.AulaId!.Value, b.Fecha, b.HoraInicio!.Value, b.HoraFin!.Value))
+            .Concat(OcupacionesExtra.Where(o => o.Fecha >= desde && o.Fecha <= hasta))
+            .ToList();
+        return Task.FromResult(ocupadas);
+    }
+
+    public Task ReemplazarProgramacionAsync(
+        Horario versionEsperada, PeriodoAcademico periodo, ParametrosGeneracion parametros,
+        IReadOnlyList<ClaseProgramada> clases, CancellationToken ct)
+    {
+        if (ErrorAlGuardar is not null)
+        {
+            throw ErrorAlGuardar;
+        }
+
+        Horario actual = Horarios.Single(h => h.Id == versionEsperada.Id);
+        if (!versionEsperada.TieneMismaProgramacion(actual))
+            throw new Timeblock.Application.Common.Exceptions.ResourceConflictException("El horario cambió durante la operación.");
+        actual.ReemplazarProgramacion(periodo, parametros, clases);
+        return Task.CompletedTask;
+    }
+
     public Task AgregarAsync(Horario horario, CancellationToken ct)
     {
         if (ErrorAlGuardar is not null)

@@ -403,7 +403,7 @@ public sealed class HorarioRepositoryIntegrationTests
         return new Escenario(programa, asignatura.Id, coordinador, inicio, teoria, practica);
     }
 
-    private static HorariosService Servicio(TimeblockDbContext db) =>
+    private static ServicioSemilla Servicio(TimeblockDbContext db) =>
         new(new HorarioRepository(db), TimeProvider.System);
 
     private static CrearHorarioCommand Comando(
@@ -421,7 +421,7 @@ public sealed class HorarioRepositoryIntegrationTests
         Escenario e = await CrearEscenarioAsync(db);
         // Reloj con fracciones de 100 ns, como el del sistema en Linux y
         // Windows; PostgreSQL solo conserva microsegundos.
-        var servicio = new HorariosService(
+        var servicio = new ServicioSemilla(
             new HorarioRepository(db), new RelojManual(ConFraccionesDe100Ns(DateTimeOffset.UtcNow)));
         string periodo = "01-03-2031 - 31-03-2031";
 
@@ -438,7 +438,8 @@ public sealed class HorarioRepositoryIntegrationTests
         Assert.Equal(3, creado.CantTotalBloques);
         Assert.Equal(3, creado.Bloques.Count);
 
-        creado.Horario.FijarParametrosGeneracion(new ParametrosGeneracion(
+        Horario seguimiento = await db.Horarios.SingleAsync(h => h.Id == creado.Horario.Id);
+        seguimiento.FijarParametrosGeneracion(new ParametrosGeneracion(
             3, .5m, .5m, 0m, .8m, NivelComplejidad.Medio));
         await db.SaveChangesAsync();
 
@@ -496,8 +497,8 @@ public sealed class HorarioRepositoryIntegrationTests
         string periodo = "01-03-2031 - 31-03-2031";
         var repositorio = new HorarioRepository(db);
 
-        var antiguo = new HorariosService(repositorio, new RelojManual(DateTimeOffset.UtcNow.AddMinutes(-10)));
-        var reciente = new HorariosService(repositorio, new RelojManual(DateTimeOffset.UtcNow));
+        var antiguo = new ServicioSemilla(repositorio, new RelojManual(DateTimeOffset.UtcNow.AddMinutes(-10)));
+        var reciente = new ServicioSemilla(repositorio, new RelojManual(DateTimeOffset.UtcNow));
         HorarioDetalle primero = await antiguo.CrearAsync(
             Comando(e, periodo, new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
         HorarioDetalle segundo = await reciente.CrearAsync(
@@ -521,7 +522,7 @@ public sealed class HorarioRepositoryIntegrationTests
         await db.Database.MigrateAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         Escenario e = await CrearEscenarioAsync(db);
-        HorariosService servicio = Servicio(db);
+        ServicioSemilla servicio = Servicio(db);
 
         var personas = new PersonasService(new PersonaRepository(db));
         Guid sinAutorizacion = await CrearCoordinadorAsync(personas, "Marta Díaz");
@@ -569,7 +570,7 @@ public sealed class HorarioRepositoryIntegrationTests
         await db.Database.MigrateAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         Escenario e = await CrearEscenarioAsync(db);
-        HorariosService servicio = Servicio(db);
+        ServicioSemilla servicio = Servicio(db);
         var personas = new PersonasService(new PersonaRepository(db));
 
         Guid vencida = await CrearCoordinadorAsync(personas, "Vencida");
@@ -616,5 +617,161 @@ public sealed class HorarioRepositoryIntegrationTests
     private sealed class RelojManual(DateTimeOffset ahora) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => ahora;
+    }
+
+    [PostgreSqlFact]
+    public async Task ReemplazarProgramacion_ConVersionDesactualizada_RechazaSinSobrescribir()
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        await db.Database.MigrateAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        Escenario e = await CrearEscenarioAsync(db);
+        Guid aula = await SembrarAulaAsync(db);
+        var repo = new HorarioRepository(db);
+        var periodo = new PeriodoAcademico(new DateOnly(2031, 3, 1), new DateOnly(2031, 3, 31));
+        var parametros = new ParametrosGeneracion(1, 1m, 0m, 0m, 0m, NivelComplejidad.Medio);
+        HorarioDetalle creado = await Servicio(db).CrearAsync(
+            Comando(e, periodo.ToString(), new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+        db.ChangeTracker.Clear();
+        Horario primeraLectura = (await repo.ObtenerAsync(creado.Horario.Id, CancellationToken.None))!;
+        Horario segundaLectura = (await repo.ObtenerAsync(creado.Horario.Id, CancellationToken.None))!;
+        var primera = new ClaseProgramada(e.Teoria, Fecha1, new TimeOnly(8, 0), new TimeOnly(9, 30), aula);
+        var segunda = new ClaseProgramada(e.Teoria, Fecha2, new TimeOnly(8, 0), new TimeOnly(9, 30), aula);
+
+        await repo.ReemplazarProgramacionAsync(primeraLectura, periodo, parametros, [primera], CancellationToken.None);
+        db.ChangeTracker.Clear();
+        await Assert.ThrowsAsync<ResourceConflictException>(() =>
+            repo.ReemplazarProgramacionAsync(segundaLectura, periodo, parametros, [segunda], CancellationToken.None));
+        Horario conservado = (await repo.ObtenerAsync(creado.Horario.Id, CancellationToken.None))!;
+        Assert.Equal(Fecha1, Assert.Single(conservado.Bloques).Fecha);
+        await transaction.RollbackAsync();
+    }
+
+    [PostgreSqlFact]
+    public async Task ReemplazarProgramacion_SustituyeImparticionesYCriteriosEnUnaTransaccion()
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        await db.Database.MigrateAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        Escenario e = await CrearEscenarioAsync(db);
+        Guid aula = await SembrarAulaAsync(db);
+        var repositorio = new HorarioRepository(db);
+        var periodo = new PeriodoAcademico(new DateOnly(2031, 3, 1), new DateOnly(2031, 3, 31));
+        var parametros = new ParametrosGeneracion(2, 1m, 0m, 0m, 0m, NivelComplejidad.Medio);
+
+        HorarioDetalle horario = await Servicio(db).CrearAsync(
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+        db.ChangeTracker.Clear();
+
+        await repositorio.ReemplazarProgramacionAsync(horario.Horario, periodo, parametros,
+        [
+            new ClaseProgramada(e.Teoria, Fecha1, new TimeOnly(8, 0), new TimeOnly(9, 30), aula),
+            new ClaseProgramada(e.Teoria, Fecha2, new TimeOnly(8, 0), new TimeOnly(9, 30), aula),
+        ], CancellationToken.None);
+        db.ChangeTracker.Clear();
+
+        Horario leido = (await repositorio.ObtenerAsync(horario.Horario.Id, CancellationToken.None))!;
+        Assert.Equal(2, leido.CantidadImparticionesSolicitada);
+        Assert.Equal(2, leido.Bloques.Count);
+        Assert.All(leido.Bloques, b => Assert.Equal(aula, b.AulaId));
+        await transaction.RollbackAsync();
+    }
+
+    [PostgreSqlFact]
+    public async Task ReemplazarProgramacion_ConUnAulaOcupada_FallaYConservaLaVersionAnterior()
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        await db.Database.MigrateAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        Escenario e = await CrearEscenarioAsync(db);
+        Guid aula = await SembrarAulaAsync(db);
+        var repositorio = new HorarioRepository(db);
+        var periodo = new PeriodoAcademico(new DateOnly(2031, 3, 1), new DateOnly(2031, 3, 31));
+        var parametros = new ParametrosGeneracion(1, 1m, 0m, 0m, 0m, NivelComplejidad.Medio);
+        var clase = new ClaseProgramada(e.Teoria, Fecha1, new TimeOnly(8, 0), new TimeOnly(9, 30), aula);
+
+        HorarioDetalle uno = await Servicio(db).CrearAsync(
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Teoria.Id, Fecha1)), CancellationToken.None);
+        HorarioDetalle otro = await Servicio(db).CrearAsync(
+            Comando(e, "01-03-2031 - 31-03-2031", new BloqueEnHorarioCommand(e.Practica.Id, Fecha1, new TimeOnly(8, 0), new TimeOnly(9, 30), aula)),
+            CancellationToken.None);
+        db.ChangeTracker.Clear();
+        await tx_savepoint(db, transaction);
+
+        await Assert.ThrowsAsync<ResourceConflictException>(() =>
+            repositorio.ReemplazarProgramacionAsync(uno.Horario, periodo, parametros, [clase], CancellationToken.None));
+        await transaction.RollbackToSavepointAsync("antes_reemplazo");
+        db.ChangeTracker.Clear();
+
+        Horario conservado = (await repositorio.ObtenerAsync(uno.Horario.Id, CancellationToken.None))!;
+        Assert.Null(conservado.CantidadImparticionesSolicitada);
+        Assert.Equal(e.Teoria.Id, Assert.Single(conservado.Bloques).BloqueId);
+        Assert.NotNull(otro);
+        await transaction.RollbackAsync();
+    }
+
+    private static Task tx_savepoint(TimeblockDbContext db, Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction t) =>
+        t.CreateSavepointAsync("antes_reemplazo");
+
+    private static async Task<Guid> SembrarAulaAsync(TimeblockDbContext db)
+    {
+        var id = Guid.NewGuid();
+        db.Aulas.Add(new AulaRecord { IdAula = id, Edificio = $"Prueba {id:N}", Capacidad = 30 });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        return id;
+    }
+
+    /// <summary>Datos para sembrar un horario sin criterios de generación (como los de M4).</summary>
+    private sealed record BloqueEnHorarioCommand(
+        Guid BloqueId, DateOnly Fecha, TimeOnly? HoraInicio = null, TimeOnly? HoraFin = null, Guid? AulaId = null);
+
+    private sealed record CrearHorarioCommand(
+        Guid ProgramaId, string PeriodoAcademico, Guid CoordinadorId, IReadOnlyCollection<BloqueEnHorarioCommand> Bloques);
+
+    /// <summary>
+    /// La creación manual de M4 se retiró de la aplicación; estas pruebas de
+    /// persistencia siguen necesitando horarios con asociaciones parciales o
+    /// completas, así que los siembran con el dominio y el repositorio reales.
+    /// </summary>
+    private sealed class ServicioSemilla(IHorarioRepository repositorio, TimeProvider reloj)
+    {
+        private readonly HorariosService _servicio = new(repositorio, reloj);
+
+        public Task<HorarioDetalle> ObtenerAsync(Guid id, CancellationToken ct) => _servicio.ObtenerAsync(id, ct);
+
+        public Task<Timeblock.Application.Common.Pagination.PagedResult<HorarioDetalle>> ListarAsync(
+            HorarioFilter filtro, int? page, int? pageSize, CancellationToken ct) =>
+            _servicio.ListarAsync(filtro, page, pageSize, ct);
+
+        public async Task<HorarioDetalle> CrearAsync(CrearHorarioCommand command, CancellationToken ct)
+        {
+            if (!await repositorio.ExisteProgramaAsync(command.ProgramaId, ct))
+                throw new ResourceNotFoundException($"No existe el programa '{command.ProgramaId}'.");
+            if (!await repositorio.ExisteCoordinadorAsync(command.CoordinadorId, ct))
+                throw new ResourceNotFoundException($"No existe el coordinador '{command.CoordinadorId}'.");
+
+            DateTimeOffset ahora = reloj.GetUtcNow();
+            DateOnly hoy = DateOnly.FromDateTime(ahora.UtcDateTime);
+            AutorizacionCoordinador autorizacion = (await repositorio.ObtenerAutorizacionesAsync(command.CoordinadorId, command.ProgramaId, ct))
+                .Where(a => a.PermiteGenerarEn(hoy)).OrderByDescending(a => a.FechaInicio).FirstOrDefault()
+                ?? throw new DomainException("Sin autorización vigente.", TipoErrorDominio.AutorizacionNegocio);
+
+            Guid[] ids = command.Bloques.Select(b => b.BloqueId).Distinct().ToArray();
+            Dictionary<Guid, BloqueContenido> bloques = (await repositorio.ObtenerBloquesAsync(ids, ct)).ToDictionary(b => b.Id);
+            foreach (Guid id in ids)
+                if (!bloques.ContainsKey(id)) throw new ResourceNotFoundException($"No existe el bloque '{id}'.");
+
+            Horario horario = Horario.Crear(Guid.NewGuid(), ahora, command.PeriodoAcademico, command.ProgramaId, command.CoordinadorId, autorizacion);
+            foreach (BloqueEnHorarioCommand b in command.Bloques)
+            {
+                ProgramacionImparticion? programacion = b.HoraInicio is { } inicio && b.HoraFin is { } fin && b.AulaId is { } aula
+                    ? new ProgramacionImparticion(inicio, fin, aula) : null;
+                horario.AgregarBloque(bloques[b.BloqueId], b.Fecha, programacion);
+            }
+
+            await repositorio.AgregarAsync(horario, ct);
+            return (await _servicio.ObtenerAsync(horario.Id, ct));
+        }
     }
 }

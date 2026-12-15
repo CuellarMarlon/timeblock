@@ -201,8 +201,8 @@ pnpm run format
 ## Datos de demostración
 
 Con la API en marcha y la base migrada, este script carga a través de la API
-personas, programas, asignaturas, autorizaciones, matrículas, bloques y dos
-horarios de ejemplo, y comprueba que los casos inválidos se rechazan. Se puede
+personas, programas, asignaturas, autorizaciones, matrículas, bloques, aulas y dos
+horarios de ejemplo generados automáticamente, y comprueba que los casos inválidos se rechazan. Se puede
 ejecutar varias veces sin duplicar datos:
 
 ```bash
@@ -298,6 +298,10 @@ sesión está en [Sesión](docs/api/endpoints/sesion.md).
 - Un bloque incluido en algún horario conserva su asignatura, tipo de actividad
   y complejidad, que interpretan esos horarios y sus reportes; un trigger lo
   impide también ante altas simultáneas. La descripción puede corregirse.
+- `HORARIO_ESTUDIANTE` guarda el historial de asignaciones con vigencia
+  semiabierta en UTC. Triggers aplican RII08, la matrícula y el estado
+  `APROBADO`, e impiden desmatricular con asignaciones activas, también ante
+  operaciones simultáneas.
 - Las fechas que se referencian se dan de alta en `FECHA` al guardar, con
   `INSERT … ON CONFLICT DO NOTHING` y en la misma transacción que el resto de
   los cambios. Dos guardados simultáneos con la misma fecha nueva no fallan, y

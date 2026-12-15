@@ -309,6 +309,7 @@ export function GeneracionForm({ catalogos, horario }: GeneracionFormProps) {
         <legend>Bloques candidatos y su orden</legend>
         {valores.programaId ? (
           <SelectorCandidatos
+            key={valores.programaId}
             programaId={valores.programaId}
             catalogos={catalogos}
             orden={valores.bloqueIds}
