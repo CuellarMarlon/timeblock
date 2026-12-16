@@ -16,6 +16,16 @@ function clientWith(response: Response | Error | DOMException) {
 }
 
 describe("createApiClient", () => {
+  it("serializa colecciones como parámetros repetidos", async () => {
+    const { client, fetchMock } = clientWith(jsonResponse([]));
+    await client.get("/api/reportes/comparacion-programas", {
+      query: { programaIds: ["p1", "p2"] },
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://api.test/api/reportes/comparacion-programas?programaIds=p1&programaIds=p2",
+      expect.anything(),
+    );
+  });
   it("une la URL base con la ruta y omite los parámetros vacíos", async () => {
     const { client, fetchMock } = clientWith(jsonResponse([]));
 

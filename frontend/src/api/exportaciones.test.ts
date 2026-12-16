@@ -4,6 +4,13 @@ import { exportarReportePdf, exportarListadoPdf, exportarMisDatosPdf } from "./e
 afterEach(() => vi.unstubAllGlobals());
 
 describe("exportaciones PDF", () => {
+  it("envía todos los programas de una comparación como parámetros repetidos", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(["pdf"]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await exportarReportePdf("comparacion-programas", { programaIds: ["p1", "p2"] });
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.searchParams.getAll("programaIds")).toEqual(["p1", "p2"]);
+  });
   it("envía filtros, orden y paginación con la sesión de usuario", async () => {
     const fetchMock = vi.fn().mockImplementation(() =>
       Promise.resolve(

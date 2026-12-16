@@ -20,14 +20,14 @@ export interface OrdenReporte {
 /** Filtros compartidos; cada reporte utiliza solo los que admite su contrato. */
 export interface FiltrosReporte {
   programaId?: string;
-  programaIds?: string;
+  programaIds?: string[];
   desde?: string;
   hasta?: string;
   estado?: string;
   complejidad?: string;
   tipoActividad?: string;
   limite?: number;
-  [filtro: string]: string | number | boolean | null | undefined;
+  [filtro: string]: string | number | boolean | string[] | null | undefined;
 }
 
 export interface ConsultaReporte extends FiltrosReporte, PageParams, OrdenReporte {}
@@ -59,15 +59,21 @@ export interface GraficosReporte {
 export type FilaReporte = Record<string, unknown>;
 
 /** Consulta una página del reporte con filtros y ordenación en el servidor. */
-export function listarReporte<T = FilaReporte>(
+export async function listarReporte<T = FilaReporte>(
   reporte: TipoReporte,
   consulta: ConsultaReporte = {},
   signal?: AbortSignal,
 ): Promise<PagedResult<T>> {
-  return apiClient.get<PagedResult<T>>(`/api/reportes/${reporte}`, {
+  const datos = await apiClient.get<PagedResult<T> | T[]>(`/api/reportes/${reporte}`, {
     query: consulta,
     signal,
   });
+  if (reporte === "bloques-mas-impartidos" || reporte === "comparacion-programas") {
+    if (!Array.isArray(datos)) throw new Error("El reporte debía devolver una lista.");
+    return { items: datos, page: 1, pageSize: Math.max(1, datos.length), totalItems: datos.length };
+  }
+  if (Array.isArray(datos)) throw new Error("El reporte debía devolver una página.");
+  return datos;
 }
 
 /** Obtiene los gráficos calculados sobre todo el conjunto filtrado. */

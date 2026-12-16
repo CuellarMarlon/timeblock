@@ -1,4 +1,5 @@
 import type { FiltrosReporte, OrdenReporte, TipoReporte } from "./reportes";
+import type { QueryParams } from "./types";
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:5131").replace(/\/+$/, "");
 
@@ -38,12 +39,14 @@ export async function exportarMisDatosPdf(signal?: AbortSignal): Promise<Resulta
 
 async function descargarPdf(
   ruta: string,
-  consulta: Record<string, string | number | boolean | null | undefined>,
+  consulta: QueryParams,
   signal?: AbortSignal,
 ): Promise<ResultadoDescarga> {
   const params = new URLSearchParams();
   Object.entries(consulta).forEach(([clave, valor]) => {
-    if (valor !== undefined && valor !== null && valor !== "") params.set(clave, String(valor));
+    if (Array.isArray(valor)) valor.forEach((item) => params.append(clave, item));
+    else if (valor !== undefined && valor !== null && valor !== "")
+      params.set(clave, String(valor));
   });
   const url = `${API_BASE_URL}${ruta}${params.size ? `?${params}` : ""}`;
   const response = await fetch(url, {

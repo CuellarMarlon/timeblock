@@ -53,4 +53,17 @@ describe("servicio de reportes", () => {
       signal: undefined,
     });
   });
+
+  it.each(["bloques-mas-impartidos", "comparacion-programas"] as const)(
+    "adapta la lista real de %s sin perder filas",
+    async (reporte) => {
+      vi.spyOn(apiClient, "get").mockResolvedValue([
+        { programaNombre: "A" },
+        { programaNombre: "B" },
+      ]);
+      const resultado = await listarReporte(reporte);
+      expect(resultado.items).toHaveLength(2);
+      expect(resultado.totalItems).toBe(2);
+    },
+  );
 });

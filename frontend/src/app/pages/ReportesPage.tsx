@@ -44,13 +44,60 @@ const REPORTES: { id: TipoReporte; titulo: string; descripcion: string }[] = [
 ];
 
 const FILTROS_INICIALES: FiltrosReporte = {};
+const COLUMNAS: Record<TipoReporte, string[]> = {
+  "horarios-generados": [
+    "programaNombre",
+    "creadorNombre",
+    "fechaCreacion",
+    "periodoAcademico",
+    "estado",
+    "parametros.cantidadImparticiones",
+    "parametros.proporciones.teoria",
+    "parametros.proporciones.practica",
+    "parametros.proporciones.laboratorio",
+    "parametros.coberturaMinima",
+    "parametros.nivelComplejidad",
+  ],
+  "bloques-mas-impartidos": [
+    "descripcion",
+    "asignaturaNombre",
+    "tipoActividad",
+    "nivelComplejidad",
+    "imparticiones",
+  ],
+  "horarios-validados": ["programaNombre", "fechaValidacion", "observaciones"],
+  "comparacion-programas": [
+    "programaNombre",
+    "horariosConsiderados",
+    "imparticiones",
+    "proporciones.teoria",
+    "proporciones.practica",
+    "proporciones.laboratorio",
+    "complejidadPromedio",
+    "nivelComplejidad",
+    "equilibrio.horariosEnEquilibrio",
+    "equilibrio.equilibrado",
+    "porAsignatura",
+    "porComplejidad",
+  ],
+};
+const COLUMNAS_SIN_ORDEN = new Set(["porAsignatura", "porComplejidad"]);
+const REPORTES_SIN_PAGINACION = new Set<TipoReporte>([
+  "bloques-mas-impartidos",
+  "comparacion-programas",
+]);
 
 export function ReportesPage() {
   const sesion = useSesionActual();
   const [reporte, setReporte] = useState<TipoReporte>(TIPOS_REPORTE[0]);
   const [filtros, setFiltros] = useState<FiltrosReporte>(FILTROS_INICIALES);
+  const [aplicado, setAplicado] = useState(false);
   const [borrador, setBorrador] = useState({
     programaId: "",
+    programaIds: "",
+    coordinadorId: "",
+    asignaturaId: "",
+    periodoAcademico: "",
     desde: "",
     hasta: "",
     estado: "",
@@ -62,16 +109,22 @@ export function ReportesPage() {
   const [orden, setOrden] = useState<OrdenReporte>({});
   const [exportando, setExportando] = useState(false);
   const [errorExportacion, setErrorExportacion] = useState("");
+  const [errorFiltros, setErrorFiltros] = useState("");
 
   const load = useCallback(
     (signal: AbortSignal) =>
-      listarReporte(reporte, { ...filtros, ...orden, page, pageSize: PAGE_SIZE }, signal),
-    [reporte, filtros, orden, page],
+      aplicado
+        ? listarReporte(reporte, { ...filtros, ...orden, page, pageSize: PAGE_SIZE }, signal)
+        : Promise.resolve({ items: [], page: 1, pageSize: PAGE_SIZE, totalItems: 0 }),
+    [reporte, filtros, orden, page, aplicado],
   );
   const resultado = useApiQuery(load);
   const loadGraficos = useCallback(
-    (signal: AbortSignal) => obtenerGraficosReporte(reporte, filtros, signal),
-    [reporte, filtros],
+    (signal: AbortSignal) =>
+      aplicado
+        ? obtenerGraficosReporte(reporte, filtros, signal)
+        : Promise.resolve({ graficos: [] }),
+    [reporte, filtros, aplicado],
   );
   const resultadoGraficos = useApiQuery(loadGraficos);
   const descripcion = useMemo(
@@ -81,16 +134,47 @@ export function ReportesPage() {
 
   function aplicarFiltros(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nuevos: FiltrosReporte = {
-      programaId: borrador.programaId || undefined,
-      desde: borrador.desde || undefined,
-      hasta: borrador.hasta || undefined,
-      estado: borrador.estado || undefined,
-      complejidad: borrador.complejidad || undefined,
-      tipoActividad: borrador.tipoActividad || undefined,
-      limite: reporte === "bloques-mas-impartidos" ? Number(borrador.limite) || 10 : undefined,
-    };
+    const idsEntrada =
+      reporte === "comparacion-programas"
+        ? borrador.programaIds
+            .split(",")
+            .map((id) => id.trim())
+            .filter(Boolean)
+        : [];
+    const ids = [...new Set(idsEntrada)];
+    if (reporte === "comparacion-programas" && ids.length < 2) {
+      setErrorFiltros("Indica al menos dos programas distintos.");
+      return;
+    }
+    setErrorFiltros("");
+    const nuevos: FiltrosReporte =
+      reporte === "comparacion-programas"
+        ? {
+            programaIds: ids,
+            periodoAcademico: borrador.periodoAcademico || undefined,
+          }
+        : reporte === "horarios-validados"
+          ? {
+              coordinadorId: borrador.coordinadorId,
+              programaId: borrador.programaId || undefined,
+              desde: borrador.desde || undefined,
+              hasta: borrador.hasta || undefined,
+            }
+          : reporte === "bloques-mas-impartidos"
+            ? {
+                programaId: borrador.programaId,
+                periodoAcademico: borrador.periodoAcademico || undefined,
+                complejidad: borrador.complejidad || undefined,
+                asignaturaId: borrador.asignaturaId || undefined,
+                limite: Number(borrador.limite),
+              }
+            : {
+                programaId: borrador.programaId,
+                periodoAcademico: borrador.periodoAcademico || undefined,
+                estado: borrador.estado || undefined,
+              };
     setFiltros(nuevos);
+    setAplicado(true);
     setPage(1);
   }
 
@@ -104,10 +188,16 @@ export function ReportesPage() {
 
   function cambiarReporte(valor: TipoReporte) {
     setReporte(valor);
+    setAplicado(false);
+    setErrorFiltros("");
     setFiltros(FILTROS_INICIALES);
     setOrden({});
     setBorrador({
       programaId: "",
+      programaIds: "",
+      coordinadorId: "",
+      asignaturaId: "",
+      periodoAcademico: "",
       desde: "",
       hasta: "",
       estado: "",
@@ -118,7 +208,7 @@ export function ReportesPage() {
     setPage(1);
   }
 
-  const columnas = resultado.status === "success" ? obtenerColumnas(resultado.data.items) : [];
+  const columnas = COLUMNAS[reporte];
 
   async function descargarReporte(soloPagina: boolean) {
     setExportando(true);
@@ -199,58 +289,113 @@ export function ReportesPage() {
           </button>
         </div>
         <div className="reportes-filtros-grid">
-          <label>
-            Programa / ID de programa
-            <input
-              value={borrador.programaId}
-              onChange={(e) => setBorrador((v) => ({ ...v, programaId: e.target.value }))}
-              placeholder="Todos los programas"
-            />
-          </label>
-          <label>
-            Desde
-            <input
-              type="date"
-              value={borrador.desde}
-              onChange={(e) => setBorrador((v) => ({ ...v, desde: e.target.value }))}
-            />
-          </label>
-          <label>
-            Hasta
-            <input
-              type="date"
-              value={borrador.hasta}
-              onChange={(e) => setBorrador((v) => ({ ...v, hasta: e.target.value }))}
-            />
-          </label>
-          <label>
-            Estado
-            <input
-              value={borrador.estado}
-              onChange={(e) => setBorrador((v) => ({ ...v, estado: e.target.value }))}
-              placeholder="Cualquier estado"
-            />
-          </label>
-          <label>
-            Complejidad
-            <select
-              value={borrador.complejidad}
-              onChange={(e) => setBorrador((v) => ({ ...v, complejidad: e.target.value }))}
-            >
-              <option value="">Todas</option>
-              <option value="baja">Baja</option>
-              <option value="media">Media</option>
-              <option value="alta">Alta</option>
-            </select>
-          </label>
-          <label>
-            Tipo de actividad
-            <input
-              value={borrador.tipoActividad}
-              onChange={(e) => setBorrador((v) => ({ ...v, tipoActividad: e.target.value }))}
-              placeholder="Todos los tipos"
-            />
-          </label>
+          {reporte !== "comparacion-programas" && (
+            <label>
+              Programa / ID de programa
+              <input
+                value={borrador.programaId}
+                onChange={(e) => setBorrador((v) => ({ ...v, programaId: e.target.value }))}
+                required={reporte !== "horarios-validados"}
+                placeholder={
+                  reporte === "horarios-validados" ? "Todos los programas" : "ID de programa"
+                }
+              />
+            </label>
+          )}
+          {reporte === "comparacion-programas" && (
+            <label>
+              IDs de programas separados por comas
+              <input
+                required
+                value={borrador.programaIds}
+                onChange={(e) => setBorrador((v) => ({ ...v, programaIds: e.target.value }))}
+                placeholder="ID-1, ID-2"
+              />
+            </label>
+          )}
+          {reporte === "horarios-validados" && (
+            <label>
+              ID de coordinador
+              <input
+                required
+                value={borrador.coordinadorId}
+                onChange={(e) => setBorrador((v) => ({ ...v, coordinadorId: e.target.value }))}
+              />
+            </label>
+          )}
+          {reporte !== "horarios-validados" && (
+            <label>
+              Período académico
+              <input
+                placeholder="DD-MM-AAAA - DD-MM-AAAA"
+                value={borrador.periodoAcademico}
+                onChange={(e) => setBorrador((v) => ({ ...v, periodoAcademico: e.target.value }))}
+              />
+            </label>
+          )}
+          {reporte === "horarios-validados" && (
+            <>
+              <label>
+                Desde
+                <input
+                  type="date"
+                  value={borrador.desde}
+                  onChange={(e) => setBorrador((v) => ({ ...v, desde: e.target.value }))}
+                />
+              </label>
+              <label>
+                Hasta
+                <input
+                  type="date"
+                  value={borrador.hasta}
+                  onChange={(e) => setBorrador((v) => ({ ...v, hasta: e.target.value }))}
+                />
+              </label>
+            </>
+          )}
+          {reporte === "horarios-generados" && (
+            <label>
+              Estado
+              <select
+                value={borrador.estado}
+                onChange={(e) => setBorrador((v) => ({ ...v, estado: e.target.value }))}
+              >
+                <option value="">Cualquier estado</option>
+                <option value="generado">Generado</option>
+                <option value="pendienteValidacion">Pendiente de validación</option>
+                <option value="validado">Validado</option>
+                <option value="enRevision">En revisión</option>
+                <option value="aprobado">Aprobado</option>
+                <option value="requiereRegeneracion">Requiere regeneración</option>
+                <option value="rechazado">Rechazado</option>
+                <option value="cancelado">Cancelado</option>
+              </select>
+            </label>
+          )}
+          {reporte === "bloques-mas-impartidos" && (
+            <>
+              <label>
+                Complejidad
+                <select
+                  value={borrador.complejidad}
+                  onChange={(e) => setBorrador((v) => ({ ...v, complejidad: e.target.value }))}
+                >
+                  <option value="">Todas</option>
+                  <option value="bajo">Bajo</option>
+                  <option value="medio">Medio</option>
+                  <option value="alto">Alto</option>
+                </select>
+              </label>
+              <label>
+                ID de asignatura
+                <input
+                  value={borrador.asignaturaId}
+                  onChange={(e) => setBorrador((v) => ({ ...v, asignaturaId: e.target.value }))}
+                  placeholder="Todas las asignaturas"
+                />
+              </label>
+            </>
+          )}
           {reporte === "bloques-mas-impartidos" && (
             <label>
               Límite de bloques
@@ -264,6 +409,7 @@ export function ReportesPage() {
             </label>
           )}
         </div>
+        {errorFiltros && <p role="alert">{errorFiltros}</p>}
       </form>
 
       <section className="reportes-graficos" aria-labelledby="reportes-graficos-titulo">
@@ -314,7 +460,7 @@ export function ReportesPage() {
           <button
             className="btn btn-secondary"
             type="button"
-            disabled={exportando}
+            disabled={exportando || !aplicado}
             onClick={() => void descargarReporte(false)}
           >
             {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
@@ -323,7 +469,10 @@ export function ReportesPage() {
             className="btn btn-primary"
             type="button"
             disabled={
-              exportando || resultado.status !== "success" || resultado.data.items.length === 0
+              exportando ||
+              REPORTES_SIN_PAGINACION.has(reporte) ||
+              resultado.status !== "success" ||
+              resultado.data.items.length === 0
             }
             onClick={() => void descargarReporte(true)}
           >
@@ -374,17 +523,21 @@ export function ReportesPage() {
                               : "none"
                           }
                         >
-                          <button
-                            type="button"
-                            className="reportes-orden"
-                            onClick={() => cambiarOrden(columna)}
-                            aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
-                          >
-                            {etiquetaColumna(columna)}
-                            <span aria-hidden="true" className="reportes-orden-indicador">
-                              {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
-                            </span>
-                          </button>
+                          {COLUMNAS_SIN_ORDEN.has(columna) ? (
+                            etiquetaColumna(columna)
+                          ) : (
+                            <button
+                              type="button"
+                              className="reportes-orden"
+                              onClick={() => cambiarOrden(columna)}
+                              aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
+                            >
+                              {etiquetaColumna(columna)}
+                              <span aria-hidden="true" className="reportes-orden-indicador">
+                                {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
+                              </span>
+                            </button>
+                          )}
                         </th>
                       );
                     })}
@@ -394,7 +547,7 @@ export function ReportesPage() {
                   {pagina.items.map((fila, indice) => (
                     <tr key={String(fila.id ?? fila.clave ?? indice)}>
                       {columnas.map((columna) => (
-                        <td key={columna}>{formatearValor(fila[columna])}</td>
+                        <td key={columna}>{formatearValor(valorColumna(fila, columna))}</td>
                       ))}
                     </tr>
                   ))}
@@ -422,8 +575,16 @@ export function ReportesPage() {
   );
 }
 
-function obtenerColumnas(filas: FilaReporte[]): string[] {
-  return Array.from(new Set(filas.flatMap((fila) => Object.keys(fila))));
+function valorColumna(fila: FilaReporte, clave: string): unknown {
+  return clave
+    .split(".")
+    .reduce<unknown>(
+      (valor, parte) =>
+        typeof valor === "object" && valor !== null
+          ? (valor as Record<string, unknown>)[parte]
+          : undefined,
+      fila,
+    );
 }
 
 function etiquetaColumna(clave: string): string {
@@ -433,12 +594,22 @@ function etiquetaColumna(clave: string): string {
 function formatearValor(valor: unknown): string {
   if (valor === null || valor === undefined || valor === "") return "Sin datos";
   if (typeof valor === "boolean") return valor ? "Sí" : "No";
-  if (typeof valor === "object")
+  if (typeof valor === "object") {
+    const objeto = (item: Record<string, unknown>) =>
+      Object.entries(item)
+        .filter(([clave]) => !clave.endsWith("Id"))
+        .map(([clave, contenido]) => `${etiquetaColumna(clave)}: ${formatearValor(contenido)}`)
+        .join(" · ");
     return Array.isArray(valor)
-      ? valor.map(formatearValor).join(", ")
-      : Object.values(valor as Record<string, unknown>)
-          .map(formatearValor)
-          .join(" · ");
+      ? valor
+          .map((item) =>
+            typeof item === "object" && item !== null
+              ? objeto(item as Record<string, unknown>)
+              : formatearValor(item),
+          )
+          .join("; ")
+      : objeto(valor as Record<string, unknown>);
+  }
   return String(valor);
 }
 
