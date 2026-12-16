@@ -80,7 +80,7 @@ export function listarMisSolicitudes(
   signal?: AbortSignal,
 ): Promise<PagedResult<SolicitudCambioResponse>> {
   return apiClient.get<PagedResult<SolicitudCambioResponse>>(BASE_URL, {
-    query: filtros,
+    query: { ...filtros },
     signal,
   });
 }
@@ -90,7 +90,7 @@ export function listarBandejaSolicitudes(
   signal?: AbortSignal,
 ): Promise<PagedResult<SolicitudCambioResponse>> {
   return apiClient.get<PagedResult<SolicitudCambioResponse>>(`${BASE_URL}/bandeja`, {
-    query: filtros,
+    query: { ...filtros },
     signal,
   });
 }
