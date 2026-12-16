@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Timeblock.Api.Authentication;
+using Timeblock.Api.BackgroundServices;
 using Timeblock.Api.Configuration;
 using Timeblock.Api.Commands;
 using Timeblock.Api.Errors;
 using Timeblock.Application;
+using Timeblock.Application.Analitica;
 using Timeblock.Application.Asignaciones;
 using Timeblock.Application.Solicitudes;
 using Timeblock.Application.Asistencias;
@@ -20,6 +22,7 @@ using Timeblock.Application.Matriculas;
 using Timeblock.Application.Personas;
 using Timeblock.Application.Seguridad;
 using Timeblock.Infrastructure.Persistence;
+using Timeblock.Infrastructure.Analitica;
 using Timeblock.Infrastructure.Pdf;
 using Timeblock.Infrastructure.Seguridad;
 
@@ -65,6 +68,21 @@ builder.Services.AddScoped<IMatriculaRepository, MatriculaRepository>();
 builder.Services.AddScoped<IAsignacionRepository, AsignacionRepository>();
 builder.Services.AddScoped<ISolicitudCambioRepository, SolicitudCambioRepository>();
 builder.Services.AddScoped<IAsistenciaRepository, AsistenciaRepository>();
+
+var clickHouse = builder.Configuration.GetSection("ClickHouse").Get<ClickHouseOptions>() ?? new ClickHouseOptions();
+var sincronizacionAnalitica = builder.Configuration
+    .GetSection("Analitica:Sincronizacion")
+    .Get<OpcionesSincronizacionAnalitica>() ?? new OpcionesSincronizacionAnalitica();
+builder.Services.AddSingleton(clickHouse);
+builder.Services.AddSingleton(sincronizacionAnalitica);
+builder.Services.AddScoped<IFuenteAnalitica, FuenteAnaliticaRepository>();
+builder.Services.AddScoped<IEstadoSincronizacionAnalitica, SincronizacionAnaliticaRepository>();
+builder.Services.AddHttpClient<AlmacenAnaliticoClickHouse>(client =>
+    client.Timeout = TimeSpan.FromMinutes(10));
+builder.Services.AddScoped<IAlmacenAnalitico>(servicios =>
+    servicios.GetRequiredService<AlmacenAnaliticoClickHouse>());
+builder.Services.AddScoped<SincronizacionAnaliticaService>();
+builder.Services.AddHostedService<SincronizacionAnaliticaHostedService>();
 
 builder.Services.AddApplication();
 builder.Services.AddControllers();

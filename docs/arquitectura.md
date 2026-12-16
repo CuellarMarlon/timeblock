@@ -93,7 +93,8 @@ incorporen sus primeros archivos.
 PostgreSQL es la fuente operacional del sistema. ClickHouse está separado para
 el histórico analítico. El modelo agregado de asistencia y ocupación está
 definido en [Modelo analítico en ClickHouse](analitica/modelo-almacen-clickhouse.md);
-la sincronización periódica desde PostgreSQL sigue pendiente en M6-30.
+la sincronización periódica desde PostgreSQL se implementó en M6-30 y se activa
+mediante la configuración `Analitica:Sincronizacion:Habilitada`.
 
 Los acuerdos de identidad, cuentas y permisos previstos para M6 se recogen en
 [Identidad y permisos para M6](reglas/identidad-y-permisos-m6.md).

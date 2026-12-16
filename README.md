@@ -4,9 +4,10 @@ Sistema web para la gestión, generación y análisis de horarios docentes.
 
 ## Estado del proyecto
 
-M4 cuenta con backend, frontend, persistencia en PostgreSQL y migraciones para
-los flujos básicos. La generación automática, las funciones restantes y los
-reportes se abordarán en M6. ClickHouse todavía no recibe datos de la aplicación.
+El sistema combina backend, frontend y persistencia operacional en PostgreSQL.
+El modelo analítico y la sincronización periódica de asistencia/ocupación con
+ClickHouse están implementados; la sincronización se habilita mediante
+configuración y no corre hasta activarla en el entorno.
 
 ## Tecnologías
 
@@ -117,6 +118,20 @@ inicializar un volumen ClickHouse nuevo. Para aplicarlo a un volumen existente,
 ejecuta `bash scripts/clickhouse/apply-model.sh`; la granularidad, claves y
 prueba con datos conocidos están en
 [`docs/analitica/modelo-almacen-clickhouse.md`](docs/analitica/modelo-almacen-clickhouse.md).
+
+La API ejecuta la sincronización histórica solo cuando se habilita explícitamente.
+Configura la contraseña de ClickHouse fuera del repositorio y activa el ciclo
+periódico (por defecto, cada 24 horas) en User Secrets:
+
+```bash
+dotnet user-secrets set "ClickHouse:Password" "<CLICKHOUSE_PASSWORD>" --project backend/src/Timeblock.Api/Timeblock.Api.csproj
+dotnet user-secrets set "Analitica:Sincronizacion:Habilitada" "true" --project backend/src/Timeblock.Api/Timeblock.Api.csproj
+```
+
+Antes de iniciar la API, aplica las migraciones PostgreSQL según la sección
+[Migraciones](#migraciones). El último intento, la última carga exitosa, filas y
+error quedan registrados en `SINCRONIZACION_ANALITICA`; las excepciones también
+se registran en el log de la API.
 
 Para detener los servicios sin borrar los datos:
 

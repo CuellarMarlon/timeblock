@@ -191,7 +191,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Diseñar e implementar almacenamiento independiente en ClickHouse para ocupación de aulas y asistencia histórica por bloque, franja, edificio y período.
 - Documentar las claves de origen y el nivel de detalle de los datos; probar consultas agregadas sobre ejemplos conocidos y mantener desacoplado el modelo operacional.
 
-**M6-30 — Sincronización del histórico analítico** · RF46, RI41, RNF02, §7.4; depende de M6-07, M6-17 y M6-25.
+**M6-30 — Sincronización del histórico analítico** · RF46, RI41, RNF02, §7.4; depende de M6-07, M6-17 y M6-25. **Implementado:** carga periódica completa, lotes, versiones, staging/publicación atómica y registro de estado/error descritos en [Modelo analítico en ClickHouse](../analitica/modelo-almacen-clickhouse.md).
 
 - Implementar una sincronización periódica de ocupación y asistencia que conserve la correspondencia con el origen y registre última actualización y errores.
 - Probar cargas completas, reintentos y reprocesamiento sin duplicados, fallos y consultas agregadas de los datos sincronizados.
