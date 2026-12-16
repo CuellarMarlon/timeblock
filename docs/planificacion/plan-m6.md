@@ -181,7 +181,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Implementar desempeño por horario y complejidad, correlación entre complejidad y asistencia por programa, los diez bloques con mayor inasistencia y la comparación de solicitantes con sus grupos en los mismos programas y períodos.
 - Documentar tasas, denominadores, tratamiento de tardanzas y ausencias justificadas, registros faltantes y correlaciones sin datos suficientes. Respetar RI27 y los permisos antes de agregar; probar cada informe con datos conocidos.
 
-**M6-24 — Tablas, gráficos y exportación PDF** · RF43–RF45, RI40; depende de M6-04 y los contratos de M6-23 y M6-29.
+**M6-24 — Tablas, gráficos y exportación PDF** · RF43–RF45, RI40; depende de M6-04 y los contratos de M6-23 y M6-29. **Backend implementado** para los reportes de M6-23 (ordenación, gráficos y PDF), los listados que cada perfil puede consultar y la vista personal; contrato en [Tablas, gráficos y exportación a PDF](../api/endpoints/reportes-tablas-graficos-pdf.md). Pendiente: la interfaz y los reportes de asistencia de M6-29.
 
 - Presentar reportes en tablas y gráficos; permitir ordenar cada columna y explicar el alcance de la ordenación si hay paginación.
 - Exportar únicamente información consultable por el usuario: vistas personales del estudiante, información académica autorizada de coordinador y jefe, e información administrativa permitida del administrador. Probar cada perfil, filtros y accesos directos.

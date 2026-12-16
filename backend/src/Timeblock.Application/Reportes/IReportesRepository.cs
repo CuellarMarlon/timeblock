@@ -33,6 +33,16 @@ public interface IReportesRepository
         PageRequest pagina,
         CancellationToken cancellationToken);
 
+    /// <summary>Conteos de RF35 para los gráficos: todo el conjunto filtrado, no una página.</summary>
+    Task<ResumenHorariosGenerados> ObtenerResumenHorariosGeneradosAsync(
+        ReporteHorariosGeneradosFilter filtro,
+        CancellationToken cancellationToken);
+
+    /// <summary>Conteos de RF37 para los gráficos: todo el conjunto filtrado, no una página.</summary>
+    Task<ResumenHorariosValidados> ObtenerResumenHorariosValidadosAsync(
+        ReporteHorariosValidadosFilter filtro,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ComparacionProgramaReporte>> CompararProgramasAsync(
         ReporteComparacionProgramasFilter filtro,
         CancellationToken cancellationToken);

@@ -10,6 +10,7 @@
 - [Rendimiento de disponibilidad](rendimiento/disponibilidad.md): carga, entorno y resultados de la medición de #93.
 - [Revisión del jefe y regeneración vinculada](api/endpoints/revisiones.md): revisión, sustituto vinculado, integridad y puntos abiertos de #95.
 - [Reportes de horarios y bloques](api/endpoints/reportes-horarios-bloques.md): horarios generados, bloques más impartidos, validaciones y comparación de programas de #104.
+- [Tablas, gráficos y exportación a PDF](api/endpoints/reportes-tablas-graficos-pdf.md): ordenación de columnas, datos para gráficos y exportación a PDF de reportes, listados y vista personal de #105.
 - [Generador semestral: diseño y rendimiento](rendimiento/generacion-semestral.md): garantías, límites y mediciones de #90.
 - [Identidad y permisos para M6](reglas/identidad-y-permisos-m6.md): cuentas, perfiles y alcance de acceso acordados en #67.
 - [Reglas de horarios para M6](reglas/reglas-negocio-m6.md): generación, validación, revisión y asignación acordadas en #71.

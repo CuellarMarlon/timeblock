@@ -10,14 +10,15 @@ using Timeblock.Domain.Horarios;
 namespace Timeblock.Api.Controllers;
 
 /// <summary>
-/// Reportes de horarios y bloques (M6-23, RF35–RF37 y RF39). El jefe consulta
+/// Reportes de horarios y bloques (M6-23, RF35–RF37 y RF39) con ordenación de
+/// cada columna (M6-24, RF44) y datos para gráficos (RF43). El jefe consulta
 /// todos los programas; el coordinador solo los que atiende con una autorización
 /// vigente. El administrador y el estudiante no tienen acceso.
 /// </summary>
 [ApiController]
 [Authorize(Roles = "coordinador,jefeDepartamento")]
 [Route("api/reportes")]
-public sealed class ReportesController(ReportesService reportes, IActorActual actor) : ControllerBase
+public sealed class ReportesController(ReportesService reportes, AccesoReportes acceso) : ControllerBase
 {
     [HttpGet("horarios-generados")]
     [ProducesResponseType<PagedResult<HorarioGeneradoReporteResponse>>(StatusCodes.Status200OK)]
@@ -28,21 +29,37 @@ public sealed class ReportesController(ReportesService reportes, IActorActual ac
         [FromQuery] Guid programaId,
         [FromQuery] string? periodoAcademico,
         [FromQuery] EstadoHorario? estado,
+        [FromQuery] string? ordenarPor,
+        [FromQuery] string? direccion,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
         CancellationToken ct)
     {
-        if (EsSoloCoordinador() && programaId != Guid.Empty &&
-            !await actor.AtiendeProgramaAsync(programaId, ct))
-        {
-            return Forbid();
-        }
+        if (!await acceso.PuedeConsultarAsync(User, [programaId], ct)) return Forbid();
 
+        ReporteOrden orden = ReporteOrdenResolver.Resolver(ordenarPor, direccion, ReporteColumnas.HorariosGenerados);
         PagedResult<HorarioGeneradoReporte> resultado = await reportes.ListarHorariosGeneradosAsync(
-            new ReporteHorariosGeneradosFilter(programaId, periodoAcademico, estado, Alcance()),
+            new ReporteHorariosGeneradosFilter(programaId, periodoAcademico, estado, acceso.Alcance(User), orden),
             page, pageSize, ct);
 
         return Ok(resultado.Map(HorarioGeneradoReporteResponse.From));
+    }
+
+    [HttpGet("horarios-generados/graficos")]
+    [ProducesResponseType<GraficosResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GraficosResponse>> GraficosHorariosGenerados(
+        [FromQuery] Guid programaId,
+        [FromQuery] string? periodoAcademico,
+        [FromQuery] EstadoHorario? estado,
+        CancellationToken ct)
+    {
+        if (!await acceso.PuedeConsultarAsync(User, [programaId], ct)) return Forbid();
+
+        return Ok(GraficosResponse.From(await reportes.ObtenerGraficosHorariosGeneradosAsync(
+            new ReporteHorariosGeneradosFilter(programaId, periodoAcademico, estado, acceso.Alcance(User)), ct)));
     }
 
     [HttpGet("bloques-mas-impartidos")]
@@ -56,14 +73,13 @@ public sealed class ReportesController(ReportesService reportes, IActorActual ac
         [FromQuery] Guid? asignaturaId,
         [FromQuery] string? periodoAcademico,
         [FromQuery] int? limite,
+        [FromQuery] string? ordenarPor,
+        [FromQuery] string? direccion,
         CancellationToken ct)
     {
-        if (EsSoloCoordinador() && programaId != Guid.Empty &&
-            !await actor.AtiendeProgramaAsync(programaId, ct))
-        {
-            return Forbid();
-        }
+        if (!await acceso.PuedeConsultarAsync(User, [programaId], ct)) return Forbid();
 
+        ReporteOrden orden = ReporteOrdenResolver.Resolver(ordenarPor, direccion, ReporteColumnas.BloquesMasImpartidos);
         IReadOnlyList<BloqueMasImpartidoReporte> resultado = await reportes.ListarBloquesMasImpartidosAsync(
             new ReporteBloquesMasImpartidosFilter(
                 programaId,
@@ -71,10 +87,37 @@ public sealed class ReportesController(ReportesService reportes, IActorActual ac
                 asignaturaId,
                 periodoAcademico,
                 limite ?? ReporteLimites.BloquesMasImpartidosPredeterminado,
-                Alcance()),
+                acceso.Alcance(User),
+                orden),
             ct);
 
         return Ok(resultado.Select(BloqueMasImpartidoResponse.From).ToArray());
+    }
+
+    [HttpGet("bloques-mas-impartidos/graficos")]
+    [ProducesResponseType<GraficosResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GraficosResponse>> GraficosBloquesMasImpartidos(
+        [FromQuery] Guid programaId,
+        [FromQuery] NivelComplejidad? complejidad,
+        [FromQuery] Guid? asignaturaId,
+        [FromQuery] string? periodoAcademico,
+        [FromQuery] int? limite,
+        CancellationToken ct)
+    {
+        if (!await acceso.PuedeConsultarAsync(User, [programaId], ct)) return Forbid();
+
+        return Ok(GraficosResponse.From(await reportes.ObtenerGraficosBloquesMasImpartidosAsync(
+            new ReporteBloquesMasImpartidosFilter(
+                programaId,
+                complejidad,
+                asignaturaId,
+                periodoAcademico,
+                limite ?? ReporteLimites.BloquesMasImpartidosPredeterminado,
+                acceso.Alcance(User)),
+            ct)));
     }
 
     [HttpGet("horarios-validados")]
@@ -87,21 +130,38 @@ public sealed class ReportesController(ReportesService reportes, IActorActual ac
         [FromQuery] Guid? programaId,
         [FromQuery] DateOnly? desde,
         [FromQuery] DateOnly? hasta,
+        [FromQuery] string? ordenarPor,
+        [FromQuery] string? direccion,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
         CancellationToken ct)
     {
-        if (EsSoloCoordinador() && programaId is { } programa && programa != Guid.Empty &&
-            !await actor.AtiendeProgramaAsync(programa, ct))
-        {
-            return Forbid();
-        }
+        if (!await acceso.PuedeConsultarAsync(User, programaId is { } p ? [p] : [], ct)) return Forbid();
 
+        ReporteOrden orden = ReporteOrdenResolver.Resolver(ordenarPor, direccion, ReporteColumnas.HorariosValidados);
         PagedResult<HorarioValidadoReporte> resultado = await reportes.ListarHorariosValidadosAsync(
-            new ReporteHorariosValidadosFilter(coordinadorId, programaId, desde, hasta, Alcance()),
+            new ReporteHorariosValidadosFilter(coordinadorId, programaId, desde, hasta, acceso.Alcance(User), orden),
             page, pageSize, ct);
 
         return Ok(resultado.Map(HorarioValidadoResponse.From));
+    }
+
+    [HttpGet("horarios-validados/graficos")]
+    [ProducesResponseType<GraficosResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GraficosResponse>> GraficosHorariosValidados(
+        [FromQuery] Guid coordinadorId,
+        [FromQuery] Guid? programaId,
+        [FromQuery] DateOnly? desde,
+        [FromQuery] DateOnly? hasta,
+        CancellationToken ct)
+    {
+        if (!await acceso.PuedeConsultarAsync(User, programaId is { } p ? [p] : [], ct)) return Forbid();
+
+        return Ok(GraficosResponse.From(await reportes.ObtenerGraficosHorariosValidadosAsync(
+            new ReporteHorariosValidadosFilter(coordinadorId, programaId, desde, hasta, acceso.Alcance(User)), ct)));
     }
 
     [HttpGet("comparacion-programas")]
@@ -112,28 +172,34 @@ public sealed class ReportesController(ReportesService reportes, IActorActual ac
     public async Task<ActionResult<IReadOnlyList<ComparacionProgramaResponse>>> ComparacionProgramas(
         [FromQuery] Guid[] programaIds,
         [FromQuery] string? periodoAcademico,
+        [FromQuery] string? ordenarPor,
+        [FromQuery] string? direccion,
         CancellationToken ct)
     {
         Guid[] solicitados = programaIds ?? [];
-        if (EsSoloCoordinador())
-        {
-            foreach (Guid programa in solicitados.Where(programa => programa != Guid.Empty))
-            {
-                if (!await actor.AtiendeProgramaAsync(programa, ct)) return Forbid();
-            }
-        }
+        if (!await acceso.PuedeConsultarAsync(User, solicitados, ct)) return Forbid();
 
+        ReporteOrden orden = ReporteOrdenResolver.Resolver(ordenarPor, direccion, ReporteColumnas.ComparacionProgramas);
         IReadOnlyList<ComparacionProgramaReporte> resultado = await reportes.CompararProgramasAsync(
-            new ReporteComparacionProgramasFilter(solicitados, periodoAcademico, Alcance()), ct);
+            new ReporteComparacionProgramasFilter(solicitados, periodoAcademico, acceso.Alcance(User), orden), ct);
 
         return Ok(resultado.Select(ComparacionProgramaResponse.From).ToArray());
     }
 
-    private bool EsSoloCoordinador() =>
-        User.IsInRole("coordinador") && !User.IsInRole("jefeDepartamento");
+    [HttpGet("comparacion-programas/graficos")]
+    [ProducesResponseType<GraficosResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GraficosResponse>> GraficosComparacionProgramas(
+        [FromQuery] Guid[] programaIds,
+        [FromQuery] string? periodoAcademico,
+        CancellationToken ct)
+    {
+        Guid[] solicitados = programaIds ?? [];
+        if (!await acceso.PuedeConsultarAsync(User, solicitados, ct)) return Forbid();
 
-    private AlcanceReporte Alcance() =>
-        EsSoloCoordinador()
-            ? new AlcanceReporte(actor.PersonaId, actor.FechaUtc)
-            : AlcanceReporte.Global;
+        return Ok(GraficosResponse.From(await reportes.ObtenerGraficosComparacionProgramasAsync(
+            new ReporteComparacionProgramasFilter(solicitados, periodoAcademico, acceso.Alcance(User)), ct)));
+    }
 }

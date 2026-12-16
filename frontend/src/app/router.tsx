@@ -9,8 +9,8 @@ import { BloqueNuevoPage } from "./pages/BloqueNuevoPage";
 import { BloquesPage } from "./pages/BloquesPage";
 import { HomePage } from "./pages/HomePage";
 import { HorarioDetallePage } from "./pages/HorarioDetallePage";
-import { HorarioCorregirPage } from "./pages/HorarioCorregirPage";
 import { HorarioGenerarPage } from "./pages/HorarioGenerarPage";
+import { HorarioNuevoPage } from "./pages/HorarioNuevoPage";
 import { HorarioRegenerarPage } from "./pages/HorarioRegenerarPage";
 import { HorariosPage } from "./pages/HorariosPage";
 import { MatriculaPage } from "./pages/MatriculaPage";
@@ -21,11 +21,10 @@ import { CuentasPage } from "./pages/CuentasPage";
 import { DisponibilidadPage } from "./pages/DisponibilidadPage";
 import { AsistenciaCoordinadorPage } from "./pages/AsistenciaCoordinadorPage";
 import { ConsultaAsistenciaPage, MiAsistenciaPage } from "./pages/AsistenciaConsultaPage";
-import { LoginPage } from "./pages/LoginPage";
-import { CuentaPage } from "./pages/CuentaPage";
+import { ReportesPage } from "./pages/ReportesPage";
+
 /** Definición de rutas de la aplicación. Se exporta para poder probarla. */
 export const routes: RouteObject[] = [
-  { path: "/login", element: <LoginPage /> },
   {
     path: "/",
     element: <AppLayout />,
@@ -39,9 +38,10 @@ export const routes: RouteObject[] = [
       { path: "bloques/:bloqueId", element: <BloqueDetallePage /> },
       { path: "bloques/:bloqueId/editar", element: <BloqueEditarPage /> },
       { path: "horarios", element: <HorariosPage /> },
+      { path: "reportes", element: <ReportesPage /> },
+      { path: "horarios/nuevo", element: <HorarioNuevoPage /> },
       { path: "horarios/generar", element: <HorarioGenerarPage /> },
       { path: "horarios/:horarioId", element: <HorarioDetallePage /> },
-      { path: "horarios/:horarioId/corregir", element: <HorarioCorregirPage /> },
       { path: "horarios/:horarioId/regenerar", element: <HorarioRegenerarPage /> },
       { path: "aulas", element: <AulasPage /> },
       { path: "aulas/nueva", element: <AulaNuevaPage /> },
@@ -51,7 +51,6 @@ export const routes: RouteObject[] = [
       { path: "asistencia/registro", element: <AsistenciaCoordinadorPage /> },
       { path: "asistencia/mi", element: <MiAsistenciaPage /> },
       { path: "asistencia/consulta", element: <ConsultaAsistenciaPage /> },
-      { path: "cuenta", element: <CuentaPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

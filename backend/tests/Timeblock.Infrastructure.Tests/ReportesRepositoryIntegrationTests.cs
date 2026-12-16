@@ -681,4 +681,184 @@ public sealed class ReportesRepositoryIntegrationTests
             await LimpiarAsync(escenario, limpieza);
         }
     }
+
+    // ---- M6-24: ordenación (RF44) y conteos para gráficos (RF43) ---------------------------
+
+    [PostgreSqlFact]
+    public async Task HorariosGenerados_OrdenaCadaColumnaSobreTodoElConjuntoAntesDePaginar()
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        await db.Database.MigrateAsync();
+        var limpieza = new Limpieza();
+        Escenario escenario = await CrearEscenarioAsync(db);
+        try
+        {
+            await SembrarHorarioAsync(db, escenario, escenario.ProgramaA,
+                Parametros(4, .5m, .25m, .25m, NivelComplejidad.Medio),
+                [.. Veces(escenario.TeoriaA, 10), .. Veces(escenario.PracticaA, 11)],
+                Creacion, aprobado: true, limpieza);
+            await SembrarHorarioAsync(db, escenario, escenario.ProgramaA,
+                Parametros(2, 1m, 0m, 0m, NivelComplejidad.Bajo),
+                [.. Veces(escenario.TeoriaA, 14)], Creacion.AddMinutes(1), aprobado: true, limpieza);
+            await SembrarHorarioAsync(db, escenario, escenario.ProgramaA,
+                Parametros(1, 0m, 1m, 0m, NivelComplejidad.Alto),
+                [.. Veces(escenario.PracticaA, 16)], Creacion.AddMinutes(2), aprobado: false, limpieza);
+            Guid cancelado = await SembrarHorarioAsync(db, escenario, escenario.ProgramaA,
+                Parametros(3, .25m, .25m, .5m, NivelComplejidad.Medio),
+                [.. Veces(escenario.TeoriaA, 17)], Creacion.AddMinutes(3), aprobado: false, limpieza);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE \"HORARIO\" SET \"estadoHorario\" = 'CANCELADO' WHERE \"idHorario\" = {cancelado}");
+            db.ChangeTracker.Clear();
+
+            var repositorio = new ReportesRepository(db);
+            var sinOrden = await repositorio.ListarHorariosGeneradosAsync(
+                new ReporteHorariosGeneradosFilter(escenario.ProgramaA), PageRequest.Default, CancellationToken.None);
+            Assert.Equal(4, sinOrden.TotalItems);
+
+            // Clave de cada columna calculada en memoria sobre los mismos datos. Los textos son
+            // iguales en todas las filas, así que el orden lo deciden los empates (fecha desc, id).
+            var claves = new Dictionary<string, Func<HorarioGeneradoReporte, IComparable>>
+            {
+                ["programaNombre"] = h => h.ProgramaNombre.Length,
+                ["creadorNombre"] = h => h.CreadorNombre.Length,
+                ["fechaCreacion"] = h => h.FechaCreacion,
+                ["periodoAcademico"] = h => h.PeriodoAcademico.Length,
+                ["estado"] = h => (int)h.Estado,
+                ["parametros.cantidadImparticiones"] = h => h.CantidadImparticiones,
+                ["parametros.proporciones.teoria"] = h => h.ProporcionTeoria,
+                ["parametros.proporciones.practica"] = h => h.ProporcionPractica,
+                ["parametros.proporciones.laboratorio"] = h => h.ProporcionLaboratorio,
+                ["parametros.coberturaMinima"] = h => h.Cobertura,
+                ["parametros.nivelComplejidad"] = h => (int)h.NivelComplejidad
+            };
+            Assert.Equal(ReporteColumnas.HorariosGenerados.Order().ToArray(), claves.Keys.Order().ToArray());
+
+            foreach (string columna in ReporteColumnas.HorariosGenerados)
+            {
+                foreach (bool descendente in new[] { false, true })
+                {
+                    var resultado = await repositorio.ListarHorariosGeneradosAsync(
+                        new ReporteHorariosGeneradosFilter(escenario.ProgramaA, Orden: new ReporteOrden(columna, descendente)),
+                        PageRequest.Default, CancellationToken.None);
+
+                    Func<HorarioGeneradoReporte, IComparable> clave = claves[columna];
+                    IOrderedEnumerable<HorarioGeneradoReporte> primero = descendente
+                        ? sinOrden.Items.OrderByDescending(clave)
+                        : sinOrden.Items.OrderBy(clave);
+                    Guid[] esperado = (columna == "fechaCreacion"
+                            ? primero.ThenBy(h => h.HorarioId)
+                            : primero.ThenByDescending(h => h.FechaCreacion).ThenBy(h => h.HorarioId))
+                        .Select(h => h.HorarioId).ToArray();
+
+                    Assert.Equal(esperado, resultado.Items.Select(h => h.HorarioId).ToArray());
+                    Assert.Equal(4, resultado.TotalItems);
+                }
+            }
+
+            // Las páginas de una en una reconstruyen el orden completo, sin huecos ni duplicados.
+            var orden = new ReporteOrden("estado", true);
+            var completo = await repositorio.ListarHorariosGeneradosAsync(
+                new ReporteHorariosGeneradosFilter(escenario.ProgramaA, Orden: orden),
+                PageRequest.Default, CancellationToken.None);
+            var porPaginas = new List<Guid>();
+            for (int pagina = 1; pagina <= 4; pagina++)
+            {
+                var una = await repositorio.ListarHorariosGeneradosAsync(
+                    new ReporteHorariosGeneradosFilter(escenario.ProgramaA, Orden: orden),
+                    PageRequest.Create(pagina, 1), CancellationToken.None);
+                porPaginas.AddRange(una.Items.Select(h => h.HorarioId));
+            }
+            Assert.Equal(completo.Items.Select(h => h.HorarioId).ToArray(), porPaginas.ToArray());
+
+            // Los conteos de los gráficos cubren todo el conjunto filtrado.
+            ResumenHorariosGenerados resumen = await repositorio.ObtenerResumenHorariosGeneradosAsync(
+                new ReporteHorariosGeneradosFilter(escenario.ProgramaA), CancellationToken.None);
+            Assert.Equal(4, resumen.PorEstado.Values.Sum());
+            Assert.Equal(1, resumen.PorEstado[EstadoHorario.Cancelado]);
+            Assert.Equal(4, resumen.PorComplejidad.Values.Sum());
+            Assert.Equal(2, resumen.PorComplejidad[NivelComplejidad.Medio]);
+            Assert.Equal(1, resumen.PorComplejidad[NivelComplejidad.Bajo]);
+            Assert.Equal(1, resumen.PorComplejidad[NivelComplejidad.Alto]);
+
+            ResumenHorariosGenerados soloCancelados = await repositorio.ObtenerResumenHorariosGeneradosAsync(
+                new ReporteHorariosGeneradosFilter(escenario.ProgramaA, Estado: EstadoHorario.Cancelado),
+                CancellationToken.None);
+            Assert.Equal(1, soloCancelados.PorEstado.Values.Sum());
+
+            // El alcance se aplica antes de contar: sin autorización vigente no hay nada que agregar.
+            ResumenHorariosGenerados sinAcceso = await repositorio.ObtenerResumenHorariosGeneradosAsync(
+                new ReporteHorariosGeneradosFilter(
+                    escenario.ProgramaA,
+                    Alcance: new AlcanceReporte(Guid.NewGuid(), Vigencia)),
+                CancellationToken.None);
+            Assert.Empty(sinAcceso.PorEstado);
+        }
+        finally
+        {
+            await LimpiarAsync(escenario, limpieza);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task HorariosValidados_OrdenaConNulosAlFinalYAgregaPorMesYPrograma()
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        await db.Database.MigrateAsync();
+        var limpieza = new Limpieza();
+        Escenario escenario = await CrearEscenarioAsync(db);
+        try
+        {
+            Guid enA = await SembrarHorarioAsync(db, escenario, escenario.ProgramaA,
+                Parametros(1, 1m, 0m, 0m, NivelComplejidad.Medio),
+                [.. Veces(escenario.TeoriaA, 10)], Creacion, aprobado: true, limpieza);
+            Guid enB = await SembrarHorarioAsync(db, escenario, escenario.ProgramaB,
+                Parametros(1, 1m, 0m, 0m, NivelComplejidad.Medio),
+                [.. Veces(escenario.TeoriaB, 11)], Creacion.AddMinutes(1), aprobado: true, limpieza);
+            Guid otroEnA = await SembrarHorarioAsync(db, escenario, escenario.ProgramaA,
+                Parametros(1, 1m, 0m, 0m, NivelComplejidad.Medio),
+                [.. Veces(escenario.TeoriaA, 12)], Creacion.AddMinutes(2), aprobado: true, limpieza);
+
+            await SembrarValidacionAsync(db, enA, escenario.ProgramaA, escenario.Coordinador,
+                new DateTimeOffset(2031, 3, 11, 9, 0, 0, TimeSpan.Zero), "Beta");
+            await SembrarValidacionAsync(db, enB, escenario.ProgramaB, escenario.Coordinador,
+                new DateTimeOffset(2031, 3, 12, 9, 0, 0, TimeSpan.Zero), null);
+            await SembrarValidacionAsync(db, otroEnA, escenario.ProgramaA, escenario.Coordinador,
+                new DateTimeOffset(2031, 4, 2, 9, 0, 0, TimeSpan.Zero), "Alfa");
+
+            var repositorio = new ReportesRepository(db);
+            async Task<Guid[]> Ids(ReporteOrden? orden) =>
+                (await repositorio.ListarHorariosValidadosAsync(
+                    new ReporteHorariosValidadosFilter(escenario.Coordinador, Orden: orden),
+                    PageRequest.Default, CancellationToken.None)).Items.Select(i => i.HorarioId).ToArray();
+
+            Assert.Equal([otroEnA, enB, enA], await Ids(null));
+            Assert.Equal([enA, enB, otroEnA], await Ids(new ReporteOrden("fechaValidacion", false)));
+            // Las observaciones nulas van al final en ambas direcciones.
+            Assert.Equal([otroEnA, enA, enB], await Ids(new ReporteOrden("observaciones", false)));
+            Assert.Equal([enA, otroEnA, enB], await Ids(new ReporteOrden("observaciones", true)));
+            // Informática A y Informática B se ordenan por nombre; el empate, por fecha descendente.
+            Assert.Equal([otroEnA, enA, enB], await Ids(new ReporteOrden("programaNombre", false)));
+            Assert.Equal([enB, otroEnA, enA], await Ids(new ReporteOrden("programaNombre", true)));
+
+            ResumenHorariosValidados resumen = await repositorio.ObtenerResumenHorariosValidadosAsync(
+                new ReporteHorariosValidadosFilter(escenario.Coordinador), CancellationToken.None);
+            Assert.Equal(
+                ["2031-3:2", "2031-4:1"],
+                resumen.PorMes.Select(m => $"{m.Anio}-{m.Mes}:{m.Cantidad}").ToArray());
+            Assert.Equal(2, resumen.PorPrograma.Count);
+            Assert.Equal(3, resumen.PorPrograma.Sum(p => p.Cantidad));
+
+            // Alcance antes de agregar: un coordinador sin autorización vigente no cuenta nada.
+            ResumenHorariosValidados sinAcceso = await repositorio.ObtenerResumenHorariosValidadosAsync(
+                new ReporteHorariosValidadosFilter(
+                    escenario.Coordinador, Alcance: new AlcanceReporte(Guid.NewGuid(), Vigencia)),
+                CancellationToken.None);
+            Assert.Empty(sinAcceso.PorMes);
+            Assert.Empty(sinAcceso.PorPrograma);
+        }
+        finally
+        {
+            await LimpiarAsync(escenario, limpieza);
+        }
+    }
 }

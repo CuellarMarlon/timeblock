@@ -6,6 +6,7 @@
 **Reglas:** [Reglas de horarios para M6](../../reglas/reglas-negocio-m6.md) (generación, validación y revisión).
 **Permisos:** [Identidad y permisos para M6](../../reglas/identidad-y-permisos-m6.md), sección «Reportes y exportación».
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).
+**Ordenación, gráficos y PDF (M6-24):** los cuatro endpoints aceptan además `ordenarPor` y `direccion`, y cada uno tiene un endpoint `/graficos` y su exportación a PDF. Están en [Tablas, gráficos y exportación a PDF](reportes-tablas-graficos-pdf.md); sin esos parámetros, el comportamiento de esta página no cambia.
 
 ## Permisos
 
