@@ -91,12 +91,15 @@ export function SolicitudesCambioPage() {
   const [page, setPage] = useState(1);
   const [solicitudSeleccionada, setSolicitudSeleccionada] = useState<string | null>(null);
 
+  const esEstudiante = sesion.status === "success" && sesion.data.rol === "estudiante";
   const cargar = useCallback(
-    (signal: AbortSignal) => listarMisSolicitudes(
-      { ...(estado ? { estado } : {}), page, pageSize: PAGE_SIZE },
-      signal,
-    ),
-    [estado, page],
+    (signal: AbortSignal) => esEstudiante
+      ? listarMisSolicitudes(
+          { ...(estado ? { estado } : {}), page, pageSize: PAGE_SIZE },
+          signal,
+        )
+      : Promise.resolve({ items: [], page, pageSize: PAGE_SIZE, totalItems: 0 }),
+    [esEstudiante, estado, page],
   );
   const solicitudes = useApiQuery(cargar);
 

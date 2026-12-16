@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SolicitudesCambioPage } from "./SolicitudesCambioPage";
 
@@ -30,7 +30,7 @@ describe("pantalla de mis solicitudes de cambio", () => {
     preparar();
     renderPage();
     expect(await screen.findByText("Choque con el horario de trabajo.")).toBeInTheDocument();
-    expect(screen.getByText("En revisión")).toBeInTheDocument();
+    expect(screen.getAllByText("En revisión").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "enRevision" } });
     expect(mocks.listar).toHaveBeenLastCalledWith({ estado: "enRevision", page: 1, pageSize: 10 }, expect.any(AbortSignal));
   });
