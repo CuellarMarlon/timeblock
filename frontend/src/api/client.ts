@@ -81,7 +81,8 @@ function buildUrl(base: string, path: string, query?: QueryParams): string {
 
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== null) params.append(key, String(value));
+    if (Array.isArray(value)) value.forEach((item) => params.append(key, item));
+    else if (value !== undefined && value !== null) params.append(key, String(value));
   }
 
   const search = params.toString();
