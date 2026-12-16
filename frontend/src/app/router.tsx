@@ -1,4 +1,3 @@
-
 import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import { AppLayout } from "./layouts/AppLayout";
 import { AulaEditarPage } from "./pages/AulaEditarPage";

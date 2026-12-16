@@ -64,10 +64,7 @@ describe("servicio API de solicitudes de cambio", () => {
 
     await obtenerSolicitudCambio("solicitud-1");
 
-    expect(get).toHaveBeenCalledWith(
-      "/api/solicitudes-cambio/solicitud-1",
-      { signal: undefined },
-    );
+    expect(get).toHaveBeenCalledWith("/api/solicitudes-cambio/solicitud-1", { signal: undefined });
   });
 
   it("cambia el coordinador de apoyo", async () => {
@@ -76,10 +73,7 @@ describe("servicio API de solicitudes de cambio", () => {
 
     await cambiarApoyoSolicitud("solicitud-1", request);
 
-    expect(put).toHaveBeenCalledWith(
-      "/api/solicitudes-cambio/solicitud-1/apoyo",
-      request,
-    );
+    expect(put).toHaveBeenCalledWith("/api/solicitudes-cambio/solicitud-1/apoyo", request);
   });
 
   it("consulta los coordinadores habilitados para dar apoyo", async () => {
@@ -87,10 +81,9 @@ describe("servicio API de solicitudes de cambio", () => {
 
     await listarCoordinadoresApoyo("horario-1");
 
-    expect(get).toHaveBeenCalledWith(
-      "/api/horarios/horario-1/coordinadores-apoyo",
-      { signal: undefined },
-    );
+    expect(get).toHaveBeenCalledWith("/api/horarios/horario-1/coordinadores-apoyo", {
+      signal: undefined,
+    });
   });
 
   it("pone una solicitud en revisión sin enviar un cuerpo", async () => {
@@ -98,9 +91,7 @@ describe("servicio API de solicitudes de cambio", () => {
 
     await ponerSolicitudEnRevision("solicitud-1");
 
-    expect(post).toHaveBeenCalledWith(
-      "/api/solicitudes-cambio/solicitud-1/revision",
-    );
+    expect(post).toHaveBeenCalledWith("/api/solicitudes-cambio/solicitud-1/revision");
   });
 
   it("aprueba una solicitud con horario nuevo y resultado opcional", async () => {
@@ -112,10 +103,7 @@ describe("servicio API de solicitudes de cambio", () => {
 
     await aprobarSolicitudCambio("solicitud-1", request);
 
-    expect(post).toHaveBeenCalledWith(
-      "/api/solicitudes-cambio/solicitud-1/aprobacion",
-      request,
-    );
+    expect(post).toHaveBeenCalledWith("/api/solicitudes-cambio/solicitud-1/aprobacion", request);
   });
 
   it("rechaza una solicitud enviando el resultado", async () => {
@@ -124,10 +112,7 @@ describe("servicio API de solicitudes de cambio", () => {
 
     await rechazarSolicitudCambio("solicitud-1", request);
 
-    expect(post).toHaveBeenCalledWith(
-      "/api/solicitudes-cambio/solicitud-1/rechazo",
-      request,
-    );
+    expect(post).toHaveBeenCalledWith("/api/solicitudes-cambio/solicitud-1/rechazo", request);
   });
 
   it("cancela una solicitud enviando el motivo cuando existe", async () => {
@@ -136,10 +121,7 @@ describe("servicio API de solicitudes de cambio", () => {
 
     await cancelarSolicitudCambio("solicitud-1", request);
 
-    expect(post).toHaveBeenCalledWith(
-      "/api/solicitudes-cambio/solicitud-1/cancelacion",
-      request,
-    );
+    expect(post).toHaveBeenCalledWith("/api/solicitudes-cambio/solicitud-1/cancelacion", request);
   });
 
   it("permite cancelar como estudiante sin enviar cuerpo", async () => {
@@ -147,9 +129,6 @@ describe("servicio API de solicitudes de cambio", () => {
 
     await cancelarSolicitudCambio("solicitud-1");
 
-    expect(post).toHaveBeenCalledWith(
-      "/api/solicitudes-cambio/solicitud-1/cancelacion",
-      undefined,
-    );
+    expect(post).toHaveBeenCalledWith("/api/solicitudes-cambio/solicitud-1/cancelacion", undefined);
   });
 });

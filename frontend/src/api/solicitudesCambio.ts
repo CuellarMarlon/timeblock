@@ -108,10 +108,7 @@ export function cambiarApoyoSolicitud(
   solicitudId: string,
   request: CambiarApoyoRequest,
 ): Promise<SolicitudCambioResponse> {
-  return apiClient.put<SolicitudCambioResponse>(
-    `${BASE_URL}/${solicitudId}/apoyo`,
-    request,
-  );
+  return apiClient.put<SolicitudCambioResponse>(`${BASE_URL}/${solicitudId}/apoyo`, request);
 }
 
 export function listarCoordinadoresApoyo(
@@ -124,40 +121,27 @@ export function listarCoordinadoresApoyo(
   );
 }
 
-export function ponerSolicitudEnRevision(
-  solicitudId: string,
-): Promise<SolicitudCambioResponse> {
-  return apiClient.post<SolicitudCambioResponse>(
-    `${BASE_URL}/${solicitudId}/revision`,
-  );
+export function ponerSolicitudEnRevision(solicitudId: string): Promise<SolicitudCambioResponse> {
+  return apiClient.post<SolicitudCambioResponse>(`${BASE_URL}/${solicitudId}/revision`);
 }
 
 export function aprobarSolicitudCambio(
   solicitudId: string,
   request: AprobarSolicitudRequest,
 ): Promise<SolicitudCambioResponse> {
-  return apiClient.post<SolicitudCambioResponse>(
-    `${BASE_URL}/${solicitudId}/aprobacion`,
-    request,
-  );
+  return apiClient.post<SolicitudCambioResponse>(`${BASE_URL}/${solicitudId}/aprobacion`, request);
 }
 
 export function rechazarSolicitudCambio(
   solicitudId: string,
   request: RechazarSolicitudRequest,
 ): Promise<SolicitudCambioResponse> {
-  return apiClient.post<SolicitudCambioResponse>(
-    `${BASE_URL}/${solicitudId}/rechazo`,
-    request,
-  );
+  return apiClient.post<SolicitudCambioResponse>(`${BASE_URL}/${solicitudId}/rechazo`, request);
 }
 
 export function cancelarSolicitudCambio(
   solicitudId: string,
   request?: CancelarSolicitudRequest,
 ): Promise<SolicitudCambioResponse> {
-  return apiClient.post<SolicitudCambioResponse>(
-    `${BASE_URL}/${solicitudId}/cancelacion`,
-    request,
-  );
+  return apiClient.post<SolicitudCambioResponse>(`${BASE_URL}/${solicitudId}/cancelacion`, request);
 }
