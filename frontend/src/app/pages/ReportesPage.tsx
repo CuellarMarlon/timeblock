@@ -12,6 +12,7 @@ import type { FilaReporte } from "../../api/reportes";
 import { useApiQuery } from "../../api/useApiQuery";
 import { exportarReportePdf } from "../../api/exportaciones";
 import { ExportacionesPanel } from "./ExportacionesPanel";
+import { puedeConsultarReportes } from "../permisosExportaciones";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { useSesionActual } from "../useSesionActual";
@@ -146,7 +147,7 @@ export function ReportesPage() {
 
   if (
     sesion.status === "success" &&
-    !["coordinador", "jefeDepartamento"].includes(sesion.data.rol)
+    !puedeConsultarReportes(sesion.data.rol)
   ) {
     return (
       <section className="module">

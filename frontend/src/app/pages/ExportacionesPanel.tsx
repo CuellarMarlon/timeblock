@@ -5,15 +5,16 @@ import {
   type RecursoExportable,
 } from "../../api/exportaciones";
 import type { Rol } from "../../api/sesion";
+import { puedeExportarListado } from "../permisosExportaciones";
 
-type RecursoConfig = { id: RecursoExportable; titulo: string; roles: Rol[] };
+type RecursoConfig = { id: RecursoExportable; titulo: string };
 const RECURSOS: RecursoConfig[] = [
-  { id: "personas", titulo: "Personas", roles: ["administrador", "coordinador", "jefeDepartamento"] },
-  { id: "cuentas", titulo: "Cuentas", roles: ["administrador"] },
-  { id: "programas", titulo: "Programas", roles: ["administrador", "coordinador", "jefeDepartamento"] },
-  { id: "asignaturas", titulo: "Asignaturas", roles: ["administrador", "coordinador", "jefeDepartamento"] },
-  { id: "aulas", titulo: "Aulas", roles: ["administrador", "coordinador", "jefeDepartamento", "estudiante"] },
-  { id: "matriculas", titulo: "Matrículas", roles: ["administrador", "coordinador", "estudiante"] },
+  { id: "personas", titulo: "Personas" },
+  { id: "cuentas", titulo: "Cuentas" },
+  { id: "programas", titulo: "Programas" },
+  { id: "asignaturas", titulo: "Asignaturas" },
+  { id: "aulas", titulo: "Aulas" },
+  { id: "matriculas", titulo: "Matrículas" },
 ];
 
 export function ExportacionesPanel({ rol }: { rol: Rol }) {
@@ -54,7 +55,7 @@ export function ExportacionesPanel({ rol }: { rol: Rol }) {
         </div>
       </div>
       <div className="reportes-listados-grid">
-        {RECURSOS.filter((item) => item.roles.includes(rol)).map((item) => (
+        {RECURSOS.filter((item) => puedeExportarListado(rol, item.id)).map((item) => (
           <article className="card reportes-listado-card" key={item.id}>
             <div><h3>{item.titulo}</h3><p>Documento PDF del listado autorizado.</p></div>
             <button className="btn btn-secondary" type="button" disabled={Boolean(cargando)} onClick={() => void descargar(item.id)}>
