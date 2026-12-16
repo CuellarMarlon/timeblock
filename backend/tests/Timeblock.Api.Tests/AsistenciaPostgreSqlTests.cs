@@ -120,6 +120,16 @@ public sealed class AsistenciaPostgreSqlTests
             string coord1 = await EntrarAsync(cliente, "coord1"), coord2 = await EntrarAsync(cliente, "coord2");
             string alumno1 = await EntrarAsync(cliente, "alumno1"), alumno2 = await EntrarAsync(cliente, "alumno2");
             string jefeCookie = await EntrarAsync(cliente, "jefe"), admin = await EntrarAsync(cliente, "admin");
+            foreach (string rutaPdf in new[] { "/api/exportaciones/mis-datos", "/api/exportaciones/listados/aulas", "/api/exportaciones/listados/matriculas" })
+            {
+                using HttpResponseMessage pdf = await EnviarAsync(cliente, HttpMethod.Get, rutaPdf, alumno1);
+                Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+                Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+            }
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await EnviarAsync(cliente, HttpMethod.Get, "/api/exportaciones/listados/personas", alumno1)).StatusCode);
+            using (HttpResponseMessage pdfAdmin = await EnviarAsync(cliente, HttpMethod.Get, "/api/exportaciones/listados/cuentas", admin))
+                Assert.Equal(HttpStatusCode.OK, pdfAdmin.StatusCode);
             string baseRuta = $"/api/horarios/{h1}/imparticiones/{b1.Id}/{fecha:yyyy-MM-dd}/asistencias";
             string ruta = $"{baseRuta}/{e1}";
 

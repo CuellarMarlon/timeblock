@@ -24,6 +24,7 @@ const modules = [
   { link: "Bloques de contenido", href: "/bloques", rol: "coordinador" },
   { link: "Horarios", href: "/horarios", rol: "coordinador" },
   { link: "Reportes", href: "/reportes", rol: "coordinador" },
+  { link: "Exportaciones", href: "/exportaciones", rol: "administrador" },
   { link: "Aulas", href: "/aulas", rol: "administrador" },
 ];
 

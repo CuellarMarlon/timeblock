@@ -29,6 +29,7 @@ import { SolicitudCambioNuevaPage } from "./pages/SolicitudCambioNuevaPage";
 import { SolicitudesCambioPage } from "./pages/SolicitudesCambioPage";
 import { BandejaSolicitudesCambioPage } from "./pages/BandejaSolicitudesCambioPage";
 import { MisHorariosPage } from "./pages/MisHorariosPage";
+import { ExportacionesPage } from "./pages/ExportacionesPage";
 
 /** Definición de rutas de la aplicación. Se exporta para poder probarla. */
 export const routes: RouteObject[] = [
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
       { path: "bloques/:bloqueId/editar", element: <BloqueEditarPage /> },
       { path: "horarios", element: <HorariosPage /> },
       { path: "reportes", element: <ReportesPage /> },
+      { path: "exportaciones", element: <ExportacionesPage /> },
       { path: "horarios/generar", element: <HorarioGenerarPage /> },
       { path: "horarios/:horarioId", element: <HorarioDetallePage /> },
       { path: "horarios/:horarioId/regenerar", element: <HorarioRegenerarPage /> },
