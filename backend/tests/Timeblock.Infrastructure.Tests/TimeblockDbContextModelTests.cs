@@ -52,5 +52,19 @@ public sealed class TimeblockDbContextModelTests
         var esquemaLlave = model.FindEntityType(typeof(EsquemaLlaveRecord));
         Assert.Equal("ESQUEMA_LLAVE", esquemaLlave?.GetTableName());
         Assert.Equal(9, esquemaLlave?.FindPrimaryKey()?.Properties.Count);
+        // Una referencia por cada columna que identifica una relación base;
+        // fechaAsignacion no tiene ninguna porque no identifica una asignación.
+        Assert.Equal(
+            new[]
+            {
+                "BLOQUE_CONTENIDO", "COORDINADOR", "FECHA", "FECHA", "PERSONA", "REVISION", "SOLICITUD_CAMBIO",
+                "VALIDACION",
+            },
+            esquemaLlave!.GetForeignKeys()
+                .Select(fk => fk.PrincipalEntityType.GetTableName())
+                .Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(
+            esquemaLlave.GetForeignKeys(),
+            fk => fk.Properties.Any(p => p.Name == nameof(EsquemaLlaveRecord.FechaAsignacion)));
     }
 }

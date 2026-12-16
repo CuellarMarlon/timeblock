@@ -1,15 +1,26 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Timeblock.Domain.Bloques;
+using Timeblock.Domain.Horarios;
+using Timeblock.Domain.Solicitudes;
 
 namespace Timeblock.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// ESQUEMA_LLAVE (R16, §6.6, §6.9.2 y §7.2.21): contiene la clave candidata
+/// del esquema universal y se materializa como relación física. Cada columna
+/// referencia la relación base que identifica por sí sola; las que solo forman
+/// parte de una clave compuesta se refieren a FECHA. El análisis está en
+/// <c>docs/revisiones/esquema-llave-m6.md</c>.
+/// </summary>
 public sealed class EsquemaLlaveConfiguration
     : IEntityTypeConfiguration<EsquemaLlaveRecord>
 {
     public void Configure(EntityTypeBuilder<EsquemaLlaveRecord> builder)
     {
-        builder.ToTable("ESQUEMA_LLAVE");
+        builder.ToTable("ESQUEMA_LLAVE", table => table.HasComment(
+            "R16: clave candidata del esquema universal (§6.6). Se conserva para la pérdida nula de unión " +
+            "de la descomposición formal; ningún caso de uso la alimenta (docs/revisiones/esquema-llave-m6.md)."));
 
         builder.HasKey(clave => new
         {
@@ -45,9 +56,11 @@ public sealed class EsquemaLlaveConfiguration
             .HasColumnName("idSolicitud");
 
         // R16 conserva todas las columnas y la clave compuesta del diseño.
-        // Las referencias a VALIDACION, REVISION, SOLICITUD_CAMBIO y
-        // HORARIO_ESTUDIANTE no se mapean aquí porque esas relaciones quedan
-        // fuera del esquema funcional M4.
+        // fechaAsignacion no referencia HORARIO_ESTUDIANTE: su clave es
+        // (idEstudiante, idHorario, fechaAsignacion) y R16 no tiene las otras
+        // dos columnas. Por lo mismo, (idCoordinador, fechaInicio) no
+        // referencia COORDINADOR_EN_PROGRAMA, cuya clave incluye idPrograma,
+        // ni (idBloque, fecha) una impartición, que necesita idHorario.
         builder.HasOne<PersonaRecord>()
             .WithMany()
             .HasForeignKey(clave => clave.IdPersona)
@@ -67,6 +80,18 @@ public sealed class EsquemaLlaveConfiguration
         builder.HasOne<BloqueContenido>()
             .WithMany()
             .HasForeignKey(clave => clave.IdBloque)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ValidacionHorario>()
+            .WithMany()
+            .HasForeignKey(clave => clave.IdValidacion)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Revision>()
+            .WithMany()
+            .HasForeignKey(clave => clave.IdRevision)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SolicitudCambio>()
+            .WithMany()
+            .HasForeignKey(clave => clave.IdSolicitud)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

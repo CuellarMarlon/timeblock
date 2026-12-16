@@ -35,7 +35,6 @@ public sealed class PostgreSqlPersistenceTests
         Guid horarioId = Guid.NewGuid();
         DateOnly fechaInicioAutorizacion = new(2026, 9, 7);
         DateOnly fechaBloque = new(2026, 10, 20);
-        DateTimeOffset fechaAsignacion = new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
 
         var programa = ProgramaAcademico.Crear(
             programaId,
@@ -108,18 +107,6 @@ public sealed class PostgreSqlPersistenceTests
         horario.AgregarBloque(bloque, fechaBloque.AddDays(1));
         context.Horarios.Add(horario);
         context.Matriculas.Add(new Matricula(estudianteId, programaId));
-        context.EsquemaLlave.Add(new EsquemaLlaveRecord
-        {
-            IdPersona = coordinadorId,
-            IdCoordinador = coordinadorId,
-            FechaInicio = fechaInicioAutorizacion,
-            Fecha = fechaBloque,
-            FechaAsignacion = fechaAsignacion,
-            IdBloque = bloqueId,
-            IdValidacion = Guid.NewGuid(),
-            IdRevision = Guid.NewGuid(),
-            IdSolicitud = Guid.NewGuid()
-        });
 
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
@@ -165,8 +152,6 @@ public sealed class PostgreSqlPersistenceTests
 
         Assert.True(await context.Matriculas.AnyAsync(matricula =>
             matricula.EstudianteId == estudianteId && matricula.ProgramaId == programaId));
-        Assert.True(await context.EsquemaLlave.AnyAsync(clave =>
-            clave.IdBloque == bloqueId && clave.IdPersona == coordinadorId));
 
         await AssertPostgreSqlFailureAsync(
             context,

@@ -730,7 +730,16 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IdCoordinador");
 
-                    b.ToTable("ESQUEMA_LLAVE", (string)null);
+                    b.HasIndex("IdRevision");
+
+                    b.HasIndex("IdSolicitud");
+
+                    b.HasIndex("IdValidacion");
+
+                    b.ToTable("ESQUEMA_LLAVE", null, t =>
+                        {
+                            t.HasComment("R16: clave candidata del esquema universal (§6.6). Se conserva para la pérdida nula de unión de la descomposición formal; ningún caso de uso la alimenta (docs/revisiones/esquema-llave-m6.md).");
+                        });
                 });
 
             modelBuilder.Entity("Timeblock.Infrastructure.Persistence.EstudiantePerfilRecord", b =>
@@ -1082,6 +1091,24 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                     b.HasOne("Timeblock.Infrastructure.Persistence.PersonaRecord", null)
                         .WithMany()
                         .HasForeignKey("IdPersona")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timeblock.Domain.Horarios.Revision", null)
+                        .WithMany()
+                        .HasForeignKey("IdRevision")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timeblock.Domain.Solicitudes.SolicitudCambio", null)
+                        .WithMany()
+                        .HasForeignKey("IdSolicitud")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Timeblock.Domain.Horarios.ValidacionHorario", null)
+                        .WithMany()
+                        .HasForeignKey("IdValidacion")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
