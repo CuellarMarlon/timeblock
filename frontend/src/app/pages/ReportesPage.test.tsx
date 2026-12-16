@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import {
@@ -65,6 +65,18 @@ function renderPage() {
         horarioId: "h1",
         periodoAcademico: "2026-2027",
         porComplejidad: [
+          {
+            nivel: "alto",
+            imparticiones: 1,
+            estudiantesEvaluados: 2,
+            presentes: 0,
+            ausentes: 1,
+            tardanzas: 0,
+            justificadas: 0,
+            sinRegistro: 1,
+            tasaAsistencia: null,
+            tasaInasistencia: 100,
+          },
           {
             nivel: "bajo",
             imparticiones: 1,
@@ -197,6 +209,55 @@ describe("ReportesPage", () => {
     );
   });
 
+  it("presenta distribuciones anidadas del comparativo en tablas ordenables", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    mocks.listar.mockResolvedValueOnce({
+      items: [
+        {
+          programaId: "p1",
+          programaNombre: "Medicina",
+          horariosConsiderados: 1,
+          imparticiones: 4,
+          porAsignatura: [
+            {
+              asignaturaId: "a1",
+              asignaturaNombre: "Biología",
+              imparticiones: 3,
+              bloquesDistintos: 2,
+            },
+            {
+              asignaturaId: "a2",
+              asignaturaNombre: "Anatomía",
+              imparticiones: 1,
+              bloquesDistintos: 1,
+            },
+          ],
+          porComplejidad: [{ nivelComplejidad: "bajo", imparticiones: 4 }],
+          porTipo: { teoria: 4, practica: 0, laboratorio: 0 },
+          proporciones: { teoria: 100, practica: 0, laboratorio: 0 },
+          complejidadPromedio: 1,
+          nivelComplejidad: "bajo",
+          equilibrio: { horariosEnEquilibrio: 1, equilibrado: true },
+        },
+      ],
+      page: 1,
+      pageSize: 1,
+      totalItems: 1,
+    });
+    await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
+    await user.type(screen.getByLabelText("IDs de programas separados por comas"), "p1, p2");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    const tabla = await screen.findByRole("table", { name: "Por asignatura · Medicina" });
+    await user.click(within(tabla).getByRole("button", { name: /Imparticiones/ }));
+    const filas = within(tabla).getAllByRole("row");
+    expect(filas[1]).toHaveTextContent("Anatomía");
+    expect(filas[2]).toHaveTextContent("Biología");
+    expect(screen.getByRole("table", { name: "Por complejidad · Medicina" })).toHaveTextContent(
+      "bajo",
+    );
+  });
+
   it("rechaza comparaciones con un único programa sin llamar la API ni exportar página parcial", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -228,11 +289,37 @@ describe("ReportesPage", () => {
     expect(
       screen.getByRole("heading", { name: "Solicitantes frente a su grupo" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Sin datos")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Tasa de asistencia por horario y complejidad" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Correlación de complejidad y asistencia" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Tasa de inasistencia por bloque" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Asistencia de solicitantes frente a su grupo" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Sin datos").length).toBeGreaterThan(0);
     expect(obtenerReporteAsistencia).toHaveBeenCalledWith(
       expect.objectContaining({ programaId: "p1", periodoAcademico: "2026-2027", horarioId: "h1" }),
       expect.any(AbortSignal),
     );
+  });
+
+  it("ordena tablas de asistencia y conserva los nulos al final", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Asistencia y desempeño/ }));
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    const tabla = await screen.findByRole("table", { name: "Desempeño por horario y complejidad" });
+    await user.click(within(tabla).getByRole("button", { name: /Tasa de asistencia/ }));
+    const filas = within(tabla).getAllByRole("row");
+    expect(filas[1]).toHaveTextContent("bajo");
+    expect(filas[2]).toHaveTextContent("alto");
+    expect(filas[2]).toHaveTextContent("Sin datos");
   });
 });
 

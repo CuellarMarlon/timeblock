@@ -85,12 +85,9 @@ const COLUMNAS: Record<TipoReporte, string[]> = {
     "nivelComplejidad",
     "equilibrio.horariosEnEquilibrio",
     "equilibrio.equilibrado",
-    "porAsignatura",
-    "porComplejidad",
   ],
   "asistencia-desempeno": [],
 };
-const COLUMNAS_SIN_ORDEN = new Set(["porAsignatura", "porComplejidad"]);
 const REPORTES_SIN_PAGINACION = new Set<TipoReporte>([
   "bloques-mas-impartidos",
   "comparacion-programas",
@@ -606,21 +603,17 @@ export function ReportesPage() {
                                   : "none"
                               }
                             >
-                              {COLUMNAS_SIN_ORDEN.has(columna) ? (
-                                etiquetaColumna(columna)
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="reportes-orden"
-                                  onClick={() => cambiarOrden(columna)}
-                                  aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
-                                >
-                                  {etiquetaColumna(columna)}
-                                  <span aria-hidden="true" className="reportes-orden-indicador">
-                                    {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
-                                  </span>
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                className="reportes-orden"
+                                onClick={() => cambiarOrden(columna)}
+                                aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
+                              >
+                                {etiquetaColumna(columna)}
+                                <span aria-hidden="true" className="reportes-orden-indicador">
+                                  {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
+                                </span>
+                              </button>
                             </th>
                           );
                         })}
@@ -637,6 +630,9 @@ export function ReportesPage() {
                     </tbody>
                   </table>
                 </div>
+                {reporte === "comparacion-programas" && (
+                  <TablasDistribucionComparacion filas={pagina.items} />
+                )}
                 {orden.ordenarPor && (
                   <p className="reportes-orden-resumen" role="status">
                     Ordenado por {etiquetaColumna(orden.ordenarPor)} ·{" "}
@@ -670,6 +666,47 @@ function valorColumna(fila: FilaReporte, clave: string): unknown {
           : undefined,
       fila,
     );
+}
+
+function TablasDistribucionComparacion({ filas }: { filas: FilaReporte[] }) {
+  return (
+    <div className="reportes-comparacion-distribuciones">
+      {filas.map((fila, indice) => {
+        const programa = String(fila.programaNombre ?? `Programa ${indice + 1}`);
+        const asignaturas = Array.isArray(fila.porAsignatura)
+          ? (fila.porAsignatura as FilaTablaAsistencia[])
+          : [];
+        const complejidades = Array.isArray(fila.porComplejidad)
+          ? (fila.porComplejidad as FilaTablaAsistencia[])
+          : [];
+        return (
+          <section
+            key={String(fila.programaId ?? indice)}
+            aria-label={`Distribuciones de ${programa}`}
+          >
+            <h3>Distribución · {programa}</h3>
+            <TablaAsistencia
+              titulo={`Por asignatura · ${programa}`}
+              filas={asignaturas}
+              columnas={[
+                ["asignaturaNombre", "Asignatura"],
+                ["imparticiones", "Imparticiones"],
+                ["bloquesDistintos", "Bloques distintos"],
+              ]}
+            />
+            <TablaAsistencia
+              titulo={`Por complejidad · ${programa}`}
+              filas={complejidades}
+              columnas={[
+                ["nivelComplejidad", "Complejidad"],
+                ["imparticiones", "Imparticiones"],
+              ]}
+            />
+          </section>
+        );
+      })}
+    </div>
+  );
 }
 
 function etiquetaColumna(clave: string): string {
@@ -773,6 +810,108 @@ function GraficoCard({ grafico }: { grafico: GraficoReporte }) {
 
 type FilaTablaAsistencia = Record<string, unknown>;
 
+function graficosAsistencia(datos: ReporteAsistencia): GraficoReporte[] {
+  const puntos = (
+    prefijo: string,
+    filas: { id: string; etiqueta: string; valor: number | null }[],
+  ) =>
+    filas.map((fila) => ({
+      clave: `${prefijo}-${fila.id}`,
+      etiqueta: fila.etiqueta,
+      valor: fila.valor,
+    }));
+  const complejidad = datos.desempenoHorarios.flatMap((horario) =>
+    horario.porComplejidad.map((nivel) => ({
+      id: `${horario.horarioId}-${nivel.nivel}`,
+      etiqueta: `${horario.programaNombre} · ${horario.horarioId.slice(0, 8)} · ${nivel.nivel}`,
+      valor: nivel.tasaAsistencia,
+    })),
+  );
+  return [
+    {
+      id: "asistenciaComplejidad",
+      titulo: "Tasa de asistencia por horario y complejidad",
+      tipo: "barrasHorizontales",
+      ejeX: "Horario y complejidad",
+      ejeY: "Porcentaje",
+      series: [
+        { nombre: "Asistencia (%)", puntos: puntos("asistencia", complejidad.slice(0, 20)) },
+      ],
+    },
+    {
+      id: "correlacionComplejidad",
+      titulo: "Correlación de complejidad y asistencia",
+      tipo: "lineas",
+      ejeX: "Programa y período",
+      ejeY: "Pearson",
+      series: [
+        {
+          nombre: "Correlación",
+          puntos: puntos(
+            "correlacion",
+            datos.correlaciones.map((x) => ({
+              id: `${x.programaId}-${x.periodoAcademico}`,
+              etiqueta: `${x.programaNombre} · ${x.periodoAcademico}`,
+              valor: x.correlacionPearson,
+            })),
+          ),
+        },
+      ],
+    },
+    {
+      id: "inasistenciaBloques",
+      titulo: "Tasa de inasistencia por bloque",
+      tipo: "barrasHorizontales",
+      ejeX: "Bloque",
+      ejeY: "Porcentaje",
+      series: [
+        {
+          nombre: "Inasistencia (%)",
+          puntos: puntos(
+            "inasistencia",
+            datos.diezBloquesMayorInasistencia.map((x) => ({
+              id: `${x.programaId}-${x.periodoAcademico}-${x.bloqueId}`,
+              etiqueta: x.descripcion,
+              valor: x.tasaInasistencia,
+            })),
+          ),
+        },
+      ],
+    },
+    {
+      id: "solicitantesGrupo",
+      titulo: "Asistencia de solicitantes frente a su grupo",
+      tipo: "barras",
+      ejeX: "Grupo",
+      ejeY: "Porcentaje",
+      series: [
+        {
+          nombre: "Solicitantes (%)",
+          puntos: puntos(
+            "solicitantes",
+            datos.comparacionSolicitantes.map((x) => ({
+              id: `${x.programaId}-${x.periodoAcademico}-${x.grupo}`,
+              etiqueta: `${x.programaNombre} · ${x.grupo}`,
+              valor: x.tasaSolicitantes,
+            })),
+          ),
+        },
+        {
+          nombre: "Grupo (%)",
+          puntos: puntos(
+            "grupo",
+            datos.comparacionSolicitantes.map((x) => ({
+              id: `${x.programaId}-${x.periodoAcademico}-${x.grupo}`,
+              etiqueta: `${x.programaNombre} · ${x.grupo}`,
+              valor: x.tasaGrupo,
+            })),
+          ),
+        },
+      ],
+    },
+  ];
+}
+
 function ReportesAsistenciaView({ datos }: { datos: ReporteAsistencia }) {
   const desempeno = datos.desempenoHorarios.flatMap((horario) =>
     horario.porComplejidad.map((nivel) => ({
@@ -785,6 +924,13 @@ function ReportesAsistenciaView({ datos }: { datos: ReporteAsistencia }) {
   );
   return (
     <section aria-label="Resultados de asistencia y desempeño">
+      <section className="reportes-graficos" aria-label="Gráficos de asistencia y desempeño">
+        <div className="reportes-graficos-grid">
+          {graficosAsistencia(datos).map((grafico) => (
+            <GraficoCard key={grafico.id} grafico={grafico} />
+          ))}
+        </div>
+      </section>
       <TablaAsistencia
         titulo="Desempeño por horario y complejidad"
         filas={desempeno}
@@ -869,6 +1015,22 @@ function TablaAsistencia({
   porcentaje?: string[];
   decimal?: string[];
 }) {
+  const [orden, setOrden] = useState<{ clave: string; direccion: "asc" | "desc" } | null>(null);
+  const filasOrdenadas = useMemo(() => {
+    if (!orden) return filas;
+    const factor = orden.direccion === "asc" ? 1 : -1;
+    return [...filas].sort((a, b) => {
+      const x = a[orden.clave];
+      const y = b[orden.clave];
+      if (x === null || x === undefined) return y === null || y === undefined ? 0 : 1;
+      if (y === null || y === undefined) return -1;
+      const comparacion =
+        typeof x === "number" && typeof y === "number"
+          ? x - y
+          : String(x).localeCompare(String(y), "es", { numeric: true, sensitivity: "base" });
+      return comparacion * factor;
+    });
+  }, [filas, orden]);
   return (
     <section className="reportes-tabla-asistencia">
       <h2>{titulo}</h2>
@@ -877,18 +1039,44 @@ function TablaAsistencia({
       ) : (
         <div className="card reportes-tabla-card">
           <div className="reportes-tabla-scroll">
-            <table className="table reportes-tabla">
+            <table className="table reportes-tabla" aria-label={titulo}>
               <thead>
                 <tr>
-                  {columnas.map(([, etiqueta]) => (
-                    <th key={etiqueta} scope="col">
-                      {etiqueta}
-                    </th>
-                  ))}
+                  {columnas.map(([clave, etiqueta]) => {
+                    const activa = orden?.clave === clave;
+                    return (
+                      <th
+                        key={etiqueta}
+                        scope="col"
+                        aria-sort={
+                          activa ? (orden.direccion === "asc" ? "ascending" : "descending") : "none"
+                        }
+                      >
+                        <button
+                          type="button"
+                          className="reportes-orden"
+                          onClick={() =>
+                            setOrden((actual) => ({
+                              clave,
+                              direccion:
+                                actual?.clave === clave && actual.direccion === "asc"
+                                  ? "desc"
+                                  : "asc",
+                            }))
+                          }
+                        >
+                          {etiqueta}
+                          <span aria-hidden="true">
+                            {activa ? (orden.direccion === "asc" ? " ↑" : " ↓") : " ↕"}
+                          </span>
+                        </button>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
-                {filas.map((fila, indice) => (
+                {filasOrdenadas.map((fila, indice) => (
                   <tr
                     key={String(
                       fila.claveFila ??
