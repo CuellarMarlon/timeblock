@@ -1,0 +1,76 @@
+# Matriz de cierre M6
+
+Línea base: `d5335f6`. Esta matriz es un inventario inicial, no una certificación.
+**Pendiente de verificar** significa que falta evidencia integral actualizada;
+no significa necesariamente que no exista implementación. Actualizar evidencia,
+resultado y limitaciones conforme se ejecuten las fases de
+[`plan-cierre-funcional-m6.md`](../planificacion/plan-cierre-funcional-m6.md).
+
+## Requerimientos funcionales
+
+| Requisito | Alcance | Estado inicial / evidencia por completar |
+| --- | --- | --- |
+| RF01 | Personas | Pendiente de verificar: API, pantalla e integración. |
+| RF02 | Perfiles y atributos | Pendiente de verificar: API, pantalla e integración. |
+| RF03 | Coordinador asignado | Pendiente de verificar: perfiles y consulta. |
+| RF04 | Autorizaciones | Pendiente de verificar: vigencia, permisos y concurrencia. |
+| RF05 | Programas | Pendiente de verificar: API y pantalla. |
+| RF06 | Asignaturas | Pendiente de verificar: API y asociación a programas. |
+| RF07 | Matrículas | Pendiente de verificar: alta y consulta. |
+| RF08 | Registrar bloques | Pendiente de verificar: creador y descripción. |
+| RF09 | Clasificar bloques propios | Pendiente de verificar: propiedad y clasificación. |
+| RF10 | Bloques por programa | Pendiente de verificar: asociación y RII03. |
+| RF11 | Duplicidad de bloques | Pendiente de verificar: unicidad. |
+| RF12 | Criterios de generación | Pendiente de verificar: selección y parámetros. |
+| RF13 | Generación automática | Pendiente de verificar: generador y autorización. |
+| RF14 | Datos generados | Pendiente de verificar: persistencia y consulta. |
+| RF15 | Bloques de otros coordinadores | Pendiente de verificar: selección y alcance. |
+| RF16 | Imparticiones | Pendiente de verificar: fecha, hora y aula. |
+| RF17 | Solapamientos | Pendiente de verificar: PostgreSQL y concurrencia. |
+| RF18 | Revisión por jefe | Pendiente de verificar: decisión y observaciones. |
+| RF19 | Aprobación o regeneración | Pendiente de verificar: flujo completo. |
+| RF20 | Relación con revisión | Pendiente de verificar: horario sustituto. |
+| RF21 | Validación autorizada | Pendiente de verificar: autorización histórica. |
+| RF22 | Estados y registros | Pendiente de verificar: transiciones y conservación. |
+| RF23 | Asignación a matriculados | Pendiente de verificar: flujo y permisos. |
+| RF24 | Asignaciones incompatibles | Pendiente de verificar: concurrencia y vigencias. |
+| RF25 | Horarios propios por programa | Parcial: falta detalle accesible del estudiante y nombre de programa. |
+| RF26 | Horarios por coordinador | Pendiente de verificar: alcance y otros creadores. |
+| RF27 | Disponibilidad y ocupación | Pendiente de verificar: consultas de ambos perfiles. |
+| RF28 | Registrar asistencia | Pendiente de verificar: impartición y vigencia. |
+| RF29 | Consultar asistencia | Pendiente de verificar: filtros, permisos y falta de registro. |
+| RF30 | Solicitudes de cambio | Pendiente de verificar: creación y propiedad. |
+| RF31 | Apoyo adicional | Pendiente de verificar: selección autorizada. |
+| RF32 | Resolver solicitudes | Pendiente de verificar: estados y resolutor. |
+| RF33 | Cambio de asignaciones | Pendiente de verificar: atomicidad y conflictos. |
+| RF34 | Consultar solicitudes propias | Pendiente de verificar: estado y resultado. |
+| RF35 | Horarios generados | Parcial: verificar filtros e integración real. |
+| RF36 | Bloques más impartidos | Parcial: respuesta de lista e integración. |
+| RF37 | Horarios validados | Parcial: filtro de coordinador e integración. |
+| RF38 | Desempeño por horario | Parcial: API existente, falta integrar interfaz. |
+| RF39 | Comparación de programas | Parcial: selección múltiple y respuesta de lista. |
+| RF40 | Correlación | Parcial: API existente, falta integrar interfaz. |
+| RF41 | Mayor inasistencia | Parcial: API existente, falta integrar interfaz. |
+| RF42 | Solicitantes y grupos | Parcial: interfaz y acuerdo sobre grupo histórico. |
+| RF43 | Tablas y gráficos | Parcial: reportes de asistencia e integración. |
+| RF44 | Ordenación | Parcial: verificar todas las tablas y paginación. |
+| RF45 | Exportación PDF | Parcial: acceso por perfil y reportes de asistencia. |
+| RF46 | Sincronización histórica | Pendiente de verificar: recorrido integral y fallos reales. |
+
+## Requerimientos informacionales y restricciones
+
+| Requisitos | Alcance | Estado inicial / evidencia por completar |
+| --- | --- | --- |
+| RI01–RI07 | Personas, autorizaciones y catálogos | Pendiente de verificar frente al PDF. |
+| RI08 | No aparece en el PDF | No aplicable; conservar la discontinuidad de numeración. |
+| RI09–RI16 | Bloques, horarios e imparticiones | Pendiente de verificar frente al PDF. |
+| RI17–RI24 | Revisión, validación y asignaciones | Pendiente de verificar; RI22 depende de RF25. |
+| RI25–RI31 | Asistencia y solicitudes | Pendiente de verificar, incluidos registros faltantes. |
+| RI32–RI40 | Reportes, gráficos y exportación | Parcial: completar integración de RF35–RF45. |
+| RI41 | Almacén histórico | Pendiente de verificar con datos reales. |
+| RNF01 | Disponibilidad < 1 segundo | Pendiente de medir con carga representativa. |
+| RNF02 | Almacenamiento y análisis ClickHouse | Parcial: medir y acordar alcance de consulta. |
+| RNF03 | Arquitectura y facilidad de prueba | Pendiente de comprobar integración y suites completas. |
+| RII01–RII04 | Autorizaciones, compatibilidad y solapes | Pendiente de verificar pruebas de concurrencia. |
+| RII05–RII08 | Asistencia, solicitudes y asignaciones | Pendiente de verificar pruebas de integración y concurrencia. |
+| ESQUEMA_LLAVE | Tabla física y pérdida nula | Pendiente de acuerdo sobre alimentación y alcance. |
