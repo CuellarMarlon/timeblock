@@ -27,6 +27,7 @@ public sealed class OpenApiTests(TimeblockApiFactory factory)
         Assert.Contains("/api/reportes/bloques-mas-impartidos", documento);
         Assert.Contains("/api/reportes/horarios-validados", documento);
         Assert.Contains("/api/reportes/comparacion-programas", documento);
+        Assert.Contains("/api/reportes/asistencia-desempeno", documento);
     }
 
     [Fact]

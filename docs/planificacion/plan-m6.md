@@ -176,7 +176,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Listar horarios generados por programa con creador, fecha y parámetros; bloques más impartidos en horarios finales por complejidad y asignatura; y horarios validados por coordinador con fecha y observaciones.
 - Comparar horarios de varios programas por asignatura y complejidad y sus criterios de equilibrio. Contar las imparticiones de los bloques y aplicar los permisos antes de agregar o comparar. Probar cada consulta con datos conocidos.
 
-**M6-29 — Reportes de asistencia y desempeño** · RF38, RF40–RF42, RI35, RI37–RI39; depende de M6-17, M6-20 y M6-28.
+**M6-29 — Reportes de asistencia y desempeño** · RF38, RF40–RF42, RI35, RI37–RI39; depende de M6-17, M6-20 y M6-28. **Implementado:** contrato y decisiones en [Reportes de asistencia y desempeño](../api/endpoints/reportes-asistencia-desempeno.md).
 
 - Implementar desempeño por horario y complejidad, correlación entre complejidad y asistencia por programa, los diez bloques con mayor inasistencia y la comparación de solicitantes con sus grupos en los mismos programas y períodos.
 - Documentar tasas, denominadores, tratamiento de tardanzas y ausencias justificadas, registros faltantes y correlaciones sin datos suficientes. Respetar RI27 y los permisos antes de agregar; probar cada informe con datos conocidos.

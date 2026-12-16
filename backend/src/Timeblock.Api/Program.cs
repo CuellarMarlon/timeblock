@@ -54,6 +54,8 @@ builder.Services.AddScoped<IHorarioRepository, HorarioRepository>();
 builder.Services.AddScoped<IValidacionHorarioRepository, ValidacionHorarioRepository>();
 builder.Services.AddScoped<IRevisionRepository, RevisionRepository>();
 builder.Services.AddScoped<IReportesRepository, ReportesRepository>();
+builder.Services.AddScoped<IReportesAsistenciaRepository, ReportesAsistenciaRepository>();
+builder.Services.AddScoped<ReportesAsistenciaService>();
 builder.Services.AddScoped<PersonasService>();
 builder.Services.AddScoped<IMatriculaRepository, MatriculaRepository>();
 builder.Services.AddScoped<IAsignacionRepository, AsignacionRepository>();

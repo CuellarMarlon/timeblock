@@ -17,8 +17,25 @@ namespace Timeblock.Api.Controllers;
 [ApiController]
 [Authorize(Roles = "coordinador,jefeDepartamento")]
 [Route("api/reportes")]
-public sealed class ReportesController(ReportesService reportes, IActorActual actor) : ControllerBase
+public sealed class ReportesController(ReportesService reportes, ReportesAsistenciaService asistencia, IActorActual actor) : ControllerBase
 {
+    [HttpGet("asistencia-desempeno")]
+    [ProducesResponseType<ReportesAsistenciaResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ReportesAsistenciaResponse>> AsistenciaDesempeno(
+        [FromQuery] Guid programaId, [FromQuery] string? periodoAcademico,
+        [FromQuery] Guid? horarioId, [FromQuery] DateOnly? desde, [FromQuery] DateOnly? hasta,
+        CancellationToken ct)
+    {
+        if (EsSoloCoordinador() && programaId != Guid.Empty && !await actor.AtiendeProgramaAsync(programaId, ct))
+            return Forbid();
+        var resultado = await asistencia.ObtenerAsync(
+            new FiltroReporteAsistencia(programaId, periodoAcademico, horarioId, desde, hasta, Alcance()), ct);
+        return Ok(ReportesAsistenciaResponse.From(resultado));
+    }
+
     [HttpGet("horarios-generados")]
     [ProducesResponseType<PagedResult<HorarioGeneradoReporteResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
