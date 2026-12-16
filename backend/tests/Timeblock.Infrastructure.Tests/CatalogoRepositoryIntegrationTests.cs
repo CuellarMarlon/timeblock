@@ -109,9 +109,12 @@ public sealed class CatalogoRepositoryIntegrationTests
 
         var repository = new CatalogoRepository(db);
         var service = new CatalogoService(repository);
+        // Otras pruebas confirman programas y asignaturas con nombres parecidos:
+        // un sufijo único hace que los filtros solo encuentren los de esta prueba.
+        string sufijo = Guid.NewGuid().ToString("N")[..8];
         var program = await service.CrearProgramaAsync(
-            "Ingeniería Informática", "Plan 2026", CancellationToken.None);
-        var subject = await service.CrearAsignaturaAsync("Bases de Datos II", CancellationToken.None);
+            $"Ingeniería Informática {sufijo}", "Plan 2026", CancellationToken.None);
+        var subject = await service.CrearAsignaturaAsync($"Bases de Datos II {sufijo}", CancellationToken.None);
 
         await service.AsociarAsignaturaAsync(program.Id, subject.Id, CancellationToken.None);
         await service.AsociarAsignaturaAsync(program.Id, subject.Id, CancellationToken.None);
@@ -120,11 +123,11 @@ public sealed class CatalogoRepositoryIntegrationTests
         await repository.AsociarAsync(program.Id, subject.Id, CancellationToken.None);
 
         var programs = await service.ListarProgramasAsync(
-            "informática", 1, 20, CancellationToken.None);
+            $"informática {sufijo}", 1, 20, CancellationToken.None);
         var associatedSubjects = await service.ListarAsignaturasDeProgramaAsync(
             program.Id, 1, 20, CancellationToken.None);
         var subjects = await service.ListarAsignaturasAsync(
-            "bases de datos", 1, 20, CancellationToken.None);
+            $"bases de datos ii {sufijo}", 1, 20, CancellationToken.None);
 
         Assert.Equal(1, programs.TotalItems);
         Assert.Equal(program.Id, Assert.Single(programs.Items).Id);
@@ -135,13 +138,13 @@ public sealed class CatalogoRepositoryIntegrationTests
             x.ProgramaId == program.Id && x.AsignaturaId == subject.Id));
 
         var updatedProgram = await service.ActualizarProgramaAsync(
-            program.Id, "Ingeniería de Software", "Plan 2027", CancellationToken.None);
+            program.Id, $"Ingeniería de Software {sufijo}", "Plan 2027", CancellationToken.None);
         var updatedSubject = await service.ActualizarAsignaturaAsync(
-            subject.Id, "Bases de Datos Avanzadas", CancellationToken.None);
+            subject.Id, $"Bases de Datos Avanzadas {sufijo}", CancellationToken.None);
 
-        Assert.Equal("Ingeniería de Software", updatedProgram.Nombre);
+        Assert.Equal($"Ingeniería de Software {sufijo}", updatedProgram.Nombre);
         Assert.Equal("Plan 2027", updatedProgram.PlanEstudio);
-        Assert.Equal("Bases de Datos Avanzadas", updatedSubject.Nombre);
+        Assert.Equal($"Bases de Datos Avanzadas {sufijo}", updatedSubject.Nombre);
 
         await transaction.RollbackAsync();
     }
