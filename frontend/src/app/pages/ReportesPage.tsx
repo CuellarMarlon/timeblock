@@ -7,6 +7,8 @@ import {
   type TipoReporte,
   type OrdenReporte,
   type GraficoReporte,
+  obtenerReporteAsistencia,
+  type ReporteAsistencia,
 } from "../../api/reportes";
 import type { FilaReporte } from "../../api/reportes";
 import { useApiQuery } from "../../api/useApiQuery";
@@ -40,6 +42,12 @@ const REPORTES: { id: TipoReporte; titulo: string; descripcion: string }[] = [
     id: "comparacion-programas",
     titulo: "Comparación de programas",
     descripcion: "Comparativa de imparticiones y complejidad entre programas.",
+  },
+  {
+    id: "asistencia-desempeno",
+    titulo: "Asistencia y desempeño",
+    descripcion:
+      "Desempeño, correlación, bloques con mayor inasistencia y comparación de solicitantes.",
   },
 ];
 
@@ -80,6 +88,7 @@ const COLUMNAS: Record<TipoReporte, string[]> = {
     "porAsignatura",
     "porComplejidad",
   ],
+  "asistencia-desempeno": [],
 };
 const COLUMNAS_SIN_ORDEN = new Set(["porAsignatura", "porComplejidad"]);
 const REPORTES_SIN_PAGINACION = new Set<TipoReporte>([
@@ -103,6 +112,7 @@ export function ReportesPage() {
     estado: "",
     complejidad: "",
     tipoActividad: "",
+    horarioId: "",
     limite: "10",
   });
   const [page, setPage] = useState(1);
@@ -113,7 +123,7 @@ export function ReportesPage() {
 
   const load = useCallback(
     (signal: AbortSignal) =>
-      aplicado
+      aplicado && reporte !== "asistencia-desempeno"
         ? listarReporte(reporte, { ...filtros, ...orden, page, pageSize: PAGE_SIZE }, signal)
         : Promise.resolve({ items: [], page: 1, pageSize: PAGE_SIZE, totalItems: 0 }),
     [reporte, filtros, orden, page, aplicado],
@@ -121,12 +131,30 @@ export function ReportesPage() {
   const resultado = useApiQuery(load);
   const loadGraficos = useCallback(
     (signal: AbortSignal) =>
-      aplicado
+      aplicado && reporte !== "asistencia-desempeno"
         ? obtenerGraficosReporte(reporte, filtros, signal)
         : Promise.resolve({ graficos: [] }),
     [reporte, filtros, aplicado],
   );
   const resultadoGraficos = useApiQuery(loadGraficos);
+  const loadAsistencia = useCallback(
+    (signal: AbortSignal) => {
+      if (!aplicado || reporte !== "asistencia-desempeno") return Promise.resolve(null);
+      return obtenerReporteAsistencia(
+        {
+          programaId: String(filtros.programaId ?? ""),
+          periodoAcademico:
+            typeof filtros.periodoAcademico === "string" ? filtros.periodoAcademico : undefined,
+          horarioId: typeof filtros.horarioId === "string" ? filtros.horarioId : undefined,
+          desde: typeof filtros.desde === "string" ? filtros.desde : undefined,
+          hasta: typeof filtros.hasta === "string" ? filtros.hasta : undefined,
+        },
+        signal,
+      );
+    },
+    [aplicado, reporte, filtros],
+  );
+  const resultadoAsistencia = useApiQuery(loadAsistencia);
   const descripcion = useMemo(
     () => REPORTES.find((item) => item.id === reporte)?.descripcion ?? "",
     [reporte],
@@ -153,26 +181,34 @@ export function ReportesPage() {
             programaIds: ids,
             periodoAcademico: borrador.periodoAcademico || undefined,
           }
-        : reporte === "horarios-validados"
+        : reporte === "asistencia-desempeno"
           ? {
-              coordinadorId: borrador.coordinadorId,
-              programaId: borrador.programaId || undefined,
+              programaId: borrador.programaId,
+              periodoAcademico: borrador.periodoAcademico || undefined,
+              horarioId: borrador.horarioId || undefined,
               desde: borrador.desde || undefined,
               hasta: borrador.hasta || undefined,
             }
-          : reporte === "bloques-mas-impartidos"
+          : reporte === "horarios-validados"
             ? {
-                programaId: borrador.programaId,
-                periodoAcademico: borrador.periodoAcademico || undefined,
-                complejidad: borrador.complejidad || undefined,
-                asignaturaId: borrador.asignaturaId || undefined,
-                limite: Number(borrador.limite),
+                coordinadorId: borrador.coordinadorId,
+                programaId: borrador.programaId || undefined,
+                desde: borrador.desde || undefined,
+                hasta: borrador.hasta || undefined,
               }
-            : {
-                programaId: borrador.programaId,
-                periodoAcademico: borrador.periodoAcademico || undefined,
-                estado: borrador.estado || undefined,
-              };
+            : reporte === "bloques-mas-impartidos"
+              ? {
+                  programaId: borrador.programaId,
+                  periodoAcademico: borrador.periodoAcademico || undefined,
+                  complejidad: borrador.complejidad || undefined,
+                  asignaturaId: borrador.asignaturaId || undefined,
+                  limite: Number(borrador.limite),
+                }
+              : {
+                  programaId: borrador.programaId,
+                  periodoAcademico: borrador.periodoAcademico || undefined,
+                  estado: borrador.estado || undefined,
+                };
     setFiltros(nuevos);
     setAplicado(true);
     setPage(1);
@@ -203,6 +239,7 @@ export function ReportesPage() {
       estado: "",
       complejidad: "",
       tipoActividad: "",
+      horarioId: "",
       limite: "10",
     });
     setPage(1);
@@ -323,6 +360,33 @@ export function ReportesPage() {
               />
             </label>
           )}
+          {reporte === "asistencia-desempeno" && (
+            <>
+              <label>
+                Horario (opcional)
+                <input
+                  value={borrador.horarioId}
+                  onChange={(e) => setBorrador((v) => ({ ...v, horarioId: e.target.value }))}
+                />
+              </label>
+              <label>
+                Desde
+                <input
+                  type="date"
+                  value={borrador.desde}
+                  onChange={(e) => setBorrador((v) => ({ ...v, desde: e.target.value }))}
+                />
+              </label>
+              <label>
+                Hasta
+                <input
+                  type="date"
+                  value={borrador.hasta}
+                  onChange={(e) => setBorrador((v) => ({ ...v, hasta: e.target.value }))}
+                />
+              </label>
+            </>
+          )}
           {reporte !== "horarios-validados" && (
             <label>
               Período académico
@@ -412,164 +476,185 @@ export function ReportesPage() {
         {errorFiltros && <p role="alert">{errorFiltros}</p>}
       </form>
 
-      <section className="reportes-graficos" aria-labelledby="reportes-graficos-titulo">
-        <div className="reportes-resultados-heading">
+      {reporte !== "asistencia-desempeno" && (
+        <section className="reportes-graficos" aria-labelledby="reportes-graficos-titulo">
+          <div className="reportes-resultados-heading">
+            <div>
+              <p className="reportes-eyebrow">VISUALIZACIÓN</p>
+              <h2 id="reportes-graficos-titulo">Indicadores gráficos</h2>
+              <p>
+                Los gráficos representan el conjunto completo de datos filtrados, no solo la página
+                actual.
+              </p>
+            </div>
+          </div>
+          {resultadoGraficos.status === "loading" && (
+            <p className="reportes-graficos-estado">Calculando gráficos…</p>
+          )}
+          {resultadoGraficos.status === "error" && (
+            <div className="reportes-graficos-error" role="alert">
+              <p>No fue posible cargar los gráficos.</p>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                onClick={resultadoGraficos.reload}
+              >
+                Reintentar gráficos
+              </button>
+            </div>
+          )}
+          {resultadoGraficos.status === "success" &&
+            (resultadoGraficos.data.graficos.length > 0 ? (
+              <div className="reportes-graficos-grid">
+                {resultadoGraficos.data.graficos.map((grafico) => (
+                  <GraficoCard key={grafico.id} grafico={grafico} />
+                ))}
+              </div>
+            ) : (
+              <p className="reportes-graficos-estado">
+                No hay indicadores gráficos para este reporte.
+              </p>
+            ))}
+        </section>
+      )}
+
+      {reporte !== "asistencia-desempeno" && (
+        <section className="reportes-exportacion" aria-label="Exportar reporte">
           <div>
-            <p className="reportes-eyebrow">VISUALIZACIÓN</p>
-            <h2 id="reportes-graficos-titulo">Indicadores gráficos</h2>
+            <h3>Exportar resultados</h3>
             <p>
-              Los gráficos representan el conjunto completo de datos filtrados, no solo la página
-              actual.
+              El PDF conserva los filtros y el orden aplicados. Los gráficos representan todos los
+              datos filtrados.
             </p>
           </div>
-        </div>
-        {resultadoGraficos.status === "loading" && (
-          <p className="reportes-graficos-estado">Calculando gráficos…</p>
-        )}
-        {resultadoGraficos.status === "error" && (
-          <div className="reportes-graficos-error" role="alert">
-            <p>No fue posible cargar los gráficos.</p>
-            <button className="btn btn-secondary" type="button" onClick={resultadoGraficos.reload}>
-              Reintentar gráficos
+          <div className="reportes-exportacion-acciones">
+            <button
+              className="btn btn-secondary"
+              type="button"
+              disabled={exportando || !aplicado}
+              onClick={() => void descargarReporte(false)}
+            >
+              {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
+            </button>
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={
+                exportando ||
+                REPORTES_SIN_PAGINACION.has(reporte) ||
+                resultado.status !== "success" ||
+                resultado.data.items.length === 0
+              }
+              onClick={() => void descargarReporte(true)}
+            >
+              Exportar página actual
             </button>
           </div>
-        )}
-        {resultadoGraficos.status === "success" &&
-          (resultadoGraficos.data.graficos.length > 0 ? (
-            <div className="reportes-graficos-grid">
-              {resultadoGraficos.data.graficos.map((grafico) => (
-                <GraficoCard key={grafico.id} grafico={grafico} />
-              ))}
-            </div>
-          ) : (
-            <p className="reportes-graficos-estado">
-              No hay indicadores gráficos para este reporte.
+          {errorExportacion && (
+            <p className="reportes-exportacion-error" role="alert">
+              {errorExportacion}
             </p>
-          ))}
-      </section>
+          )}
+        </section>
+      )}
 
-      <section className="reportes-exportacion" aria-label="Exportar reporte">
-        <div>
-          <h3>Exportar resultados</h3>
-          <p>
-            El PDF conserva los filtros y el orden aplicados. Los gráficos representan todos los
-            datos filtrados.
-          </p>
-        </div>
-        <div className="reportes-exportacion-acciones">
-          <button
-            className="btn btn-secondary"
-            type="button"
-            disabled={exportando || !aplicado}
-            onClick={() => void descargarReporte(false)}
-          >
-            {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
-          </button>
-          <button
-            className="btn btn-primary"
-            type="button"
-            disabled={
-              exportando ||
-              REPORTES_SIN_PAGINACION.has(reporte) ||
-              resultado.status !== "success" ||
-              resultado.data.items.length === 0
-            }
-            onClick={() => void descargarReporte(true)}
-          >
-            Exportar página actual
-          </button>
-        </div>
-        {errorExportacion && (
-          <p className="reportes-exportacion-error" role="alert">
-            {errorExportacion}
-          </p>
-        )}
-      </section>
-
-      <div className="reportes-resultados-heading">
-        <div>
-          <h2>Resultados</h2>
-          <p>Datos obtenidos del conjunto filtrado.</p>
-        </div>
-        {resultado.status === "success" && (
-          <span className="reportes-count">
-            {resultado.data.totalItems.toLocaleString("es-ES")} registros
-          </span>
-        )}
-      </div>
-      <QueryContent
-        query={resultado}
-        onRetry={resultado.reload}
-        loadingLabel="Cargando reporte…"
-        emptyMessage="No hay resultados para los filtros seleccionados."
-      >
-        {(pagina) => (
-          <div className="card reportes-tabla-card">
-            <div className="reportes-tabla-scroll">
-              <table className="table reportes-tabla">
-                <thead>
-                  <tr>
-                    {columnas.map((columna) => {
-                      const activa = orden.ordenarPor === columna;
-                      return (
-                        <th
-                          key={columna}
-                          scope="col"
-                          aria-sort={
-                            activa
-                              ? orden.direccion === "asc"
-                                ? "ascending"
-                                : "descending"
-                              : "none"
-                          }
-                        >
-                          {COLUMNAS_SIN_ORDEN.has(columna) ? (
-                            etiquetaColumna(columna)
-                          ) : (
-                            <button
-                              type="button"
-                              className="reportes-orden"
-                              onClick={() => cambiarOrden(columna)}
-                              aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
-                            >
-                              {etiquetaColumna(columna)}
-                              <span aria-hidden="true" className="reportes-orden-indicador">
-                                {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
-                              </span>
-                            </button>
-                          )}
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {pagina.items.map((fila, indice) => (
-                    <tr key={String(fila.id ?? fila.clave ?? indice)}>
-                      {columnas.map((columna) => (
-                        <td key={columna}>{formatearValor(valorColumna(fila, columna))}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      {reporte === "asistencia-desempeno" ? (
+        <QueryContent
+          query={resultadoAsistencia}
+          onRetry={resultadoAsistencia.reload}
+          loadingLabel="Cargando reportes de asistencia…"
+          emptyMessage="Aplica filtros para consultar los datos de asistencia."
+        >
+          {(datos) => datos && <ReportesAsistenciaView datos={datos} />}
+        </QueryContent>
+      ) : (
+        <>
+          <div className="reportes-resultados-heading">
+            <div>
+              <h2>Resultados</h2>
+              <p>Datos obtenidos del conjunto filtrado.</p>
             </div>
-            {orden.ordenarPor && (
-              <p className="reportes-orden-resumen" role="status">
-                Ordenado por {etiquetaColumna(orden.ordenarPor)} ·{" "}
-                {orden.direccion === "asc" ? "Ascendente" : "Descendente"}
-              </p>
+            {resultado.status === "success" && (
+              <span className="reportes-count">
+                {resultado.data.totalItems.toLocaleString("es-ES")} registros
+              </span>
             )}
-            <Pagination
-              label="Paginación de reportes"
-              page={pagina.page}
-              pageSize={pagina.pageSize}
-              totalItems={pagina.totalItems}
-              onPageChange={setPage}
-            />
           </div>
-        )}
-      </QueryContent>
+          <QueryContent
+            query={resultado}
+            onRetry={resultado.reload}
+            loadingLabel="Cargando reporte…"
+            emptyMessage="No hay resultados para los filtros seleccionados."
+          >
+            {(pagina) => (
+              <div className="card reportes-tabla-card">
+                <div className="reportes-tabla-scroll">
+                  <table className="table reportes-tabla">
+                    <thead>
+                      <tr>
+                        {columnas.map((columna) => {
+                          const activa = orden.ordenarPor === columna;
+                          return (
+                            <th
+                              key={columna}
+                              scope="col"
+                              aria-sort={
+                                activa
+                                  ? orden.direccion === "asc"
+                                    ? "ascending"
+                                    : "descending"
+                                  : "none"
+                              }
+                            >
+                              {COLUMNAS_SIN_ORDEN.has(columna) ? (
+                                etiquetaColumna(columna)
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="reportes-orden"
+                                  onClick={() => cambiarOrden(columna)}
+                                  aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
+                                >
+                                  {etiquetaColumna(columna)}
+                                  <span aria-hidden="true" className="reportes-orden-indicador">
+                                    {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
+                                  </span>
+                                </button>
+                              )}
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagina.items.map((fila, indice) => (
+                        <tr key={String(fila.id ?? fila.clave ?? indice)}>
+                          {columnas.map((columna) => (
+                            <td key={columna}>{formatearValor(valorColumna(fila, columna))}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {orden.ordenarPor && (
+                  <p className="reportes-orden-resumen" role="status">
+                    Ordenado por {etiquetaColumna(orden.ordenarPor)} ·{" "}
+                    {orden.direccion === "asc" ? "Ascendente" : "Descendente"}
+                  </p>
+                )}
+                <Pagination
+                  label="Paginación de reportes"
+                  page={pagina.page}
+                  pageSize={pagina.pageSize}
+                  totalItems={pagina.totalItems}
+                  onPageChange={setPage}
+                />
+              </div>
+            )}
+          </QueryContent>
+        </>
+      )}
       {sesion.status === "success" && <ExportacionesPanel rol={sesion.data.rol} />}
     </section>
   );
@@ -683,6 +768,155 @@ function GraficoCard({ grafico }: { grafico: GraficoReporte }) {
         </div>
       )}
     </article>
+  );
+}
+
+type FilaTablaAsistencia = Record<string, unknown>;
+
+function ReportesAsistenciaView({ datos }: { datos: ReporteAsistencia }) {
+  const desempeno = datos.desempenoHorarios.flatMap((horario) =>
+    horario.porComplejidad.map((nivel) => ({
+      horario: horario.horarioId,
+      programa: horario.programaNombre,
+      periodo: horario.periodoAcademico,
+      ...nivel,
+      claveFila: `${horario.horarioId}-${nivel.nivel}`,
+    })),
+  );
+  return (
+    <section aria-label="Resultados de asistencia y desempeño">
+      <TablaAsistencia
+        titulo="Desempeño por horario y complejidad"
+        filas={desempeno}
+        columnas={[
+          ["programa", "Programa"],
+          ["periodo", "Período"],
+          ["horario", "Horario"],
+          ["nivel", "Complejidad"],
+          ["imparticiones", "Imparticiones"],
+          ["estudiantesEvaluados", "Estudiantes evaluados"],
+          ["presentes", "Presentes"],
+          ["ausentes", "Ausentes"],
+          ["tardanzas", "Tardanzas"],
+          ["justificadas", "Justificadas"],
+          ["sinRegistro", "Sin registro"],
+          ["tasaAsistencia", "Tasa de asistencia"],
+          ["tasaInasistencia", "Tasa de inasistencia"],
+        ]}
+        porcentaje={["tasaAsistencia", "tasaInasistencia"]}
+      />
+      <TablaAsistencia
+        titulo="Correlación entre complejidad y asistencia"
+        filas={datos.correlaciones}
+        columnas={[
+          ["programaNombre", "Programa"],
+          ["periodoAcademico", "Período"],
+          ["imparticionesEvaluadas", "Imparticiones evaluadas"],
+          ["estudiantesEvaluados", "Estudiantes evaluados"],
+          ["correlacionPearson", "Correlación de Pearson"],
+        ]}
+        decimal={["correlacionPearson"]}
+      />
+      <TablaAsistencia
+        titulo="Diez bloques con mayor inasistencia"
+        filas={datos.diezBloquesMayorInasistencia}
+        columnas={[
+          ["descripcion", "Bloque"],
+          ["programaNombre", "Programa"],
+          ["periodoAcademico", "Período"],
+          ["nivelComplejidad", "Complejidad"],
+          ["creadorNombre", "Coordinador creador"],
+          ["imparticiones", "Imparticiones"],
+          ["estudiantesEvaluados", "Registros evaluados"],
+          ["ausentes", "Ausentes"],
+          ["justificadas", "Justificadas"],
+          ["sinRegistro", "Sin registro"],
+          ["tasaInasistencia", "Tasa de inasistencia"],
+        ]}
+        porcentaje={["tasaInasistencia"]}
+      />
+      <TablaAsistencia
+        titulo="Solicitantes frente a su grupo"
+        filas={datos.comparacionSolicitantes}
+        columnas={[
+          ["programaNombre", "Programa"],
+          ["periodoAcademico", "Período"],
+          ["grupo", "Grupo"],
+          ["solicitantes", "Solicitantes"],
+          ["registrosSolicitantes", "Registros de solicitantes"],
+          ["tasaSolicitantes", "Tasa solicitantes"],
+          ["registrosGrupo", "Registros del grupo"],
+          ["tasaGrupo", "Tasa del grupo"],
+          ["diferenciaPuntosPorcentuales", "Diferencia (p.p.)"],
+        ]}
+        porcentaje={["tasaSolicitantes", "tasaGrupo"]}
+        decimal={["diferenciaPuntosPorcentuales"]}
+      />
+    </section>
+  );
+}
+
+function TablaAsistencia({
+  titulo,
+  filas,
+  columnas,
+  porcentaje = [],
+  decimal = [],
+}: {
+  titulo: string;
+  filas: FilaTablaAsistencia[];
+  columnas: [string, string][];
+  porcentaje?: string[];
+  decimal?: string[];
+}) {
+  return (
+    <section className="reportes-tabla-asistencia">
+      <h2>{titulo}</h2>
+      {filas.length === 0 ? (
+        <p>No hay datos suficientes para este reporte.</p>
+      ) : (
+        <div className="card reportes-tabla-card">
+          <div className="reportes-tabla-scroll">
+            <table className="table reportes-tabla">
+              <thead>
+                <tr>
+                  {columnas.map(([, etiqueta]) => (
+                    <th key={etiqueta} scope="col">
+                      {etiqueta}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map((fila, indice) => (
+                  <tr
+                    key={String(
+                      fila.claveFila ??
+                        [fila.bloqueId, fila.programaId, fila.periodoAcademico, fila.grupo, indice]
+                          .filter(Boolean)
+                          .join("-"),
+                    )}
+                  >
+                    {columnas.map(([clave]) => {
+                      const valor = fila[clave];
+                      const mostrar =
+                        valor === null || valor === undefined
+                          ? "Sin datos"
+                          : porcentaje.includes(clave)
+                            ? `${Number(valor).toFixed(2)} %`
+                            : decimal.includes(clave)
+                              ? Number(valor).toFixed(3)
+                              : formatearValor(valor);
+                      return <td key={clave}>{mostrar}</td>;
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

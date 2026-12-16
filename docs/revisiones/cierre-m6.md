@@ -47,11 +47,11 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RF35 | Horarios generados | Implementado en la interfaz y API con filtro de programa obligatorio, filtros y ordenación. Falta el recorrido integral M6. |
 | RF36 | Bloques más impartidos | Implementado; se adapta la respuesta de lista y se requieren filtros del reporte. Falta el recorrido integral M6. |
 | RF37 | Horarios validados | Implementado con coordinador obligatorio, filtros de fecha/programa y ordenación. Falta el recorrido integral M6. |
-| RF38 | Desempeño por horario | Parcial: API existente, falta integrar interfaz. |
+| RF38 | Desempeño por horario | Implementado en interfaz con filtros; pruebas frontend y endpoint existentes. Falta cierre integral. |
 | RF39 | Comparación de programas | Implementado con lista de programas repetida, validación de dos IDs distintos y respuesta de lista adaptada. Falta el recorrido integral M6. |
-| RF40 | Correlación | Parcial: API existente, falta integrar interfaz. |
-| RF41 | Mayor inasistencia | Parcial: API existente, falta integrar interfaz. |
-| RF42 | Solicitantes y grupos | Parcial: interfaz y acuerdo sobre grupo histórico. |
+| RF40 | Correlación | Implementado en interfaz; `null` se muestra como falta de datos. Falta cierre integral. |
+| RF41 | Mayor inasistencia | Implementado en interfaz con programa, creador y tasa. Falta cierre integral. |
+| RF42 | Solicitantes y grupos | Implementado en interfaz. Usa el grupo actual según acuerdo documentado; falta cierre integral. |
 | RF43 | Tablas y gráficos | Parcial: reportes de asistencia e integración. |
 | RF44 | Ordenación | Parcial: verificar todas las tablas y paginación. |
 | RF45 | Exportación PDF | Parcial: acceso por perfil y reportes de asistencia. |

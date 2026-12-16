@@ -1,6 +1,8 @@
 # Reportes de asistencia y desempeño
 
-**Estado: implementado** en M6-29 (#110).
+**Estado:** API implementada en M6-29 (#110); interfaz de tablas y filtros integrada
+durante el cierre funcional de M6. La visualización gráfica y exportación PDF se
+completan en las tareas de tablas/gráficos/exportación.
 
 ## Endpoint
 

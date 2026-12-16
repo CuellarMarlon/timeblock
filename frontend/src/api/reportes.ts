@@ -6,9 +6,11 @@ export const TIPOS_REPORTE = [
   "bloques-mas-impartidos",
   "horarios-validados",
   "comparacion-programas",
+  "asistencia-desempeno",
 ] as const;
 
 export type TipoReporte = (typeof TIPOS_REPORTE)[number];
+export type TipoReporteHorario = Exclude<TipoReporte, "asistencia-desempeno">;
 export type DireccionOrden = "asc" | "desc";
 export type TipoGrafico = "barras" | "barrasHorizontales" | "lineas";
 
@@ -58,9 +60,89 @@ export interface GraficosReporte {
 
 export type FilaReporte = Record<string, unknown>;
 
+export interface FiltroAsistenciaReporte {
+  programaId: string;
+  periodoAcademico?: string;
+  horarioId?: string;
+  desde?: string;
+  hasta?: string;
+}
+
+export interface DesempenoComplejidad {
+  nivel: string;
+  imparticiones: number;
+  estudiantesEvaluados: number;
+  presentes: number;
+  ausentes: number;
+  tardanzas: number;
+  justificadas: number;
+  sinRegistro: number;
+  tasaAsistencia: number | null;
+  tasaInasistencia: number | null;
+}
+
+export interface ReporteAsistencia {
+  desempenoHorarios: {
+    programaId: string;
+    programaNombre: string;
+    horarioId: string;
+    periodoAcademico: string;
+    porComplejidad: DesempenoComplejidad[];
+  }[];
+  correlaciones: {
+    programaId: string;
+    programaNombre: string;
+    periodoAcademico: string;
+    imparticionesEvaluadas: number;
+    estudiantesEvaluados: number;
+    correlacionPearson: number | null;
+    porComplejidad: DesempenoComplejidad[];
+  }[];
+  diezBloquesMayorInasistencia: {
+    programaId: string;
+    programaNombre: string;
+    periodoAcademico: string;
+    bloqueId: string;
+    descripcion: string;
+    nivelComplejidad: string;
+    creadorId: string;
+    creadorNombre: string;
+    imparticiones: number;
+    estudiantesEvaluados: number;
+    presentes: number;
+    ausentes: number;
+    tardanzas: number;
+    justificadas: number;
+    sinRegistro: number;
+    tasaInasistencia: number | null;
+  }[];
+  comparacionSolicitantes: {
+    programaId: string;
+    programaNombre: string;
+    periodoAcademico: string;
+    grupo: string;
+    solicitantes: number;
+    registrosSolicitantes: number;
+    tasaSolicitantes: number | null;
+    registrosGrupo: number;
+    tasaGrupo: number | null;
+    diferenciaPuntosPorcentuales: number | null;
+  }[];
+}
+
+export function obtenerReporteAsistencia(
+  filtros: FiltroAsistenciaReporte,
+  signal?: AbortSignal,
+): Promise<ReporteAsistencia> {
+  return apiClient.get<ReporteAsistencia>("/api/reportes/asistencia-desempeno", {
+    query: { ...filtros },
+    signal,
+  });
+}
+
 /** Consulta una página del reporte con filtros y ordenación en el servidor. */
 export async function listarReporte<T = FilaReporte>(
-  reporte: TipoReporte,
+  reporte: TipoReporteHorario,
   consulta: ConsultaReporte = {},
   signal?: AbortSignal,
 ): Promise<PagedResult<T>> {
@@ -78,7 +160,7 @@ export async function listarReporte<T = FilaReporte>(
 
 /** Obtiene los gráficos calculados sobre todo el conjunto filtrado. */
 export function obtenerGraficosReporte(
-  reporte: TipoReporte,
+  reporte: TipoReporteHorario,
   filtros: FiltrosReporte = {},
   signal?: AbortSignal,
 ): Promise<GraficosReporte> {
