@@ -52,8 +52,8 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RF40 | Correlación | Implementado en interfaz; `null` se muestra como falta de datos. Falta cierre integral. |
 | RF41 | Mayor inasistencia | Implementado en interfaz con programa, creador y tasa. Falta cierre integral. |
 | RF42 | Solicitantes y grupos | Implementado en interfaz. Usa el grupo actual según acuerdo documentado; falta cierre integral. |
-| RF43 | Tablas y gráficos | Parcial: reportes de asistencia e integración. |
-| RF44 | Ordenación | Parcial: verificar todas las tablas y paginación. |
+| RF43 | Tablas y gráficos | Implementado para reportes de horarios, bloques y asistencia; pendiente comprobación en el recorrido integral. |
+| RF44 | Ordenación | Implementado para tablas principales, distribuciones anidadas y tablas de asistencia; pendiente comprobación en el recorrido integral. |
 | RF45 | Exportación PDF | Parcial: acceso por perfil y reportes de asistencia. |
 | RF46 | Sincronización histórica | Pendiente de verificar: recorrido integral y fallos reales. |
 

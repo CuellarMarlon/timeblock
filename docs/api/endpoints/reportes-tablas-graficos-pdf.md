@@ -5,7 +5,7 @@
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).
 **Reportes de origen:** [Reportes de horarios y bloques](reportes-horarios-bloques.md) (M6-23, ya implementado).
 **Permisos:** [Identidad y permisos para M6](../../reglas/identidad-y-permisos-m6.md), sección «Reportes y exportación».
-**Estado:** backend implementado en M6-24 (#105); la interfaz integrada de los cuatro reportes de horarios/bloques está en `frontend/src/app/pages/ReportesPage.tsx`. Los reportes de asistencia están documentados en [Reportes de asistencia](reportes-asistencia-desempeno.md). Los puntos que siguen siendo propuestas del equipo están al final, en [Decisiones](#decisiones).
+**Estado:** backend implementado en M6-24 (#105); la interfaz de tablas, gráficos y ordenación para horarios, bloques, comparación y asistencia se integra en `frontend/src/app/pages/ReportesPage.tsx`. La exportación PDF de asistencia y el acceso por perfil se completan en el cierre de RF45. Los puntos que siguen siendo propuestas del equipo están al final, en [Decisiones](#decisiones).
 
 Esta tarea añade tres cosas a los reportes de M6-23 y a los listados existentes:
 
