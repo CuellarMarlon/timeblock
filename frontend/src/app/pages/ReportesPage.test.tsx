@@ -2,13 +2,27 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { listarReporte, obtenerGraficosReporte } from "../../api/reportes";
+import {
+  listarReporte,
+  obtenerGraficosReporte,
+  obtenerReporteAsistencia,
+} from "../../api/reportes";
 import { ReportesPage } from "./ReportesPage";
 
-const mocks = vi.hoisted(() => ({ listar: vi.fn(), graficos: vi.fn(), sesion: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  listar: vi.fn(),
+  graficos: vi.fn(),
+  asistencia: vi.fn(),
+  sesion: vi.fn(),
+}));
 vi.mock("../../api/reportes", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/reportes")>();
-  return { ...actual, listarReporte: mocks.listar, obtenerGraficosReporte: mocks.graficos };
+  return {
+    ...actual,
+    listarReporte: mocks.listar,
+    obtenerGraficosReporte: mocks.graficos,
+    obtenerReporteAsistencia: mocks.asistencia,
+  };
 });
 vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
 
@@ -40,6 +54,75 @@ function renderPage() {
             ],
           },
         ],
+      },
+    ],
+  });
+  mocks.asistencia.mockResolvedValue({
+    desempenoHorarios: [
+      {
+        programaId: "p1",
+        programaNombre: "Medicina",
+        horarioId: "h1",
+        periodoAcademico: "2026-2027",
+        porComplejidad: [
+          {
+            nivel: "bajo",
+            imparticiones: 1,
+            estudiantesEvaluados: 2,
+            presentes: 1,
+            ausentes: 0,
+            tardanzas: 1,
+            justificadas: 0,
+            sinRegistro: 1,
+            tasaAsistencia: 100,
+            tasaInasistencia: 0,
+          },
+        ],
+      },
+    ],
+    correlaciones: [
+      {
+        programaId: "p1",
+        programaNombre: "Medicina",
+        periodoAcademico: "2026-2027",
+        imparticionesEvaluadas: 1,
+        estudiantesEvaluados: 2,
+        correlacionPearson: null,
+        porComplejidad: [],
+      },
+    ],
+    diezBloquesMayorInasistencia: [
+      {
+        programaId: "p1",
+        programaNombre: "Medicina",
+        periodoAcademico: "2026-2027",
+        bloqueId: "b1",
+        descripcion: "Anatomía",
+        nivelComplejidad: "alto",
+        creadorId: "c1",
+        creadorNombre: "Ana",
+        imparticiones: 1,
+        estudiantesEvaluados: 2,
+        presentes: 0,
+        ausentes: 1,
+        tardanzas: 0,
+        justificadas: 0,
+        sinRegistro: 1,
+        tasaInasistencia: 100,
+      },
+    ],
+    comparacionSolicitantes: [
+      {
+        programaId: "p1",
+        programaNombre: "Medicina",
+        periodoAcademico: "2026-2027",
+        grupo: "1A",
+        solicitantes: 1,
+        registrosSolicitantes: 1,
+        tasaSolicitantes: 100,
+        registrosGrupo: 3,
+        tasaGrupo: 50,
+        diferenciaPuntosPorcentuales: 50,
       },
     ],
   });
@@ -123,6 +206,33 @@ describe("ReportesPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("al menos dos programas distintos");
     expect(listarReporte).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Exportar página actual" })).toBeDisabled();
+  });
+
+  it("presenta los cuatro informes de asistencia y conserva null como falta de datos", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Asistencia y desempeño/ }));
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p1");
+    await user.type(screen.getByLabelText("Período académico"), "2026-2027");
+    await user.type(screen.getByLabelText("Horario (opcional)"), "h1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(
+      await screen.findByRole("heading", { name: "Desempeño por horario y complejidad" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Correlación entre complejidad y asistencia" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Diez bloques con mayor inasistencia" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Solicitantes frente a su grupo" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sin datos")).toBeInTheDocument();
+    expect(obtenerReporteAsistencia).toHaveBeenCalledWith(
+      expect.objectContaining({ programaId: "p1", periodoAcademico: "2026-2027", horarioId: "h1" }),
+      expect.any(AbortSignal),
+    );
   });
 });
 

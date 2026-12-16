@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "./client";
-import { listarReporte, obtenerGraficosReporte } from "./reportes";
+import { listarReporte, obtenerGraficosReporte, obtenerReporteAsistencia } from "./reportes";
 
 describe("servicio de reportes", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -66,4 +66,25 @@ describe("servicio de reportes", () => {
       expect(resultado.totalItems).toBe(2);
     },
   );
+
+  it("consulta asistencia/desempeño con filtros", async () => {
+    const get = vi.spyOn(apiClient, "get").mockResolvedValue({
+      desempenoHorarios: [],
+      correlaciones: [],
+      diezBloquesMayorInasistencia: [],
+      comparacionSolicitantes: [],
+    });
+    const filtros = {
+      programaId: "p1",
+      periodoAcademico: "2026-2027",
+      horarioId: "h1",
+      desde: "2026-09-01",
+      hasta: "2026-12-31",
+    };
+    await obtenerReporteAsistencia(filtros);
+    expect(get).toHaveBeenCalledWith("/api/reportes/asistencia-desempeno", {
+      query: filtros,
+      signal: undefined,
+    });
+  });
 });
