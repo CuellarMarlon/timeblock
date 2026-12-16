@@ -1,4 +1,3 @@
-
 import { apiClient } from "./client";
 import type { PageParams, PagedResult } from "./types";
 
@@ -42,10 +41,7 @@ export function asignarHorario(
   });
 }
 
-export function cerrarAsignacion(
-  horarioId: string,
-  estudianteId: string,
-): Promise<Asignacion> {
+export function cerrarAsignacion(horarioId: string, estudianteId: string): Promise<Asignacion> {
   return apiClient.post<Asignacion>(
     `/api/horarios/${horarioId}/asignaciones/${estudianteId}/cierre`,
   );
@@ -81,10 +77,5 @@ export function listarAsignacionesEstudiante(
   paginacion: PageParams = { page: 1, pageSize: 100 },
   signal?: AbortSignal,
 ): Promise<PagedResult<AsignacionEstudiante>> {
-  return listarAsignacionesDeEstudiante(
-    estudianteId,
-    { vigentes },
-    paginacion,
-    signal,
-  );
+  return listarAsignacionesDeEstudiante(estudianteId, { vigentes }, paginacion, signal);
 }

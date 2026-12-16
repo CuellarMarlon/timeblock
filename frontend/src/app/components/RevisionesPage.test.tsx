@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { ApiError } from "../../api/errors";
-import { RevisionesPage } from "./RevisionesPage";
+import { RevisionesPage } from "../pages/RevisionesPage";
 
 const mocks = vi.hoisted(() => ({
   cargarCatalogos: vi.fn(),

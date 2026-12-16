@@ -33,10 +33,20 @@ function fechaLegible(valor: string): string {
 }
 
 function EstadoSolicitud({ estado }: { estado: EstadoSolicitudCambio }) {
-  return <span className={`solicitud-estado-badge solicitud-estado-badge--${estado}`}>{ETIQUETAS_ESTADO[estado]}</span>;
+  return (
+    <span className={`solicitud-estado-badge solicitud-estado-badge--${estado}`}>
+      {ETIQUETAS_ESTADO[estado]}
+    </span>
+  );
 }
 
-function DetalleSolicitud({ solicitudId, onUpdated }: { solicitudId: string; onUpdated: () => void }) {
+function DetalleSolicitud({
+  solicitudId,
+  onUpdated,
+}: {
+  solicitudId: string;
+  onUpdated: () => void;
+}) {
   const cargar = useCallback(
     (signal: AbortSignal) => obtenerSolicitudCambio(solicitudId, signal),
     [solicitudId],
@@ -44,13 +54,23 @@ function DetalleSolicitud({ solicitudId, onUpdated }: { solicitudId: string; onU
   const detalle = useApiQuery(cargar);
 
   return (
-    <QueryContent query={detalle} onRetry={detalle.reload} loadingLabel="Cargando detalle de la solicitud…">
+    <QueryContent
+      query={detalle}
+      onRetry={detalle.reload}
+      loadingLabel="Cargando detalle de la solicitud…"
+    >
       {(solicitud) => <DetalleContenido solicitud={solicitud} onUpdated={onUpdated} />}
     </QueryContent>
   );
 }
 
-function DetalleContenido({ solicitud, onUpdated }: { solicitud: SolicitudCambioResponse; onUpdated: () => void }) {
+function DetalleContenido({
+  solicitud,
+  onUpdated,
+}: {
+  solicitud: SolicitudCambioResponse;
+  onUpdated: () => void;
+}) {
   return (
     <section className="solicitud-detalle" aria-label="Detalle de la solicitud">
       <div className="solicitud-detalle__heading">
@@ -61,13 +81,40 @@ function DetalleContenido({ solicitud, onUpdated }: { solicitud: SolicitudCambio
         <EstadoSolicitud estado={solicitud.estado} />
       </div>
       <dl className="solicitud-detalle__grid">
-        <div><dt>Fecha de solicitud</dt><dd>{fechaLegible(solicitud.fechaSolicitud)}</dd></div>
-        <div><dt>Período académico</dt><dd>{solicitud.periodoAcademico}</dd></div>
-        <div><dt>Programa</dt><dd>{solicitud.programaId}</dd></div>
-        <div><dt>Horario original</dt><dd>{solicitud.horarioOriginalId}</dd></div>
-        <div><dt>Coordinador de apoyo</dt><dd>{solicitud.coordinadorApoyo?.nombre ?? "No seleccionado"}</dd></div>
-        <div><dt>Fecha de resolución</dt><dd>{solicitud.fechaResolucion ? fechaLegible(solicitud.fechaResolucion) : "Pendiente de resolución"}</dd></div>
-        {solicitud.horarioNuevoId && <div><dt>Horario asignado</dt><dd>{solicitud.horarioNuevoId}</dd></div>}
+        <div>
+          <dt>Fecha de solicitud</dt>
+          <dd>{fechaLegible(solicitud.fechaSolicitud)}</dd>
+        </div>
+        <div>
+          <dt>Período académico</dt>
+          <dd>{solicitud.periodoAcademico}</dd>
+        </div>
+        <div>
+          <dt>Programa</dt>
+          <dd>{solicitud.programaId}</dd>
+        </div>
+        <div>
+          <dt>Horario original</dt>
+          <dd>{solicitud.horarioOriginalId}</dd>
+        </div>
+        <div>
+          <dt>Coordinador de apoyo</dt>
+          <dd>{solicitud.coordinadorApoyo?.nombre ?? "No seleccionado"}</dd>
+        </div>
+        <div>
+          <dt>Fecha de resolución</dt>
+          <dd>
+            {solicitud.fechaResolucion
+              ? fechaLegible(solicitud.fechaResolucion)
+              : "Pendiente de resolución"}
+          </dd>
+        </div>
+        {solicitud.horarioNuevoId && (
+          <div>
+            <dt>Horario asignado</dt>
+            <dd>{solicitud.horarioNuevoId}</dd>
+          </div>
+        )}
       </dl>
       <div className="solicitud-detalle__texto">
         <h4>Motivo presentado</h4>
@@ -79,9 +126,12 @@ function DetalleContenido({ solicitud, onUpdated }: { solicitud: SolicitudCambio
           <p>{solicitud.resultado}</p>
         </div>
       )}
-      {!solicitud.resultado && (solicitud.estado === "pendiente" || solicitud.estado === "enRevision") && (
-        <p className="solicitud-detalle__pendiente">Tu solicitud todavía no tiene una resolución. Puedes consultar aquí las actualizaciones.</p>
-      )}
+      {!solicitud.resultado &&
+        (solicitud.estado === "pendiente" || solicitud.estado === "enRevision") && (
+          <p className="solicitud-detalle__pendiente">
+            Tu solicitud todavía no tiene una resolución. Puedes consultar aquí las actualizaciones.
+          </p>
+        )}
       <GestionSolicitudCambio solicitud={solicitud} modo="estudiante" onUpdated={onUpdated} />
     </section>
   );
@@ -96,20 +146,31 @@ export function SolicitudesCambioPage() {
 
   const esEstudiante = sesion.status === "success" && sesion.data.rol === "estudiante";
   const cargar = useCallback(
-    (signal: AbortSignal) => esEstudiante
-      ? listarMisSolicitudes(
-          { ...(estado ? { estado } : {}), page, pageSize: PAGE_SIZE },
-          signal,
-        )
-      : Promise.resolve({ items: [], page, pageSize: PAGE_SIZE, totalItems: 0 }),
+    (signal: AbortSignal) =>
+      esEstudiante
+        ? listarMisSolicitudes({ ...(estado ? { estado } : {}), page, pageSize: PAGE_SIZE }, signal)
+        : Promise.resolve({ items: [], page, pageSize: PAGE_SIZE, totalItems: 0 }),
     [esEstudiante, estado, page],
   );
   const solicitudes = useApiQuery(cargar);
 
-  if (sesion.status === "loading") return <p className="solicitudes-cargando">Comprobando sesión…</p>;
-  if (sesion.status === "error") return <section className="module"><ErrorMessage error={sesion.error} /></section>;
+  if (sesion.status === "loading")
+    return <p className="solicitudes-cargando">Comprobando sesión…</p>;
+  if (sesion.status === "error")
+    return (
+      <section className="module">
+        <ErrorMessage error={sesion.error} />
+      </section>
+    );
   if (sesion.data.rol !== "estudiante") {
-    return <section className="module"><div className="solicitudes-denegado" role="alert"><h1>Acceso no disponible</h1><p>Esta pantalla está disponible únicamente para estudiantes.</p></div></section>;
+    return (
+      <section className="module">
+        <div className="solicitudes-denegado" role="alert">
+          <h1>Acceso no disponible</h1>
+          <p>Esta pantalla está disponible únicamente para estudiantes.</p>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -120,21 +181,50 @@ export function SolicitudesCambioPage() {
           <h1 id="solicitudes-titulo">Mis solicitudes de cambio</h1>
           <p>Consulta el estado de tus solicitudes y revisa las respuestas de los coordinadores.</p>
         </div>
-        <Link className="btn btn-primary" to="/solicitudes-cambio/nueva">+ Nueva solicitud</Link>
+        <Link className="btn btn-primary" to="/solicitudes-cambio/nueva">
+          + Nueva solicitud
+        </Link>
       </header>
 
       <section className="solicitudes-resumen" aria-label="Información de seguimiento">
-        <div><span className="solicitudes-resumen__icon">◷</span><div><strong>Seguimiento centralizado</strong><p>Consulta aquí cada actualización de tus solicitudes.</p></div></div>
-        <div><span className="solicitudes-resumen__icon">✓</span><div><strong>Resolución documentada</strong><p>Revisa el resultado y el horario asignado cuando corresponda.</p></div></div>
+        <div>
+          <span className="solicitudes-resumen__icon">◷</span>
+          <div>
+            <strong>Seguimiento centralizado</strong>
+            <p>Consulta aquí cada actualización de tus solicitudes.</p>
+          </div>
+        </div>
+        <div>
+          <span className="solicitudes-resumen__icon">✓</span>
+          <div>
+            <strong>Resolución documentada</strong>
+            <p>Revisa el resultado y el horario asignado cuando corresponda.</p>
+          </div>
+        </div>
       </section>
 
       <section className="solicitudes-listado">
         <div className="solicitudes-listado__heading">
-          <div><h2>Historial de solicitudes</h2><p>Las más recientes aparecen primero.</p></div>
-          <label className="solicitudes-filtro">Filtrar por estado
-            <select value={estado} onChange={(event) => { setEstado(event.target.value as EstadoSolicitudCambio | ""); setPage(1); setSolicitudSeleccionada(null); }}>
+          <div>
+            <h2>Historial de solicitudes</h2>
+            <p>Las más recientes aparecen primero.</p>
+          </div>
+          <label className="solicitudes-filtro">
+            Filtrar por estado
+            <select
+              value={estado}
+              onChange={(event) => {
+                setEstado(event.target.value as EstadoSolicitudCambio | "");
+                setPage(1);
+                setSolicitudSeleccionada(null);
+              }}
+            >
               <option value="">Todos los estados</option>
-              {ESTADOS_SOLICITUD_CAMBIO.map((item) => <option key={item} value={item}>{ETIQUETAS_ESTADO[item]}</option>)}
+              {ESTADOS_SOLICITUD_CAMBIO.map((item) => (
+                <option key={item} value={item}>
+                  {ETIQUETAS_ESTADO[item]}
+                </option>
+              ))}
             </select>
           </label>
         </div>
@@ -143,34 +233,83 @@ export function SolicitudesCambioPage() {
           query={solicitudes}
           onRetry={solicitudes.reload}
           loadingLabel="Cargando tus solicitudes…"
-          emptyMessage={estado ? "No tienes solicitudes con ese estado." : "Todavía no has presentado solicitudes de cambio de horario."}
+          emptyMessage={
+            estado
+              ? "No tienes solicitudes con ese estado."
+              : "Todavía no has presentado solicitudes de cambio de horario."
+          }
         >
           {(pagina) => (
             <>
               <div className="solicitudes-tabla-scroll">
                 <table className="solicitudes-tabla">
-                  <thead><tr><th>Fecha</th><th>Período</th><th>Motivo</th><th>Estado</th><th>Seguimiento</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Período</th>
+                      <th>Motivo</th>
+                      <th>Estado</th>
+                      <th>Seguimiento</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {pagina.items.map((solicitud) => (
-                      <tr key={solicitud.id} className={solicitudSeleccionada === solicitud.id ? "solicitudes-fila--activa" : undefined}>
+                      <tr
+                        key={solicitud.id}
+                        className={
+                          solicitudSeleccionada === solicitud.id
+                            ? "solicitudes-fila--activa"
+                            : undefined
+                        }
+                      >
                         <td>{fechaLegible(solicitud.fechaSolicitud)}</td>
                         <td>{solicitud.periodoAcademico}</td>
                         <td className="solicitudes-motivo">{solicitud.motivo}</td>
-                        <td><EstadoSolicitud estado={solicitud.estado} /></td>
-                        <td><button type="button" className="solicitudes-ver" aria-expanded={solicitudSeleccionada === solicitud.id} onClick={() => setSolicitudSeleccionada((actual) => actual === solicitud.id ? null : solicitud.id)}>{solicitudSeleccionada === solicitud.id ? "Cerrar detalle" : "Ver detalle →"}</button></td>
+                        <td>
+                          <EstadoSolicitud estado={solicitud.estado} />
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="solicitudes-ver"
+                            aria-expanded={solicitudSeleccionada === solicitud.id}
+                            onClick={() =>
+                              setSolicitudSeleccionada((actual) =>
+                                actual === solicitud.id ? null : solicitud.id,
+                              )
+                            }
+                          >
+                            {solicitudSeleccionada === solicitud.id
+                              ? "Cerrar detalle"
+                              : "Ver detalle →"}
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              {solicitudSeleccionada && pagina.items.some((item) => item.id === solicitudSeleccionada) && (
-                <DetalleSolicitud
-                  key={versionDetalle}
-                  solicitudId={solicitudSeleccionada}
-                  onUpdated={() => { setVersionDetalle((actual) => actual + 1); solicitudes.reload(); }}
-                />
-              )}
-              <Pagination page={pagina.page} pageSize={pagina.pageSize} totalItems={pagina.totalItems} onPageChange={(nueva) => { setPage(nueva); setSolicitudSeleccionada(null); }} label="Paginación de mis solicitudes" />
+              {solicitudSeleccionada &&
+                pagina.items.some((item) => item.id === solicitudSeleccionada) && (
+                  <DetalleSolicitud
+                    key={versionDetalle}
+                    solicitudId={solicitudSeleccionada}
+                    onUpdated={() => {
+                      setVersionDetalle((actual) => actual + 1);
+                      solicitudes.reload();
+                    }}
+                  />
+                )}
+              <Pagination
+                page={pagina.page}
+                pageSize={pagina.pageSize}
+                totalItems={pagina.totalItems}
+                onPageChange={(nueva) => {
+                  setPage(nueva);
+                  setSolicitudSeleccionada(null);
+                }}
+                label="Paginación de mis solicitudes"
+              />
             </>
           )}
         </QueryContent>
