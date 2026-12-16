@@ -34,7 +34,7 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RF22 | Estados y registros | Pendiente de verificar: transiciones y conservación. |
 | RF23 | Asignación a matriculados | Pendiente de verificar: flujo y permisos. |
 | RF24 | Asignaciones incompatibles | Pendiente de verificar: concurrencia y vigencias. |
-| RF25 | Horarios propios por programa | Parcial: falta detalle accesible del estudiante y nombre de programa. |
+| RF25 | Horarios propios por programa | Implementado: `MisHorariosPage` y `GET /api/mis-horarios/{id}`; pruebas frontend, API y PostgreSQL con sesiones reales y asignación histórica. Falta recorrido integral M6. |
 | RF26 | Horarios por coordinador | Pendiente de verificar: alcance y otros creadores. |
 | RF27 | Disponibilidad y ocupación | Pendiente de verificar: consultas de ambos perfiles. |
 | RF28 | Registrar asistencia | Pendiente de verificar: impartición y vigencia. |

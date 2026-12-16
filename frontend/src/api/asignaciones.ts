@@ -5,10 +5,30 @@ export interface Asignacion {
   estudianteId: string;
   horarioId: string;
   programaId: string;
+  programaNombre?: string | null;
   periodoAcademico: string;
   fechaAsignacion: string;
   fechaFinAsignacion: string | null;
   vigente: boolean;
+}
+
+export interface MiHorario {
+  id: string;
+  programaNombre: string;
+  periodoAcademico: string;
+  clases: {
+    bloque: string;
+    asignatura: string;
+    fecha: string;
+    horaInicio: string | null;
+    horaFin: string | null;
+    aulaId: string | null;
+    edificio: string | null;
+  }[];
+}
+
+export function obtenerMiHorario(horarioId: string, signal?: AbortSignal): Promise<MiHorario> {
+  return apiClient.get<MiHorario>(`/api/mis-horarios/${horarioId}`, { signal });
 }
 
 export type AsignacionEstudiante = Asignacion;

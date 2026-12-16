@@ -186,10 +186,12 @@ public sealed class AsignacionRepository(TimeblockDbContext db) : IAsignacionRep
                     horario.ProgramaId,
                     horario.PeriodoAcademico,
                 })
+            .Join(db.Programas.AsNoTracking(), fila => fila.ProgramaId, programa => programa.Id,
+                (fila, programa) => new { fila.Asignacion, fila.ProgramaId, fila.PeriodoAcademico, ProgramaNombre = programa.Nombre })
             .OrderByDescending(fila => fila.Asignacion.FechaAsignacion)
             .ThenBy(fila => fila.Asignacion.EstudianteId)
             .ThenBy(fila => fila.Asignacion.HorarioId)
-            .Select(fila => new AsignacionDetalle(fila.Asignacion, fila.ProgramaId, fila.PeriodoAcademico))
+            .Select(fila => new AsignacionDetalle(fila.Asignacion, fila.ProgramaId, fila.PeriodoAcademico, fila.ProgramaNombre))
             .ToPagedResultAsync(page, ct);
     }
 

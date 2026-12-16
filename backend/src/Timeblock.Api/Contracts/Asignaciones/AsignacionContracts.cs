@@ -26,10 +26,11 @@ public sealed record AsignacionResponse(
     string PeriodoAcademico,
     DateTimeOffset FechaAsignacion,
     DateTimeOffset? FechaFinAsignacion,
-    bool Vigente)
+    bool Vigente,
+    string? ProgramaNombre = null)
 {
     public static AsignacionResponse From(AsignacionDetalle detalle, DateTimeOffset ahora) =>
-        From(detalle.Asignacion, detalle.ProgramaId, detalle.PeriodoAcademico, ahora);
+        From(detalle.Asignacion, detalle.ProgramaId, detalle.PeriodoAcademico, ahora) with { ProgramaNombre = detalle.ProgramaNombre };
 
     public static AsignacionResponse From(
         AsignacionHorario asignacion,
