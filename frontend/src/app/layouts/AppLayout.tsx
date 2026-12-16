@@ -50,6 +50,11 @@ export function AppLayout() {
             )}
             {rol === "coordinador" && (
               <li>
+                <NavLink to="/solicitudes-cambio/bandeja">Solicitudes de cambio</NavLink>
+              </li>
+            )}
+            {rol === "coordinador" && (
+              <li>
                 <NavLink to="/bloques">Bloques de contenido</NavLink>
               </li>
             )}
