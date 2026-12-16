@@ -9,6 +9,7 @@ import {
 } from "../../api/solicitudesCambio";
 import { useApiQuery } from "../../api/useApiQuery";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { GestionSolicitudCambio } from "../components/GestionSolicitudCambio";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { useSesionActual } from "../useSesionActual";
@@ -35,7 +36,7 @@ function EstadoSolicitud({ estado }: { estado: EstadoSolicitudCambio }) {
   return <span className={`solicitud-estado-badge solicitud-estado-badge--${estado}`}>{ETIQUETAS_ESTADO[estado]}</span>;
 }
 
-function DetalleSolicitud({ solicitudId }: { solicitudId: string }) {
+function DetalleSolicitud({ solicitudId, onUpdated }: { solicitudId: string; onUpdated: () => void }) {
   const cargar = useCallback(
     (signal: AbortSignal) => obtenerSolicitudCambio(solicitudId, signal),
     [solicitudId],
@@ -44,12 +45,12 @@ function DetalleSolicitud({ solicitudId }: { solicitudId: string }) {
 
   return (
     <QueryContent query={detalle} onRetry={detalle.reload} loadingLabel="Cargando detalle de la solicitud…">
-      {(solicitud) => <DetalleContenido solicitud={solicitud} />}
+      {(solicitud) => <DetalleContenido solicitud={solicitud} onUpdated={onUpdated} />}
     </QueryContent>
   );
 }
 
-function DetalleContenido({ solicitud }: { solicitud: SolicitudCambioResponse }) {
+function DetalleContenido({ solicitud, onUpdated }: { solicitud: SolicitudCambioResponse; onUpdated: () => void }) {
   return (
     <section className="solicitud-detalle" aria-label="Detalle de la solicitud">
       <div className="solicitud-detalle__heading">
@@ -81,6 +82,7 @@ function DetalleContenido({ solicitud }: { solicitud: SolicitudCambioResponse })
       {!solicitud.resultado && (solicitud.estado === "pendiente" || solicitud.estado === "enRevision") && (
         <p className="solicitud-detalle__pendiente">Tu solicitud todavía no tiene una resolución. Puedes consultar aquí las actualizaciones.</p>
       )}
+      <GestionSolicitudCambio solicitud={solicitud} modo="estudiante" onUpdated={onUpdated} />
     </section>
   );
 }
@@ -90,6 +92,7 @@ export function SolicitudesCambioPage() {
   const [estado, setEstado] = useState<EstadoSolicitudCambio | "">("");
   const [page, setPage] = useState(1);
   const [solicitudSeleccionada, setSolicitudSeleccionada] = useState<string | null>(null);
+  const [versionDetalle, setVersionDetalle] = useState(0);
 
   const esEstudiante = sesion.status === "success" && sesion.data.rol === "estudiante";
   const cargar = useCallback(
@@ -161,7 +164,11 @@ export function SolicitudesCambioPage() {
                 </table>
               </div>
               {solicitudSeleccionada && pagina.items.some((item) => item.id === solicitudSeleccionada) && (
-                <DetalleSolicitud solicitudId={solicitudSeleccionada} />
+                <DetalleSolicitud
+                  key={versionDetalle}
+                  solicitudId={solicitudSeleccionada}
+                  onUpdated={() => { setVersionDetalle((actual) => actual + 1); solicitudes.reload(); }}
+                />
               )}
               <Pagination page={pagina.page} pageSize={pagina.pageSize} totalItems={pagina.totalItems} onPageChange={(nueva) => { setPage(nueva); setSolicitudSeleccionada(null); }} label="Paginación de mis solicitudes" />
             </>

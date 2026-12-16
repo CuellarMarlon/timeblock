@@ -8,6 +8,7 @@ import {
 } from "../../api/solicitudesCambio";
 import { useApiQuery } from "../../api/useApiQuery";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { GestionSolicitudCambio } from "../components/GestionSolicitudCambio";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { useSesionActual } from "../useSesionActual";
@@ -34,7 +35,7 @@ function EstadoSolicitud({ estado }: { estado: EstadoSolicitudCambio }) {
   return <span className={`solicitud-estado-badge solicitud-estado-badge--${estado}`}>{ETIQUETAS_ESTADO[estado]}</span>;
 }
 
-function DetalleBandeja({ solicitudId }: { solicitudId: string }) {
+function DetalleBandeja({ solicitudId, onUpdated }: { solicitudId: string; onUpdated: () => void }) {
   const cargar = useCallback(
     (signal: AbortSignal) => obtenerSolicitudCambio(solicitudId, signal),
     [solicitudId],
@@ -43,12 +44,12 @@ function DetalleBandeja({ solicitudId }: { solicitudId: string }) {
 
   return (
     <QueryContent query={detalle} onRetry={detalle.reload} loadingLabel="Cargando detalle de la solicitud…">
-      {(solicitud) => <DetalleContenido solicitud={solicitud} />}
+      {(solicitud) => <DetalleContenido solicitud={solicitud} onUpdated={onUpdated} />}
     </QueryContent>
   );
 }
 
-function DetalleContenido({ solicitud }: { solicitud: SolicitudCambioResponse }) {
+function DetalleContenido({ solicitud, onUpdated }: { solicitud: SolicitudCambioResponse; onUpdated: () => void }) {
   return (
     <section className="bandeja-detalle" aria-label="Detalle de la solicitud">
       <div className="bandeja-detalle__heading">
@@ -66,9 +67,7 @@ function DetalleContenido({ solicitud }: { solicitud: SolicitudCambioResponse })
       </dl>
       <div className="bandeja-detalle__motivo"><h4>Motivo presentado por el estudiante</h4><p>{solicitud.motivo}</p></div>
       {solicitud.resultado && <div className="bandeja-detalle__resultado"><h4>Resultado registrado</h4><p>{solicitud.resultado}</p></div>}
-      {(solicitud.estado === "pendiente" || solicitud.estado === "enRevision") && (
-        <p className="bandeja-detalle__nota">Solicitud activa. Las acciones de revisión y resolución estarán disponibles en el módulo de gestión.</p>
-      )}
+      <GestionSolicitudCambio solicitud={solicitud} modo="coordinador" onUpdated={onUpdated} />
     </section>
   );
 }
@@ -79,6 +78,7 @@ export function BandejaSolicitudesCambioPage() {
   const [estado, setEstado] = useState<EstadoSolicitudCambio | "">("");
   const [page, setPage] = useState(1);
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
+  const [versionDetalle, setVersionDetalle] = useState(0);
 
   const cargar = useCallback(
     (signal: AbortSignal) => esCoordinador
@@ -147,7 +147,7 @@ export function BandejaSolicitudesCambioPage() {
                   </tbody>
                 </table>
               </div>
-              {seleccionada && pagina.items.some((item) => item.id === seleccionada) && <DetalleBandeja solicitudId={seleccionada} />}
+              {seleccionada && pagina.items.some((item) => item.id === seleccionada) && <DetalleBandeja key={versionDetalle} solicitudId={seleccionada} onUpdated={() => { setVersionDetalle((actual) => actual + 1); solicitudes.reload(); }} />}
               <Pagination page={pagina.page} pageSize={pagina.pageSize} totalItems={pagina.totalItems} onPageChange={(nueva) => { setPage(nueva); setSeleccionada(null); }} label="Paginación de la bandeja de solicitudes" />
             </>
           )}
