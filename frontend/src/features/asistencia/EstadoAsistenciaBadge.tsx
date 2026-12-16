@@ -1,8 +1,4 @@
-import {
-  ETIQUETAS_ESTADO,
-  estadoVisual,
-  type EstadoAsistencia,
-} from "./estadoAsistencia";
+import { ETIQUETAS_ESTADO, estadoVisual, type EstadoAsistencia } from "./estadoAsistencia";
 
 interface EstadoAsistenciaBadgeProps {
   estado: EstadoAsistencia | null | undefined;

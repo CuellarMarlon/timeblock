@@ -25,14 +25,16 @@ export function ExportacionesPanel({ rol }: { rol: Rol }) {
     setCargando(recurso);
     setError("");
     try {
-      const filtros = recurso === "personas" && rol === "jefeDepartamento" ? { tipoPerfil: "coordinador" } : {};
+      const filtros =
+        recurso === "personas" && rol === "jefeDepartamento" ? { tipoPerfil: "coordinador" } : {};
       const archivo = await exportarListadoPdf(recurso, filtros);
       guardarArchivo(archivo.blob, archivo.nombre);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo exportar el listado.");
-    } finally { setCargando(""); }
+    } finally {
+      setCargando("");
+    }
   }
-
 
   async function descargarMisDatos() {
     setCargando("pdf-mis-datos");
@@ -42,7 +44,9 @@ export function ExportacionesPanel({ rol }: { rol: Rol }) {
       guardarArchivo(archivo.blob, archivo.nombre);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo exportar tu información.");
-    } finally { setCargando(""); }
+    } finally {
+      setCargando("");
+    }
   }
 
   return (
@@ -57,22 +61,42 @@ export function ExportacionesPanel({ rol }: { rol: Rol }) {
       <div className="reportes-listados-grid">
         {RECURSOS.filter((item) => puedeExportarListado(rol, item.id)).map((item) => (
           <article className="card reportes-listado-card" key={item.id}>
-            <div><h3>{item.titulo}</h3><p>Documento PDF del listado autorizado.</p></div>
-            <button className="btn btn-secondary" type="button" disabled={Boolean(cargando)} onClick={() => void descargar(item.id)}>
+            <div>
+              <h3>{item.titulo}</h3>
+              <p>Documento PDF del listado autorizado.</p>
+            </div>
+            <button
+              className="btn btn-secondary"
+              type="button"
+              disabled={Boolean(cargando)}
+              onClick={() => void descargar(item.id)}
+            >
               {cargando === item.id ? "Generando…" : "Descargar PDF"}
             </button>
           </article>
         ))}
       </div>
       <div className="reportes-mis-datos card">
-        <div><h3>Mis datos</h3><p>Información correspondiente exclusivamente a tu cuenta y perfil.</p></div>
+        <div>
+          <h3>Mis datos</h3>
+          <p>Información correspondiente exclusivamente a tu cuenta y perfil.</p>
+        </div>
         <div className="reportes-exportacion-acciones">
-          <button className="btn btn-primary" type="button" disabled={Boolean(cargando)} onClick={() => void descargarMisDatos()}>
+          <button
+            className="btn btn-primary"
+            type="button"
+            disabled={Boolean(cargando)}
+            onClick={() => void descargarMisDatos()}
+          >
             {cargando === "pdf-mis-datos" ? "Generando…" : "Descargar mis datos en PDF"}
           </button>
         </div>
       </div>
-      {error && <p className="reportes-exportacion-error" role="alert">{error}</p>}
+      {error && (
+        <p className="reportes-exportacion-error" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

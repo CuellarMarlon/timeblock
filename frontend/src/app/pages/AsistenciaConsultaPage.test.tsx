@@ -88,8 +88,12 @@ describe("pantallas de consulta de asistencia", () => {
     await user.click(screen.getByRole("button", { name: "Consultar" }));
 
     expect(await screen.findByText("Ana Pérez")).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /Ana Pérez/ })).getByText("Ausente")).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /Luis Gómez/ })).getByText("Sin registrar")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("row", { name: /Ana Pérez/ })).getByText("Ausente"),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("row", { name: /Luis Gómez/ })).getByText("Sin registrar"),
+    ).toBeInTheDocument();
     expect(mocks.listarAsistenciaImparticion).toHaveBeenCalledWith(
       { horarioId: "h1", bloqueId: "b1", fecha: "2026-12-15" },
       { page: 1, pageSize: 100 },
