@@ -9,6 +9,7 @@ using Timeblock.Domain.Cuentas;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Matriculas;
 using Timeblock.Domain.Personas;
+using Timeblock.Domain.Solicitudes;
 
 namespace Timeblock.Infrastructure.Persistence;
 
@@ -31,6 +32,7 @@ public sealed class TimeblockDbContext(
     public DbSet<BloqueEnHorario> BloquesEnHorario => Set<BloqueEnHorario>();
     public DbSet<Cuenta> Cuentas => Set<Cuenta>();
     public DbSet<AsignacionHorario> Asignaciones => Set<AsignacionHorario>();
+    public DbSet<SolicitudCambio> SolicitudesCambio => Set<SolicitudCambio>();
 
     // Filas de infraestructura para el esquema relacional normalizado.
     public DbSet<EstudiantePerfilRecord> Estudiantes => Set<EstudiantePerfilRecord>();

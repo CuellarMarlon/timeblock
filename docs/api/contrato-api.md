@@ -85,7 +85,7 @@ Los valores se envían como cadenas sin tildes:
 
 Incluye personas y perfiles, autorizaciones de coordinadores por programa, programas, asignaturas, matrícula, bloques de contenido y horarios con una fecha para cada bloque (en M4 se armaban manualmente; desde M6-10 solo se crean con el generador).
 
-No incluye solicitudes de cambio ni consultas analíticas en ClickHouse. La generación, revisión, validación, asignaciones, asistencia y reportes se incorporan mediante los contratos de M6. La generación automática, regeneración y corrección están en [Generación de horarios](endpoints/generacion-horarios.md). La programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) están en [Horarios](endpoints/horarios.md). Los reportes de horarios y bloques de M6-23 están en [Reportes de horarios y bloques](endpoints/reportes-horarios-bloques.md), y la asistencia está descrita en [Asistencia](endpoints/asistencia.md).
+No incluye la gestión y resolución de solicitudes de cambio ni consultas analíticas en ClickHouse. La generación, revisión, validación, asignaciones, asistencia, solicitudes de cambio y reportes se incorporan mediante los contratos de M6. La generación automática, regeneración y corrección están en [Generación de horarios](endpoints/generacion-horarios.md). La programación completa de imparticiones con hora y aula y la detección de solapamientos de aula (M6-07, #88) están en [Horarios](endpoints/horarios.md). Los reportes de horarios y bloques de M6-23 están en [Reportes de horarios y bloques](endpoints/reportes-horarios-bloques.md), la asistencia está descrita en [Asistencia](endpoints/asistencia.md), y la creación y consulta de solicitudes de cambio de M6-19 en [Solicitudes de cambio de horario](endpoints/solicitudes-cambio.md).
 
 ## Documentos por grupo
 
@@ -102,6 +102,7 @@ No incluye solicitudes de cambio ni consultas analíticas en ClickHouse. La gene
 - [Aulas](endpoints/aulas.md) (M6-06, API, pantalla y permisos)
 - [Asistencia](endpoints/asistencia.md) (M6-17 y M6-18, registro, consulta y permisos)
 - [Asignaciones de horarios](endpoints/asignaciones.md) (M6-15)
+- [Solicitudes de cambio de horario](endpoints/solicitudes-cambio.md) (M6-19)
 
 ## Decisiones de modelo que afectan al contrato
 
