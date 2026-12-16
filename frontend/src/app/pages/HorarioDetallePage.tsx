@@ -21,6 +21,7 @@ import { tieneProgramacion } from "../semanas";
 import { useSesionActual } from "../useSesionActual";
 import { AccionesHorario } from "../components/AccionesHorario";
 import { AsignacionesHorario } from "../components/AsignacionesHorario";
+import { ValidacionRegistrada } from "../components/ValidacionRegistrada";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -112,6 +113,13 @@ export function HorarioDetallePage() {
                 catalogos={catalogos}
               />
             )}
+            {["enRevision", "aprobado", "requiereRegeneracion", "rechazado"].includes(
+              datos.estado,
+            ) &&
+              sesion.status === "success" &&
+              (sesion.data.rol === "coordinador" || sesion.data.rol === "jefeDepartamento") && (
+                <ValidacionRegistrada horarioId={datos.id} catalogos={catalogos} />
+              )}
             {datos.estado === "aprobado" &&
               sesion.status === "success" &&
               sesion.data.rol === "coordinador" && (
