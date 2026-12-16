@@ -80,3 +80,29 @@ describe("ReportesPage", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("ordenación de reportes", () => {
+  it("ordena en el servidor y reinicia la paginación al cambiar de columna", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Medicina");
+
+    await user.click(screen.getByRole("button", { name: /Ordenar por Estado/ }));
+    await waitFor(() =>
+      expect(listarReporte).toHaveBeenLastCalledWith(
+        "horarios-generados",
+        expect.objectContaining({ ordenarPor: "estado", direccion: "asc", page: 1 }),
+        expect.any(AbortSignal),
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: /Ordenar por Estado/ }));
+    await waitFor(() =>
+      expect(listarReporte).toHaveBeenLastCalledWith(
+        "horarios-generados",
+        expect.objectContaining({ ordenarPor: "estado", direccion: "desc", page: 1 }),
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+});

@@ -4,6 +4,7 @@ import {
   TIPOS_REPORTE,
   type FiltrosReporte,
   type TipoReporte,
+  type OrdenReporte,
 } from "../../api/reportes";
 import type { FilaReporte } from "../../api/reportes";
 import { useApiQuery } from "../../api/useApiQuery";
@@ -53,11 +54,12 @@ export function ReportesPage() {
     limite: "10",
   });
   const [page, setPage] = useState(1);
+  const [orden, setOrden] = useState<OrdenReporte>({});
 
   const load = useCallback(
     (signal: AbortSignal) =>
-      listarReporte(reporte, { ...filtros, page, pageSize: PAGE_SIZE }, signal),
-    [reporte, filtros, page],
+      listarReporte(reporte, { ...filtros, ...orden, page, pageSize: PAGE_SIZE }, signal),
+    [reporte, filtros, orden, page],
   );
   const resultado = useApiQuery(load);
   const descripcion = useMemo(
@@ -80,9 +82,18 @@ export function ReportesPage() {
     setPage(1);
   }
 
+  function cambiarOrden(columna: string) {
+    setOrden((actual) => ({
+      ordenarPor: columna,
+      direccion: actual.ordenarPor === columna && actual.direccion === "asc" ? "desc" : "asc",
+    }));
+    setPage(1);
+  }
+
   function cambiarReporte(valor: TipoReporte) {
     setReporte(valor);
     setFiltros(FILTROS_INICIALES);
+    setOrden({});
     setBorrador({
       programaId: "",
       desde: "",
@@ -244,11 +255,24 @@ export function ReportesPage() {
               <table className="table reportes-tabla">
                 <thead>
                   <tr>
-                    {columnas.map((columna) => (
-                      <th key={columna} scope="col">
-                        {etiquetaColumna(columna)}
-                      </th>
-                    ))}
+                    {columnas.map((columna) => {
+                      const activa = orden.ordenarPor === columna;
+                      return (
+                        <th key={columna} scope="col" aria-sort={activa ? (orden.direccion === "asc" ? "ascending" : "descending") : "none"}>
+                          <button
+                            type="button"
+                            className="reportes-orden"
+                            onClick={() => cambiarOrden(columna)}
+                            aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
+                          >
+                            {etiquetaColumna(columna)}
+                            <span aria-hidden="true" className="reportes-orden-indicador">
+                              {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
+                            </span>
+                          </button>
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody>
@@ -262,6 +286,11 @@ export function ReportesPage() {
                 </tbody>
               </table>
             </div>
+            {orden.ordenarPor && (
+              <p className="reportes-orden-resumen" role="status">
+                Ordenado por {etiquetaColumna(orden.ordenarPor)} · {orden.direccion === "asc" ? "Ascendente" : "Descendente"}
+              </p>
+            )}
             <Pagination
               label="Paginación de reportes"
               page={pagina.page}

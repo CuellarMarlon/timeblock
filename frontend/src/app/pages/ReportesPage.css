@@ -149,3 +149,31 @@
     flex-direction: column;
   }
 }
+
+.reportes-orden {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reportes-orden:hover,
+.reportes-orden:focus-visible {
+  color: var(--accent);
+}
+.reportes-orden-indicador {
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.reportes-orden-resumen {
+  margin: 0;
+  padding: 0.65rem 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.8rem;
+}
