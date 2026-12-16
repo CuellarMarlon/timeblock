@@ -10,13 +10,19 @@ namespace Timeblock.Domain.Solicitudes;
 /// <remarks>
 /// Pendiente y en revisión son los estados activos: el estudiante no puede
 /// tener dos solicitudes activas para el mismo horario original, y solo en
-/// ellos puede cambiar el apoyo. La resolución y la cancelación (M6-20)
-/// rellenan la fecha de resolución, el resultado, el resolutor y el horario
-/// nuevo.
+/// ellos puede cambiar el apoyo, resolverse o cancelarse. Al concluir se
+/// registran la fecha de resolución, el resultado y, si actuó un coordinador,
+/// el resolutor (RF32, RI30); una aprobada guarda además el horario nuevo
+/// (RF33, RI31).
 /// </remarks>
 public sealed class SolicitudCambio
 {
     public const int LongitudMaximaMotivo = 2000;
+
+    public const int LongitudMaximaResultado = 2000;
+
+    /// <summary>Resultado de una aprobación cuando el coordinador no escribe otro.</summary>
+    public const string ResultadoAprobadaPorDefecto = "Cambio de horario aprobado.";
 
     private SolicitudCambio(
         Guid id,
@@ -110,5 +116,98 @@ public sealed class SolicitudCambio
         }
 
         CoordinadorApoyoId = coordinadorApoyoId;
+    }
+
+    /// <summary>Un coordinador habilitado empieza a gestionarla: pasa de pendiente a en revisión.</summary>
+    public void PonerEnRevision()
+    {
+        if (Estado != EstadoSolicitud.Pendiente)
+        {
+            throw new DomainException(
+                "Solo puede ponerse en revisión una solicitud pendiente.",
+                TipoErrorDominio.Conflicto);
+        }
+
+        Estado = EstadoSolicitud.EnRevision;
+    }
+
+    /// <summary>
+    /// Aprueba el cambio al horario nuevo. Las asignaciones se actualizan en la
+    /// misma transacción (RII07).
+    /// </summary>
+    public void Aprobar(Guid coordinadorId, Guid horarioNuevoId, DateTimeOffset fecha, string? resultado)
+    {
+        Guard.IdValido(coordinadorId, "coordinadorId");
+        Guard.IdValido(horarioNuevoId, "horarioNuevoId");
+        if (horarioNuevoId == HorarioOriginalId)
+        {
+            throw new DomainException("El horario nuevo debe ser distinto del horario original.");
+        }
+
+        string texto = string.IsNullOrWhiteSpace(resultado)
+            ? ResultadoAprobadaPorDefecto
+            : ValidarResultado(resultado, "resultado");
+        Concluir(EstadoSolicitud.Aprobada, fecha, texto, coordinadorId);
+        HorarioNuevoId = horarioNuevoId;
+    }
+
+    /// <summary>Rechaza la solicitud explicando el motivo en el resultado.</summary>
+    public void Rechazar(Guid coordinadorId, DateTimeOffset fecha, string? resultado)
+    {
+        Guard.IdValido(coordinadorId, "coordinadorId");
+        Concluir(EstadoSolicitud.Rechazada, fecha, ValidarResultado(resultado, "resultado"), coordinadorId);
+    }
+
+    /// <summary>
+    /// Cancela la solicitud sin tocar las asignaciones. Si cancela un
+    /// coordinador, el motivo es obligatorio y queda registrado como resolutor;
+    /// para el estudiante el motivo es opcional.
+    /// </summary>
+    public void Cancelar(Guid? coordinadorId, DateTimeOffset fecha, string? motivo)
+    {
+        string? texto;
+        if (coordinadorId is { } coordinador)
+        {
+            Guard.IdValido(coordinador, "coordinadorId");
+            texto = ValidarResultado(motivo, "motivo");
+        }
+        else
+        {
+            texto = string.IsNullOrWhiteSpace(motivo) ? null : ValidarResultado(motivo, "motivo");
+        }
+
+        Concluir(EstadoSolicitud.Cancelada, fecha, texto, coordinadorId);
+    }
+
+    private void Concluir(EstadoSolicitud estado, DateTimeOffset fecha, string? resultado, Guid? resolutorId)
+    {
+        if (!EstaActiva)
+        {
+            throw new DomainException(
+                "La solicitud ya está concluida y no puede resolverse ni cancelarse.",
+                TipoErrorDominio.Conflicto);
+        }
+
+        DateTimeOffset fechaResolucion = PrecisionTemporal.EnMicrosegundosUtc(fecha);
+        if (fechaResolucion < FechaSolicitud)
+        {
+            throw new DomainException("La fecha de resolución no puede ser anterior a la de solicitud.");
+        }
+
+        Estado = estado;
+        FechaResolucion = fechaResolucion;
+        Resultado = resultado;
+        CoordinadorResolutorId = resolutorId;
+    }
+
+    private static string ValidarResultado(string? texto, string nombre)
+    {
+        string valor = Guard.Requerido(texto, nombre);
+        if (valor.Length > LongitudMaximaResultado)
+        {
+            throw new DomainException($"El {nombre} no puede superar {LongitudMaximaResultado} caracteres.");
+        }
+
+        return valor;
     }
 }

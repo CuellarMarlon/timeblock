@@ -1,3 +1,4 @@
+using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Solicitudes;
 
 namespace Timeblock.Application.Solicitudes;
@@ -15,8 +16,24 @@ public sealed record CrearSolicitudCambioCommand(
 /// <summary>Elección o cambio del coordinador de apoyo por el estudiante dueño.</summary>
 public sealed record CambiarApoyoCommand(Guid EstudianteId, Guid CoordinadorApoyoId);
 
-/// <summary>Datos del horario original que intervienen en la solicitud.</summary>
-public sealed record HorarioSolicitable(Guid Id, Guid ProgramaId, string PeriodoAcademico);
+/// <summary>Datos del horario original o nuevo que intervienen en la solicitud.</summary>
+public sealed record HorarioSolicitable(Guid Id, Guid ProgramaId, string PeriodoAcademico, EstadoHorario Estado);
+
+/// <summary>Aprobación del cambio al horario nuevo por un coordinador habilitado.</summary>
+public sealed record AprobarSolicitudCommand(Guid CoordinadorId, Guid HorarioNuevoId, string? Resultado);
+
+/// <summary>Rechazo por un coordinador habilitado; el resultado explica el motivo.</summary>
+public sealed record RechazarSolicitudCommand(Guid CoordinadorId, string? Resultado);
+
+/// <summary>
+/// Cancelación por la persona de la sesión, que actúa como el estudiante dueño
+/// o como un coordinador habilitado según sus perfiles.
+/// </summary>
+public sealed record CancelarSolicitudCommand(
+    Guid PersonaId,
+    bool ComoEstudiante,
+    bool ComoCoordinador,
+    string? Motivo);
 
 /// <summary>
 /// Datos para identificar a un coordinador que puede dar apoyo, sin acceso al
@@ -29,10 +46,19 @@ public sealed record SolicitudCambioDetalle(
     SolicitudCambio Solicitud,
     Guid ProgramaId,
     string PeriodoAcademico,
-    string? NombreCoordinadorApoyo);
+    string? NombreCoordinadorApoyo,
+    string NombreEstudiante);
 
-/// <summary>Solicitudes de un estudiante, opcionalmente por estado y horario original.</summary>
+/// <summary>
+/// Solicitudes de un estudiante o las que puede gestionar un coordinador,
+/// opcionalmente por estado y horario original. Con
+/// <see cref="CoordinadorConAcceso"/> se incluyen las de los estudiantes que
+/// tiene asignados y aquellas en las que es el apoyo, siempre que atienda el
+/// programa del horario original en <see cref="AccesoEn"/>.
+/// </summary>
 public sealed record SolicitudCambioFilter(
-    Guid EstudianteId,
+    Guid? EstudianteId,
     EstadoSolicitud? Estado,
-    Guid? HorarioOriginalId);
+    Guid? HorarioOriginalId,
+    Guid? CoordinadorConAcceso = null,
+    DateOnly? AccesoEn = null);

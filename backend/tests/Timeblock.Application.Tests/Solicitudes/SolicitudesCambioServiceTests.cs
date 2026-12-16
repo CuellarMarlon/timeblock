@@ -211,35 +211,6 @@ public sealed class SolicitudesCambioServiceTests
     // ---------------------------------------------------------------- Consultar
 
     [Fact]
-    public async Task Obtener_DelPropioEstudiante_DevuelveElDetalle()
-    {
-        SolicitudCambio creada = (await Crear()).Solicitud;
-
-        SolicitudCambioDetalle detalle =
-            await Servicio().ObtenerAsync(creada.Id, _estudiante, CancellationToken.None);
-
-        Assert.Same(creada, detalle.Solicitud);
-    }
-
-    [Fact]
-    public async Task Obtener_DeOtroEstudiante_EsAutorizacionDeNegocio()
-    {
-        SolicitudCambio creada = (await Crear()).Solicitud;
-
-        DomainException error = await Assert.ThrowsAsync<DomainException>(() =>
-            Servicio().ObtenerAsync(creada.Id, Guid.NewGuid(), CancellationToken.None));
-
-        Assert.Equal(TipoErrorDominio.AutorizacionNegocio, error.Tipo);
-    }
-
-    [Fact]
-    public async Task Obtener_Inexistente_EsNoEncontrado()
-    {
-        await Assert.ThrowsAsync<ResourceNotFoundException>(() =>
-            Servicio().ObtenerAsync(Guid.NewGuid(), _estudiante, CancellationToken.None));
-    }
-
-    [Fact]
     public async Task Listar_DevuelveSoloLasPropiasDeMasRecienteAMasAntiguaYFiltra()
     {
         HorarioSolicitable otro = _repositorio.AgregarHorario(Guid.NewGuid());
@@ -292,6 +263,17 @@ public sealed class SolicitudesCambioServiceTests
         SolicitudCambioDetalle cambiado = await CambiarApoyo(solicitud.Id, otroApoyo);
         Assert.Equal(otroApoyo, cambiado.Solicitud.CoordinadorApoyoId);
         Assert.Equal("Otro apoyo", cambiado.NombreCoordinadorApoyo);
+    }
+
+    [Fact]
+    public async Task CambiarApoyo_BloqueaLaSolicitudEnUnaTransaccion()
+    {
+        SolicitudCambio solicitud = (await Crear()).Solicitud;
+
+        await CambiarApoyo(solicitud.Id, _apoyo);
+
+        Assert.Equal(1, _repositorio.Transacciones);
+        Assert.Equal(1, _repositorio.Bloqueos);
     }
 
     [Fact]

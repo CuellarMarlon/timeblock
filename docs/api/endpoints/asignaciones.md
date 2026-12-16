@@ -64,7 +64,7 @@ Cerrar (`200 OK`) devuelve la asignación. Los listados devuelven el mismo objet
 
 - La vigencia es el intervalo semiabierto `[fechaAsignacion, fechaFinAsignacion)`, en UTC. Sin `fechaFinAsignacion`, la asignación sigue abierta.
 - El servidor fija las dos fechas con su reloj: la de asignación al asignar y la de fin al cerrar. El cliente no las envía.
-- Cerrar una asignación y crear otra en el mismo instante no se solapa. Así se cambia de horario, como pide RII07 para las solicitudes de cambio aprobadas.
+- Cerrar una asignación y crear otra en el mismo instante no se solapa. Así se cambia de horario, como pide RII07 para las solicitudes de cambio aprobadas (véase [Solicitudes de cambio](solicitudes-cambio.md#reglas-y-validaciones)).
 - `vigente` y el filtro `vigentes` se calculan con el instante actual del servidor. `vigentes=false` devuelve las cerradas.
 - **Vigencia en una fecha** (para RII05): una asignación está vigente en una fecha si su vigencia comprende algún instante de ese día UTC. El día de un cambio están vigentes la asignación anterior y la nueva.
 - **RII06** se comprueba con el instante de la solicitud, no con el día: véase [Solicitudes de cambio](solicitudes-cambio.md#reglas-y-validaciones).

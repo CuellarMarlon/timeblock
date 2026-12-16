@@ -74,18 +74,6 @@ public sealed class SolicitudesCambioService(ISolicitudCambioRepository solicitu
         return await ObtenerDetalleAsync(solicitud.Id, ct);
     }
 
-    /// <summary>La solicitud, si pertenece al estudiante (<c>403</c> en otro caso).</summary>
-    public async Task<SolicitudCambioDetalle> ObtenerAsync(
-        Guid solicitudId,
-        Guid estudianteId,
-        CancellationToken ct)
-    {
-        ValidarId(solicitudId, "solicitudId");
-        SolicitudCambioDetalle detalle = await ObtenerDetalleAsync(solicitudId, ct);
-        AsegurarPropietario(detalle.Solicitud, estudianteId);
-        return detalle;
-    }
-
     public async Task<PagedResult<SolicitudCambioDetalle>> ListarPorEstudianteAsync(
         Guid estudianteId,
         EstadoSolicitud? estado,
@@ -120,24 +108,29 @@ public sealed class SolicitudesCambioService(ISolicitudCambioRepository solicitu
         ValidarId(command.EstudianteId, "estudianteId");
         ValidarId(command.CoordinadorApoyoId, "coordinadorApoyoId");
 
-        SolicitudCambio solicitud = await solicitudes.ObtenerAsync(solicitudId, ct)
-            ?? throw new ResourceNotFoundException($"No existe la solicitud '{solicitudId}'.");
-        AsegurarPropietario(solicitud, command.EstudianteId);
-        if (!solicitud.EstaActiva)
+        // El bloqueo ordena el cambio respecto a una resolución o cancelación
+        // simultánea: si esta termina antes, la solicitud ya no está activa.
+        return await solicitudes.EnTransaccionAsync(async () =>
         {
-            throw new ResourceConflictException(
-                "Solo puede cambiarse el apoyo de una solicitud pendiente o en revisión.");
-        }
+            SolicitudCambio solicitud = await solicitudes.BloquearAsync(solicitudId, ct)
+                ?? throw new ResourceNotFoundException($"No existe la solicitud '{solicitudId}'.");
+            AsegurarPropietario(solicitud, command.EstudianteId);
+            if (!solicitud.EstaActiva)
+            {
+                throw new ResourceConflictException(
+                    "Solo puede cambiarse el apoyo de una solicitud pendiente o en revisión.");
+            }
 
-        DateTimeOffset ahora = reloj.GetUtcNow();
-        Guid coordinadorAsignado = await ObtenerCoordinadorAsignadoAsync(solicitud.EstudianteId, ct);
-        HorarioSolicitable horario = await ObtenerHorarioAsync(solicitud.HorarioOriginalId, ct);
-        await AsegurarApoyoValidoAsync(
-            command.CoordinadorApoyoId, coordinadorAsignado, horario.ProgramaId, ahora, ct);
+            DateTimeOffset ahora = reloj.GetUtcNow();
+            Guid coordinadorAsignado = await ObtenerCoordinadorAsignadoAsync(solicitud.EstudianteId, ct);
+            HorarioSolicitable horario = await ObtenerHorarioAsync(solicitud.HorarioOriginalId, ct);
+            await AsegurarApoyoValidoAsync(
+                command.CoordinadorApoyoId, coordinadorAsignado, horario.ProgramaId, ahora, ct);
 
-        solicitud.CambiarApoyo(command.CoordinadorApoyoId);
-        await solicitudes.GuardarCambiosAsync(ct);
-        return await ObtenerDetalleAsync(solicitud.Id, ct);
+            solicitud.CambiarApoyo(command.CoordinadorApoyoId);
+            await solicitudes.GuardarCambiosAsync(ct);
+            return await ObtenerDetalleAsync(solicitud.Id, ct);
+        }, ct);
     }
 
     /// <summary>

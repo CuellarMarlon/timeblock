@@ -3,6 +3,7 @@ using Timeblock.Application.Common.Exceptions;
 using Timeblock.Application.Common.Pagination;
 using Timeblock.Application.Solicitudes;
 using Timeblock.Domain.Asignaciones;
+using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Personas;
 using Timeblock.Domain.Solicitudes;
 
@@ -28,11 +29,21 @@ public sealed class FakeSolicitudCambioRepository : ISolicitudCambioRepository
     /// <summary>Si se indica, el alta falla como si PostgreSQL la rechazara con ese motivo.</summary>
     public string? RechazoAlGuardar { get; set; }
 
+    /// <summary>Si se indica, la asignación nueva falla como si PostgreSQL la rechazara (RII08, matrícula).</summary>
+    public string? RechazoAlAsignar { get; set; }
+
     public int Guardados { get; private set; }
 
-    public HorarioSolicitable AgregarHorario(Guid programaId, string periodo = "2026-2027")
+    public int Transacciones { get; private set; }
+
+    public int Bloqueos { get; private set; }
+
+    public HorarioSolicitable AgregarHorario(
+        Guid programaId,
+        string periodo = "2026-2027",
+        EstadoHorario estado = EstadoHorario.Aprobado)
     {
-        var horario = new HorarioSolicitable(Guid.NewGuid(), programaId, periodo);
+        var horario = new HorarioSolicitable(Guid.NewGuid(), programaId, periodo, estado);
         Horarios.Add(horario.Id, horario);
         return horario;
     }
@@ -121,8 +132,38 @@ public sealed class FakeSolicitudCambioRepository : ISolicitudCambioRepository
         return Task.CompletedTask;
     }
 
-    public Task<SolicitudCambio?> ObtenerAsync(Guid solicitudId, CancellationToken ct) =>
-        Task.FromResult(Solicitudes.SingleOrDefault(solicitud => solicitud.Id == solicitudId));
+    /// <summary>Ejecuta la operación sin deshacer nada si falla: las pruebas de rollback van contra PostgreSQL.</summary>
+    public async Task<T> EnTransaccionAsync<T>(Func<Task<T>> operacion, CancellationToken ct)
+    {
+        Transacciones++;
+        return await operacion();
+    }
+
+    public Task<SolicitudCambio?> BloquearAsync(Guid solicitudId, CancellationToken ct)
+    {
+        Bloqueos++;
+        return Task.FromResult(Solicitudes.SingleOrDefault(solicitud => solicitud.Id == solicitudId));
+    }
+
+    public Task<AsignacionHorario?> ObtenerAsignacionAbiertaAsync(
+        Guid estudianteId,
+        Guid horarioId,
+        CancellationToken ct) =>
+        Task.FromResult(Asignaciones.SingleOrDefault(asignacion => asignacion.EstudianteId == estudianteId
+            && asignacion.HorarioId == horarioId
+            && asignacion.EstaAbierta));
+
+    public Task AgregarAsignacionAsync(AsignacionHorario asignacion, CancellationToken ct)
+    {
+        if (RechazoAlAsignar is { } motivo)
+        {
+            throw new ResourceConflictException(motivo);
+        }
+
+        Asignaciones.Add(asignacion);
+        Guardados++;
+        return Task.CompletedTask;
+    }
 
     public Task<SolicitudCambioDetalle?> ObtenerDetalleAsync(Guid solicitudId, CancellationToken ct) =>
         Task.FromResult(Solicitudes
@@ -142,7 +183,8 @@ public sealed class FakeSolicitudCambioRepository : ISolicitudCambioRepository
         CancellationToken ct)
     {
         List<SolicitudCambioDetalle> filtradas = Solicitudes
-            .Where(solicitud => solicitud.EstudianteId == filter.EstudianteId
+            .Where(solicitud => (filter.EstudianteId is not { } estudiante || solicitud.EstudianteId == estudiante)
+                && (filter.CoordinadorConAcceso is not { } coordinador || Gestiona(solicitud, coordinador, filter.AccesoEn!.Value))
                 && (filter.Estado is null || solicitud.Estado == filter.Estado)
                 && (filter.HorarioOriginalId is null || solicitud.HorarioOriginalId == filter.HorarioOriginalId))
             .OrderByDescending(solicitud => solicitud.FechaSolicitud)
@@ -163,8 +205,16 @@ public sealed class FakeSolicitudCambioRepository : ISolicitudCambioRepository
         string? nombreApoyo = solicitud.CoordinadorApoyoId is { } apoyo
             ? Coordinadores.GetValueOrDefault(apoyo)?.Nombre
             : null;
-        return new SolicitudCambioDetalle(solicitud, horario.ProgramaId, horario.PeriodoAcademico, nombreApoyo);
+        return new SolicitudCambioDetalle(
+            solicitud, horario.ProgramaId, horario.PeriodoAcademico, nombreApoyo, NombreEstudiante);
     }
+
+    public const string NombreEstudiante = "Estudiante de prueba";
+
+    private bool Gestiona(SolicitudCambio solicitud, Guid coordinadorId, DateOnly fecha) =>
+        (solicitud.CoordinadorApoyoId == coordinadorId
+            || Estudiantes.GetValueOrDefault(solicitud.EstudianteId) == coordinadorId)
+        && Atiende(coordinadorId, Horarios[solicitud.HorarioOriginalId].ProgramaId, fecha);
 
     private bool Atiende(Guid coordinadorId, Guid programaId, DateOnly fecha) =>
         Autorizaciones.Any(autorizacion => autorizacion.CoordinadorId == coordinadorId
