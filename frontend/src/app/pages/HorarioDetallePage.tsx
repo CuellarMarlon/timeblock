@@ -20,6 +20,7 @@ import { formatearFechaHora } from "../format";
 import { tieneProgramacion } from "../semanas";
 import { useSesionActual } from "../useSesionActual";
 import { AccionesHorario } from "../components/AccionesHorario";
+import { AsignacionesHorario } from "../components/AsignacionesHorario";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -111,6 +112,11 @@ export function HorarioDetallePage() {
                 catalogos={catalogos}
               />
             )}
+            {datos.estado === "aprobado" &&
+              sesion.status === "success" &&
+              sesion.data.rol === "coordinador" && (
+                <AsignacionesHorario horario={datos} sesion={sesion.data} />
+              )}
 
             {tieneProgramacion(datos.bloques) ? (
               <VistaSemanal horario={datos} catalogos={catalogos} />
