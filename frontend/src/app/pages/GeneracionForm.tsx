@@ -27,6 +27,7 @@ import {
   type ValoresGeneracion,
 } from "../generacion";
 import { plantillaSemanal } from "../semanas";
+import { regenerarDesdeRevision, type Revision } from "../../api/revisiones";
 import "./BloquesHorarios.css";
 import "./Generacion.css";
 import "./ProgramasPage.css";
@@ -34,14 +35,21 @@ import "./ProgramasPage.css";
 interface GeneracionFormProps {
   catalogos: Catalogos;
   horario?: Horario;
+  revision?: Revision;
+  base?: Horario;
+  coordinadorId?: string;
 }
 
-function valoresIniciales(horario?: Horario): ValoresGeneracion {
+function valoresIniciales(
+  horario?: Horario,
+  revision?: Revision,
+  coordinadorId?: string,
+): ValoresGeneracion {
   const plantilla = horario ? plantillaSemanal(horario.bloques) : [];
   const parametros = horario?.parametros;
   return {
-    programaId: horario?.programaId ?? "",
-    coordinadorId: horario?.coordinadorId ?? "",
+    programaId: horario?.programaId ?? revision?.programaId ?? "",
+    coordinadorId: coordinadorId ?? horario?.coordinadorId ?? "",
     fechaInicio: "",
     fechaFin: "",
     franjas:
@@ -111,21 +119,31 @@ function ErrorGeneracion({ error }: { error: unknown }) {
   );
 }
 
-export function GeneracionForm({ catalogos, horario }: GeneracionFormProps) {
-  const [valores, setValores] = useState<ValoresGeneracion>(() => valoresIniciales(horario));
+export function GeneracionForm({
+  catalogos,
+  horario,
+  revision,
+  base,
+  coordinadorId,
+}: GeneracionFormProps) {
+  const [valores, setValores] = useState<ValoresGeneracion>(() =>
+    valoresIniciales(horario ?? base, revision, coordinadorId),
+  );
   const [errores, setErrores] = useState<ErroresGeneracion>({});
   const siguienteClave = useRef(valores.franjas.length);
 
   const accion = useCallback(
-    (datos: DatosGeneracion) =>
-      horario
+    (datos: DatosGeneracion) => {
+      if (revision) return regenerarDesdeRevision(revision.id, datos);
+      return horario
         ? regenerarHorario(horario.id, datos)
-        : generarHorario({ ...datos, programaId: valores.programaId }),
-    [horario, valores.programaId],
+        : generarHorario({ ...datos, programaId: valores.programaId });
+    },
+    [horario, revision, valores.programaId],
   );
   const generar = useApiMutation(accion);
   const enviando = generar.state.status === "loading";
-  const regenerando = Boolean(horario);
+  const regenerando = Boolean(horario) || Boolean(revision);
 
   function cambiar(parcial: Partial<ValoresGeneracion>) {
     setValores((actuales) => ({ ...actuales, ...parcial }));
@@ -167,9 +185,11 @@ export function GeneracionForm({ catalogos, horario }: GeneracionFormProps) {
       <div className="module-form card form-card">
         <SuccessMessage
           message={
-            regenerando
-              ? "Horario regenerado correctamente."
-              : "Horario generado correctamente con estado GENERADO."
+            revision
+              ? "Horario sustituto generado. El original pasó a RECHAZADO."
+              : regenerando
+                ? "Horario regenerado correctamente."
+                : "Horario generado correctamente con estado GENERADO."
           }
         />
         {resultado.resumen ? (
@@ -187,6 +207,12 @@ export function GeneracionForm({ catalogos, horario }: GeneracionFormProps) {
           </Link>
           <Link className="btn btn-primary" to={`/horarios/${resultado.id}`}>
             Ver horario por semanas
+          </Link>
+          <Link
+            className="btn"
+            to={horario ? `/horarios/${horario.id}` : revision ? "/revisiones" : "/horarios"}
+          >
+            Cancelar
           </Link>
         </div>
       </div>

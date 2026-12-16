@@ -13,12 +13,7 @@
  * están pendientes de confirmar (decisión 1 del contrato); si cambian, basta
  * con editar esta lista y el compilador señala el resto de los sitios.
  */
-export const ESTADOS_ASISTENCIA = [
-  'presente',
-  'ausente',
-  'tardanza',
-  'justificada',
-] as const;
+export const ESTADOS_ASISTENCIA = ["presente", "ausente", "tardanza", "justificada"] as const;
 
 /** Estado de una asistencia que sí está registrada. */
 export type EstadoAsistencia = (typeof ESTADOS_ASISTENCIA)[number];
@@ -28,7 +23,7 @@ export type EstadoAsistencia = (typeof ESTADOS_ASISTENCIA)[number];
  * alguno de los estados registrados o `sinRegistro`, que representa que todavía
  * no hay registro. `sinRegistro` nunca equivale a `ausente`.
  */
-export type EstadoVisual = EstadoAsistencia | 'sinRegistro';
+export type EstadoVisual = EstadoAsistencia | "sinRegistro";
 
 /**
  * Registro de asistencia tal como lo devuelven `PUT` y `GET /api/asistencias`.
@@ -78,11 +73,11 @@ export interface ResumenAsistencia {
 
 /** Texto que se muestra al usuario para cada estado visual. */
 export const ETIQUETAS_ESTADO: Record<EstadoVisual, string> = {
-  sinRegistro: 'Sin registrar',
-  presente: 'Presente',
-  ausente: 'Ausente',
-  tardanza: 'Tardanza',
-  justificada: 'Justificada',
+  sinRegistro: "Sin registrar",
+  presente: "Presente",
+  ausente: "Ausente",
+  tardanza: "Tardanza",
+  justificada: "Justificada",
 };
 
 /**
@@ -92,10 +87,7 @@ export const ETIQUETAS_ESTADO: Record<EstadoVisual, string> = {
  * @param valor Valor que se quiere comprobar.
  */
 export function esEstadoAsistencia(valor: unknown): valor is EstadoAsistencia {
-  return (
-    typeof valor === 'string' &&
-    (ESTADOS_ASISTENCIA as readonly string[]).includes(valor)
-  );
+  return typeof valor === "string" && (ESTADOS_ASISTENCIA as readonly string[]).includes(valor);
 }
 
 /**
@@ -104,10 +96,8 @@ export function esEstadoAsistencia(valor: unknown): valor is EstadoAsistencia {
  *
  * @param estado Estado registrado, o `null`/`undefined` si no hay registro.
  */
-export function estadoVisual(
-  estado: EstadoAsistencia | null | undefined,
-): EstadoVisual {
-  return estado ?? 'sinRegistro';
+export function estadoVisual(estado: EstadoAsistencia | null | undefined): EstadoVisual {
+  return estado ?? "sinRegistro";
 }
 
 /**
@@ -116,10 +106,8 @@ export function estadoVisual(
  *
  * @param estado Estado registrado, o `null`/`undefined` si no hay registro.
  */
-export function esAusenciaConfirmada(
-  estado: EstadoAsistencia | null | undefined,
-): boolean {
-  return estado === 'ausente';
+export function esAusenciaConfirmada(estado: EstadoAsistencia | null | undefined): boolean {
+  return estado === "ausente";
 }
 
 /**

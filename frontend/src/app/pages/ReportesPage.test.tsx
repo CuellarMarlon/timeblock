@@ -24,14 +24,24 @@ function renderPage() {
     totalItems: 1,
   });
   mocks.graficos.mockResolvedValue({
-    graficos: [{
-      id: "horariosPorEstado",
-      titulo: "Horarios por estado",
-      tipo: "barras",
-      ejeX: "Estado",
-      ejeY: "Cantidad",
-      series: [{ nombre: "Horarios", puntos: [{ clave: "validado", etiqueta: "Validados", valor: 4 }, { clave: "pendiente", etiqueta: "Pendientes", valor: null }] }],
-    }],
+    graficos: [
+      {
+        id: "horariosPorEstado",
+        titulo: "Horarios por estado",
+        tipo: "barras",
+        ejeX: "Estado",
+        ejeY: "Cantidad",
+        series: [
+          {
+            nombre: "Horarios",
+            puntos: [
+              { clave: "validado", etiqueta: "Validados", valor: 4 },
+              { clave: "pendiente", etiqueta: "Pendientes", valor: null },
+            ],
+          },
+        ],
+      },
+    ],
   });
   return render(
     <MemoryRouter>
@@ -117,13 +127,16 @@ describe("ordenación de reportes", () => {
   });
 });
 
-
 describe("gráficos de reportes", () => {
   it("presenta los indicadores y diferencia los valores sin datos", async () => {
     renderPage();
     expect(await screen.findByRole("heading", { name: "Horarios por estado" })).toBeInTheDocument();
     expect(screen.getByLabelText("Pendientes: sin datos")).toBeInTheDocument();
-    expect(obtenerGraficosReporte).toHaveBeenCalledWith("horarios-generados", {}, expect.any(AbortSignal));
+    expect(obtenerGraficosReporte).toHaveBeenCalledWith(
+      "horarios-generados",
+      {},
+      expect.any(AbortSignal),
+    );
   });
 
   it("consulta nuevamente los gráficos cuando cambian los filtros", async () => {

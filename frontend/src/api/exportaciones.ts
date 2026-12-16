@@ -3,12 +3,7 @@ import type { FiltrosReporte, OrdenReporte, TipoReporte } from "./reportes";
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:5131").replace(/\/+$/, "");
 
 export type RecursoExportable =
-  | "personas"
-  | "cuentas"
-  | "programas"
-  | "asignaturas"
-  | "aulas"
-  | "matriculas";
+  "personas" | "cuentas" | "programas" | "asignaturas" | "aulas" | "matriculas";
 
 export interface ExportacionReporte extends FiltrosReporte, OrdenReporte {
   page?: number;
@@ -41,7 +36,6 @@ export async function exportarMisDatosPdf(signal?: AbortSignal): Promise<Resulta
   return descargarPdf("/api/exportaciones/mis-datos", {}, signal);
 }
 
-
 async function descargarPdf(
   ruta: string,
   consulta: Record<string, string | number | boolean | undefined>,
@@ -73,9 +67,17 @@ async function descargarPdf(
 async function leerRespuesta(response: Response): Promise<unknown> {
   const tipo = response.headers.get("Content-Type") ?? "";
   if (tipo.includes("json")) {
-    try { return await response.json(); } catch { return undefined; }
+    try {
+      return await response.json();
+    } catch {
+      return undefined;
+    }
   }
-  try { return await response.text(); } catch { return undefined; }
+  try {
+    return await response.text();
+  } catch {
+    return undefined;
+  }
 }
 
 function crearErrorHttp(status: number, body: unknown): Error {
@@ -84,5 +86,7 @@ function crearErrorHttp(status: number, body: unknown): Error {
     const titulo = (body as { title?: string }).title;
     return new Error(detalle || titulo || `No se pudo completar la operación (${status}).`);
   }
-  return new Error(typeof body === "string" && body ? body : `No se pudo completar la operación (${status}).`);
+  return new Error(
+    typeof body === "string" && body ? body : `No se pudo completar la operación (${status}).`,
+  );
 }
