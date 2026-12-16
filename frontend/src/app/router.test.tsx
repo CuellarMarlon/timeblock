@@ -23,6 +23,7 @@ const modules = [
   { link: "Matrícula", href: "/matricula", rol: "administrador" },
   { link: "Bloques de contenido", href: "/bloques", rol: "coordinador" },
   { link: "Horarios", href: "/horarios", rol: "coordinador" },
+  { link: "Reportes", href: "/reportes", rol: "coordinador" },
   { link: "Aulas", href: "/aulas", rol: "administrador" },
 ];
 

@@ -19,3 +19,27 @@ Accept: application/json
 ### RF39: comparación de varios programas (dos o más, sin repetidos)
 GET {{Timeblock.Api_HostAddress}}/api/reportes/comparacion-programas?programaIds={{programaId}}&programaIds={{programaIdDos}}
 Accept: application/json
+
+### M6-24: ordenación de columnas (RF44)
+GET {{Timeblock.Api_HostAddress}}/api/reportes/horarios-generados?programaId={{programaId}}&ordenarPor=parametros.cantidadImparticiones&direccion=desc&page=1&pageSize=20
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/reportes/bloques-mas-impartidos?programaId={{programaId}}&limite=10&ordenarPor=descripcion&direccion=asc
+
+### M6-24: datos para gráficos (RF43)
+GET {{Timeblock.Api_HostAddress}}/api/reportes/horarios-generados/graficos?programaId={{programaId}}
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/reportes/comparacion-programas/graficos?programaIds={{programaId}}&programaIds={{programaIdDos}}
+
+### M6-24: exportación a PDF (RF45)
+GET {{Timeblock.Api_HostAddress}}/api/exportaciones/reportes/horarios-generados?programaId={{programaId}}&ordenarPor=creadorNombre&direccion=asc
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/exportaciones/reportes/comparacion-programas?programaIds={{programaId}}&programaIds={{programaIdDos}}&incluirGraficos=true
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/exportaciones/listados/aulas?edificio=Edificio
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/exportaciones/mis-datos

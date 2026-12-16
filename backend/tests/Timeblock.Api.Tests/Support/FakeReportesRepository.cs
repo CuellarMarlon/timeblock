@@ -1,5 +1,7 @@
 using Timeblock.Application.Common.Pagination;
 using Timeblock.Application.Reportes;
+using Timeblock.Domain.Bloques;
+using Timeblock.Domain.Horarios;
 
 namespace Timeblock.Api.Tests.Support;
 
@@ -26,6 +28,10 @@ public sealed class FakeReportesRepository : IReportesRepository
     public ReporteHorariosValidadosFilter? UltimoValidados { get; private set; }
 
     public ReporteComparacionProgramasFilter? UltimoComparacion { get; private set; }
+
+    public ReporteHorariosGeneradosFilter? UltimoResumenHorariosGenerados { get; private set; }
+
+    public ReporteHorariosValidadosFilter? UltimoResumenHorariosValidados { get; private set; }
 
     public Task<IReadOnlySet<Guid>> ObtenerProgramasExistentesAsync(
         IReadOnlyCollection<Guid> programasIds, CancellationToken cancellationToken) =>
@@ -63,6 +69,25 @@ public sealed class FakeReportesRepository : IReportesRepository
     {
         UltimoComparacion = filtro;
         return Task.FromResult<IReadOnlyList<ComparacionProgramaReporte>>(Comparaciones);
+    }
+
+    public ResumenHorariosGenerados ResumenGenerados { get; set; } = new(
+        new Dictionary<EstadoHorario, int>(), new Dictionary<NivelComplejidad, int>());
+
+    public ResumenHorariosValidados ResumenValidados { get; set; } = new([], []);
+
+    public Task<ResumenHorariosGenerados> ObtenerResumenHorariosGeneradosAsync(
+        ReporteHorariosGeneradosFilter filtro, CancellationToken cancellationToken)
+    {
+        UltimoResumenHorariosGenerados = filtro;
+        return Task.FromResult(ResumenGenerados);
+    }
+
+    public Task<ResumenHorariosValidados> ObtenerResumenHorariosValidadosAsync(
+        ReporteHorariosValidadosFilter filtro, CancellationToken cancellationToken)
+    {
+        UltimoResumenHorariosValidados = filtro;
+        return Task.FromResult(ResumenValidados);
     }
 
     private static PagedResult<T> Pagina<T>(IReadOnlyList<T> items, PageRequest pagina) =>
