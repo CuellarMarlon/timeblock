@@ -123,6 +123,24 @@ public sealed class AsistenciaPostgreSqlTests
             string baseRuta = $"/api/horarios/{h1}/imparticiones/{b1.Id}/{fecha:yyyy-MM-dd}/asistencias";
             string ruta = $"{baseRuta}/{e1}";
 
+            Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync($"/api/mis-horarios/{h1}")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Get, $"/api/mis-horarios/{h1}", alumno2)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Get, $"/api/mis-horarios/{h1}", coord1)).StatusCode);
+            using (HttpResponseMessage propio = await EnviarAsync(cliente, HttpMethod.Get, $"/api/mis-horarios/{h1}", alumno1))
+            using (JsonDocument json = JsonDocument.Parse(await propio.Content.ReadAsStringAsync()))
+            {
+                Assert.Equal(HttpStatusCode.OK, propio.StatusCode);
+                Assert.Equal("Programa uno", json.RootElement.GetProperty("programaNombre").GetString());
+                JsonElement clase = Assert.Single(json.RootElement.GetProperty("clases").EnumerateArray());
+                Assert.Equal("Asignatura uno", clase.GetProperty("asignatura").GetString());
+                Assert.Equal("A", clase.GetProperty("edificio").GetString());
+                Assert.False(json.RootElement.TryGetProperty("estudiantes", out _));
+                Assert.False(json.RootElement.TryGetProperty("asistencia", out _));
+            }
+            using (HttpResponseMessage listado = await EnviarAsync(cliente, HttpMethod.Get, $"/api/estudiantes/{e1}/asignaciones", alumno1))
+            using (JsonDocument json = JsonDocument.Parse(await listado.Content.ReadAsStringAsync()))
+                Assert.Equal("Programa uno", Assert.Single(json.RootElement.GetProperty("items").EnumerateArray()).GetProperty("programaNombre").GetString());
+
             Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync(ruta)).StatusCode);
             using (HttpResponseMessage sin = await EnviarAsync(cliente, HttpMethod.Get, ruta, alumno1))
             using (JsonDocument json = JsonDocument.Parse(await sin.Content.ReadAsStringAsync()))
@@ -168,6 +186,14 @@ public sealed class AsistenciaPostgreSqlTests
             Assert.Equal(HttpStatusCode.Forbidden, (await EnviarAsync(cliente, HttpMethod.Get, $"/api/asistencias?horarioId={h2}", coord1)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await EnviarAsync(cliente, HttpMethod.Get,
                 $"/api/asistencias?fecha={fecha:yyyy-MM-dd}&desde={fecha:yyyy-MM-dd}", jefeCookie)).StatusCode);
+
+            await using (var db = new TimeblockDbContext(opciones))
+            {
+                var asignacion = await db.Asignaciones.SingleAsync(a => a.EstudianteId == e1 && a.HorarioId == h1);
+                asignacion.Cerrar(asignacion.FechaAsignacion.AddDays(1));
+                await db.SaveChangesAsync();
+            }
+            Assert.Equal(HttpStatusCode.OK, (await EnviarAsync(cliente, HttpMethod.Get, $"/api/mis-horarios/{h1}", alumno1)).StatusCode);
         }
         finally
         {

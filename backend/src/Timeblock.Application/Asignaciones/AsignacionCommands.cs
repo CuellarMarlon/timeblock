@@ -25,7 +25,8 @@ public sealed record ResultadoAsignacion(Guid EstudianteId, AsignacionHorario? A
 public sealed record HorarioAsignable(Guid Id, Guid ProgramaId, string PeriodoAcademico, EstadoHorario Estado);
 
 /// <summary>Asignación con el programa y el período de su horario.</summary>
-public sealed record AsignacionDetalle(AsignacionHorario Asignacion, Guid ProgramaId, string PeriodoAcademico);
+public sealed record AsignacionDetalle(
+    AsignacionHorario Asignacion, Guid ProgramaId, string PeriodoAcademico, string? ProgramaNombre = null);
 
 /// <summary>
 /// Filtro de asignaciones. Con <see cref="Vigentes"/> se limitan a las
