@@ -861,4 +861,35 @@ public sealed class ReportesRepositoryIntegrationTests
             await LimpiarAsync(escenario, limpieza);
         }
     }
+
+    [PostgreSqlFact]
+    public async Task ReportesAsistencia_ConsultasPostgreSqlYFiltraPorAutorizacionAntesDeAgregar()
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        await db.Database.MigrateAsync();
+        var limpieza = new Limpieza();
+        Escenario escenario = await CrearEscenarioAsync(db);
+        try
+        {
+            await SembrarHorarioAsync(db, escenario, escenario.ProgramaA,
+                Parametros(1, 1m, 0m, 0m, NivelComplejidad.Medio),
+                [.. Veces(escenario.TeoriaA, 20)], Creacion, aprobado: false, limpieza);
+            db.ChangeTracker.Clear();
+
+            var repository = new ReportesAsistenciaRepository(db);
+            var filtro = new FiltroReporteAsistencia(escenario.ProgramaA,
+                Alcance: new AlcanceReporte(escenario.CoordinadorSinPermisos, Vigencia));
+            var celdas = await repository.ObtenerCeldasAsync(filtro, CancellationToken.None);
+            var grupos = await repository.CompararSolicitantesAsync(filtro, CancellationToken.None);
+
+            // El horario no tiene imparticiones completas ni solicitudes. La consulta real
+            // devuelve vacío y no agrega información de programas fuera del alcance.
+            Assert.Empty(celdas);
+            Assert.Empty(grupos);
+        }
+        finally
+        {
+            await LimpiarAsync(escenario, limpieza);
+        }
+    }
 }

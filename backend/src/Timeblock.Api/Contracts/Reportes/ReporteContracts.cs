@@ -170,3 +170,62 @@ public sealed record ComparacionProgramaResponse(
     private static int Porcentaje(int cantidad, int total) =>
         total == 0 ? 0 : (int)decimal.Round(cantidad * 100m / total, MidpointRounding.AwayFromZero);
 }
+
+public sealed record DesempenoComplejidadResponse(NivelComplejidad Nivel, int Imparticiones,
+    int EstudiantesEvaluados, int Presentes, int Ausentes, int Tardanzas, int Justificadas,
+    int SinRegistro, decimal? TasaAsistencia, decimal? TasaInasistencia)
+{
+    public static DesempenoComplejidadResponse From(DesempenoComplejidadReporte x) =>
+        new(x.Nivel, x.Imparticiones, x.EstudiantesEvaluados, x.Presentes, x.Ausentes, x.Tardanzas,
+            x.Justificadas, x.SinRegistro, x.TasaAsistencia, x.TasaInasistencia);
+}
+
+public sealed record DesempenoHorarioResponse(Guid ProgramaId, string ProgramaNombre, Guid HorarioId,
+    string PeriodoAcademico, IReadOnlyList<DesempenoComplejidadResponse> PorComplejidad)
+{
+    public static DesempenoHorarioResponse From(DesempenoHorarioReporte x) =>
+        new(x.ProgramaId, x.ProgramaNombre, x.HorarioId, x.PeriodoAcademico,
+            x.PorComplejidad.Select(DesempenoComplejidadResponse.From).ToArray());
+}
+
+public sealed record CorrelacionProgramaResponse(Guid ProgramaId, string ProgramaNombre, string PeriodoAcademico,
+    int ImparticionesEvaluadas, int EstudiantesEvaluados, double? CorrelacionPearson,
+    IReadOnlyList<DesempenoComplejidadResponse> PorComplejidad)
+{
+    public static CorrelacionProgramaResponse From(CorrelacionProgramaReporte x) =>
+        new(x.ProgramaId, x.ProgramaNombre, x.PeriodoAcademico, x.ImparticionesEvaluadas,
+            x.EstudiantesEvaluados, x.CorrelacionPearson, x.PorComplejidad.Select(DesempenoComplejidadResponse.From).ToArray());
+}
+
+public sealed record BloqueInasistenciaResponse(Guid ProgramaId, string ProgramaNombre, string PeriodoAcademico,
+    Guid BloqueId, string Descripcion, NivelComplejidad NivelComplejidad, Guid CreadorId, string CreadorNombre,
+    int Imparticiones, int EstudiantesEvaluados, int Presentes, int Ausentes, int Tardanzas, int Justificadas,
+    int SinRegistro, decimal? TasaInasistencia)
+{
+    public static BloqueInasistenciaResponse From(BloqueConInasistenciaReporte x) => new(x.ProgramaId,
+        x.ProgramaNombre, x.PeriodoAcademico, x.BloqueId, x.Descripcion, x.NivelComplejidad,
+        x.CreadorId, x.CreadorNombre, x.Imparticiones, x.EstudiantesEvaluados, x.Presentes,
+        x.Ausentes, x.Tardanzas, x.Justificadas, x.SinRegistro, x.TasaInasistencia);
+}
+
+public sealed record ComparacionSolicitantesResponse(Guid ProgramaId, string ProgramaNombre,
+    string PeriodoAcademico, string Grupo, int Solicitantes, int RegistrosSolicitantes,
+    decimal? TasaSolicitantes, int RegistrosGrupo, decimal? TasaGrupo, decimal? DiferenciaPuntosPorcentuales)
+{
+    public static ComparacionSolicitantesResponse From(ComparacionSolicitantesReporte x) => new(x.ProgramaId,
+        x.ProgramaNombre, x.PeriodoAcademico, x.Grupo, x.Solicitantes, x.RegistrosSolicitantes,
+        x.TasaSolicitantes, x.RegistrosGrupo, x.TasaGrupo, x.DiferenciaPuntosPorcentuales);
+}
+
+public sealed record ReportesAsistenciaResponse(
+    IReadOnlyList<DesempenoHorarioResponse> DesempenoHorarios,
+    IReadOnlyList<CorrelacionProgramaResponse> Correlaciones,
+    IReadOnlyList<BloqueInasistenciaResponse> DiezBloquesMayorInasistencia,
+    IReadOnlyList<ComparacionSolicitantesResponse> ComparacionSolicitantes)
+{
+    public static ReportesAsistenciaResponse From(ReportesAsistenciaResultado x) => new(
+        x.DesempenoHorarios.Select(DesempenoHorarioResponse.From).ToArray(),
+        x.Correlaciones.Select(CorrelacionProgramaResponse.From).ToArray(),
+        x.BloquesConInasistencia.Select(BloqueInasistenciaResponse.From).ToArray(),
+        x.ComparacionesSolicitantes.Select(ComparacionSolicitantesResponse.From).ToArray());
+}

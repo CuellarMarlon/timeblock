@@ -22,6 +22,7 @@ public sealed class ReportesEndpointsTests : IClassFixture<TimeblockApiFactory>
 
     private readonly TimeblockApiFactory _factory;
     private readonly FakeReportesRepository _reportes = new();
+    private readonly FakeReportesAsistenciaRepository _asistencia = new();
     private readonly Guid _programaA = Guid.NewGuid();
     private readonly Guid _programaB = Guid.NewGuid();
     private readonly Guid _asignatura = Guid.NewGuid();
@@ -43,6 +44,7 @@ public sealed class ReportesEndpointsTests : IClassFixture<TimeblockApiFactory>
         _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             {
                 services.Replace(ServiceDescriptor.Scoped<IReportesRepository>(_ => _reportes));
+                services.Replace(ServiceDescriptor.Scoped<IReportesAsistenciaRepository>(_ => _asistencia));
                 services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new RelojFijo(Ahora)));
                 services.Replace(ServiceDescriptor.Scoped<IActorActual>(
                     _ => new ActorDeReportes(actor, _programaA, _programaB)));
@@ -95,6 +97,17 @@ public sealed class ReportesEndpointsTests : IClassFixture<TimeblockApiFactory>
             Task.FromResult(false);
     }
 
+    private sealed class FakeReportesAsistenciaRepository : IReportesAsistenciaRepository
+    {
+        public IReadOnlyList<CeldaAsistenciaReporte> Celdas { get; set; } = [];
+        public IReadOnlyList<GrupoSolicitanteCelda> Grupos { get; set; } = [];
+        public AlcanceReporte? UltimoAlcance { get; private set; }
+        public Task<bool> ExisteProgramaAsync(Guid programaId, CancellationToken ct) => Task.FromResult(true);
+        public Task<IReadOnlyList<CeldaAsistenciaReporte>> ObtenerCeldasAsync(FiltroReporteAsistencia filtro, CancellationToken ct)
+        { UltimoAlcance = filtro.Alcance; return Task.FromResult(Celdas); }
+        public Task<IReadOnlyList<GrupoSolicitanteCelda>> CompararSolicitantesAsync(FiltroReporteAsistencia filtro, CancellationToken ct) => Task.FromResult(Grupos);
+    }
+
     private static void AssertProblema(HttpResponseMessage respuesta, HttpStatusCode esperado)
     {
         Assert.Equal(esperado, respuesta.StatusCode);
@@ -107,6 +120,42 @@ public sealed class ReportesEndpointsTests : IClassFixture<TimeblockApiFactory>
             Guid.NewGuid(), _programaA, "Informática", _coordinador, "Coordinadora",
             Ahora, "2026-1", EstadoHorario.Aprobado, 10, NivelComplejidad.Medio,
             0.6m, 0.4m, 0m, 1m));
+    }
+
+    [Fact]
+    public async Task AsistenciaDesempeno_DevuelveInformesConTasasYCorrelacionCalculadas()
+    {
+        _asistencia.Celdas =
+        [
+            new(_programaA, "Informática", Guid.NewGuid(), "2026-1", new DateOnly(2026, 10, 1),
+                Guid.NewGuid(), "Bloque A", NivelComplejidad.Bajo, _coordinador, "Coordinadora", 2, 1, 1, 0, 0),
+            new(_programaA, "Informática", Guid.NewGuid(), "2026-1", new DateOnly(2026, 10, 2),
+                Guid.NewGuid(), "Bloque B", NivelComplejidad.Alto, _coordinador, "Coordinadora", 2, 0, 2, 0, 0)
+        ];
+        _asistencia.Grupos = [new(_programaA, "Informática", "2026-1", "3A", 1, 1, 1, 2, 1)];
+        using HttpClient jefe = ClienteConRoles(_jefe, "jefeDepartamento");
+
+        using HttpResponseMessage respuesta = await jefe.GetAsync($"/api/reportes/asistencia-desempeno?programaId={_programaA}");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        JsonElement json = await respuesta.LeerJsonAsync();
+        JsonElement bloque = json.GetProperty("diezBloquesMayorInasistencia").EnumerateArray()
+            .Single(x => x.GetProperty("descripcion").GetString() == "Bloque B");
+        Assert.Equal(100m, bloque.GetProperty("tasaInasistencia").GetDecimal());
+        JsonElement correlacion = Assert.Single(json.GetProperty("correlaciones").EnumerateArray());
+        Assert.Equal(-1d, correlacion.GetProperty("correlacionPearson").GetDouble(), 10);
+        Assert.Equal(2, json.GetProperty("desempenoHorarios").GetArrayLength());
+        Assert.True(_asistencia.UltimoAlcance!.EsGlobal);
+    }
+
+    [Fact]
+    public async Task AsistenciaDesempeno_CoordinadorFueraDeProgramaResponde403AntesDeConsultar()
+    {
+        using HttpClient coordinador = ClienteConRoles(_coordinador, "coordinador");
+        using HttpResponseMessage respuesta = await coordinador.GetAsync(
+            $"/api/reportes/asistencia-desempeno?programaId={Guid.NewGuid()}");
+        AssertProblema(respuesta, HttpStatusCode.Forbidden);
+        Assert.Empty(_asistencia.Celdas);
     }
 
     [Fact]
