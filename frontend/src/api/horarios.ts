@@ -3,15 +3,18 @@ import type { NivelComplejidad, TipoActividad } from "./bloques";
 import type { PageParams, PagedResult } from "./types";
 
 // La API manda el estado en camelCase.
-export type EstadoHorario =
-  | "generado"
-  | "pendienteValidacion"
-  | "validado"
-  | "enRevision"
-  | "aprobado"
-  | "requiereRegeneracion"
-  | "rechazado"
-  | "cancelado";
+export const ESTADOS_HORARIO = [
+  "generado",
+  "pendienteValidacion",
+  "validado",
+  "enRevision",
+  "aprobado",
+  "requiereRegeneracion",
+  "rechazado",
+  "cancelado",
+] as const;
+
+export type EstadoHorario = (typeof ESTADOS_HORARIO)[number];
 
 export function etiquetaEstadoHorario(estado: EstadoHorario): string {
   return estado.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
@@ -81,6 +84,7 @@ export interface Horario {
 export interface FiltrosHorarios {
   programaId?: string;
   periodoAcademico?: string;
+  estado?: EstadoHorario;
 }
 
 export function listarHorarios(
@@ -96,4 +100,40 @@ export function listarHorarios(
 
 export function obtenerHorario(id: string, signal?: AbortSignal): Promise<Horario> {
   return apiClient.get<Horario>(`/api/horarios/${id}`, { signal });
+}
+
+/** Validación registrada de un horario. */
+export interface Validacion {
+  id: string;
+  horarioId: string;
+  programaId: string;
+  coordinadorId: string;
+  fechaInicioAutorizacion: string;
+  fechaValidacion: string;
+  observaciones: string | null;
+}
+
+/** Envía a validación un horario generado y completo. Responde 204. */
+export function enviarAValidacion(id: string): Promise<void> {
+  return apiClient.post<void>(`/api/horarios/${id}/enviar-validacion`);
+}
+
+/** Devuelve a `generado` un horario pendiente, sin registrar validación. Responde 204. */
+export function devolverACorreccion(id: string): Promise<void> {
+  return apiClient.post<void>(`/api/horarios/${id}/devolver-correccion`);
+}
+
+/** Cancela un horario generado o pendiente. Responde 204. */
+export function cancelarHorario(id: string): Promise<void> {
+  return apiClient.post<void>(`/api/horarios/${id}/cancelar`);
+}
+
+/** Valida un horario pendiente; lo pasa a revisión. Las observaciones pueden ser nulas. */
+export function validarHorario(id: string, observaciones: string | null): Promise<Validacion> {
+  return apiClient.post<Validacion>(`/api/horarios/${id}/validar`, { observaciones });
+}
+
+/** Consulta la validación registrada; 404 si no existe. */
+export function obtenerValidacion(id: string, signal?: AbortSignal): Promise<Validacion> {
+  return apiClient.get<Validacion>(`/api/horarios/${id}/validacion`, { signal });
 }

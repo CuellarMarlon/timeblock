@@ -1,4 +1,4 @@
-import { useCallback, useId } from "react";
+import { useCallback, useId, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { etiquetaNivelComplejidad, etiquetaTipoActividad } from "../../api/bloques";
 import { listarAulas } from "../../api/aulas";
@@ -19,6 +19,9 @@ import { SuccessMessage } from "../components/SuccessMessage";
 import { formatearFechaHora } from "../format";
 import { tieneProgramacion } from "../semanas";
 import { useSesionActual } from "../useSesionActual";
+import { AccionesHorario } from "../components/AccionesHorario";
+import { AsignacionesHorario } from "../components/AsignacionesHorario";
+import { ValidacionRegistrada } from "../components/ValidacionRegistrada";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
 
@@ -36,7 +39,7 @@ export function HorarioDetallePage() {
 
   const load = useCallback((signal: AbortSignal) => obtenerHorario(horarioId, signal), [horarioId]);
   const horario = useApiQuery(load);
-
+  const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
   return (
     <section className="module" aria-labelledby={headingId}>
       <header className="page-header">
@@ -50,6 +53,7 @@ export function HorarioDetallePage() {
       </header>
 
       {aviso && <SuccessMessage message={aviso} />}
+      {avisoAccion && <SuccessMessage message={avisoAccion} />}
       {catalogosQuery.status === "error" && (
         <ErrorMessage error={catalogosQuery.error} onRetry={catalogosQuery.reload} />
       )}
@@ -75,6 +79,16 @@ export function HorarioDetallePage() {
                   </Link>
                 </div>
               )}
+            {sesion.status === "success" && (
+              <AccionesHorario
+                horario={datos}
+                sesion={sesion.data}
+                onHecho={(mensaje) => {
+                  setAvisoAccion(mensaje);
+                  horario.reload();
+                }}
+              />
+            )}
             <dl className="card detail-list">
               <dt>Programa</dt>
               <dd>{nombreDe(catalogos.programas, datos.programaId)}</dd>
@@ -99,6 +113,18 @@ export function HorarioDetallePage() {
                 catalogos={catalogos}
               />
             )}
+            {["enRevision", "aprobado", "requiereRegeneracion", "rechazado"].includes(
+              datos.estado,
+            ) &&
+              sesion.status === "success" &&
+              (sesion.data.rol === "coordinador" || sesion.data.rol === "jefeDepartamento") && (
+                <ValidacionRegistrada horarioId={datos.id} catalogos={catalogos} />
+              )}
+            {datos.estado === "aprobado" &&
+              sesion.status === "success" &&
+              sesion.data.rol === "coordinador" && (
+                <AsignacionesHorario horario={datos} sesion={sesion.data} />
+              )}
 
             {tieneProgramacion(datos.bloques) ? (
               <VistaSemanal horario={datos} catalogos={catalogos} />

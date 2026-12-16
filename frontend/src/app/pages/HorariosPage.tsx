@@ -1,10 +1,11 @@
-
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { CATALOGOS_VACIOS, cargarCatalogos, nombreDe } from "../../api/catalogos";
 import {
+  ESTADOS_HORARIO,
   etiquetaEstadoHorario,
   listarHorarios,
+  type EstadoHorario,
   type FiltrosHorarios,
 } from "../../api/horarios";
 import { useApiQuery } from "../../api/useApiQuery";
@@ -26,14 +27,10 @@ export function HorariosPage() {
   const [page, setPage] = useState(1);
 
   const catalogosQuery = useApiQuery(cargarCatalogos);
-  const catalogos =
-    catalogosQuery.status === "success"
-      ? catalogosQuery.data
-      : CATALOGOS_VACIOS;
+  const catalogos = catalogosQuery.status === "success" ? catalogosQuery.data : CATALOGOS_VACIOS;
 
   const load = useCallback(
-    (signal: AbortSignal) =>
-      listarHorarios(filtros, { page, pageSize: PAGE_SIZE }, signal),
+    (signal: AbortSignal) => listarHorarios(filtros, { page, pageSize: PAGE_SIZE }, signal),
     [filtros, page],
   );
 
@@ -44,6 +41,10 @@ export function HorariosPage() {
       ...actuales,
       programaId: programaId || undefined,
     }));
+    setPage(1);
+  }
+  function filtrarPorEstado(estado: string) {
+    setFiltros((actuales) => ({ ...actuales, estado: (estado as EstadoHorario) || undefined }));
     setPage(1);
   }
 
@@ -72,17 +73,10 @@ export function HorariosPage() {
       </header>
 
       {catalogosQuery.status === "error" && (
-        <ErrorMessage
-          error={catalogosQuery.error}
-          onRetry={catalogosQuery.reload}
-        />
+        <ErrorMessage error={catalogosQuery.error} onRetry={catalogosQuery.reload} />
       )}
 
-      <form
-        className="filters"
-        aria-label="Filtros de horarios"
-        onSubmit={filtrarPorPeriodo}
-      >
+      <form className="filters" aria-label="Filtros de horarios" onSubmit={filtrarPorPeriodo}>
         <FilterSelect
           label="Filtrar por programa"
           placeholder="Todos los programas"
@@ -93,7 +87,13 @@ export function HorariosPage() {
           }))}
           onChange={filtrarPorPrograma}
         />
-
+        <FilterSelect
+          label="Filtrar por estado"
+          placeholder="Todos los estados"
+          value={filtros.estado ?? ""}
+          options={ESTADOS_HORARIO.map((e) => ({ value: e, label: etiquetaEstadoHorario(e) }))}
+          onChange={filtrarPorEstado}
+        />
         <input
           type="text"
           aria-label="Filtrar por periodo académico"
@@ -133,16 +133,9 @@ export function HorariosPage() {
               <tbody>
                 {pagina.items.map((horario) => (
                   <tr key={horario.id}>
-                    <td>
-                      {nombreDe(catalogos.programas, horario.programaId)}
-                    </td>
+                    <td>{nombreDe(catalogos.programas, horario.programaId)}</td>
                     <td>{horario.periodoAcademico}</td>
-                    <td>
-                      {nombreDe(
-                        catalogos.coordinadores,
-                        horario.coordinadorId,
-                      )}
-                    </td>
+                    <td>{nombreDe(catalogos.coordinadores, horario.coordinadorId)}</td>
                     <td>{formatearFechaHora(horario.fechaCreacion)}</td>
                     <td>
                       <span className="badge badge--generado">

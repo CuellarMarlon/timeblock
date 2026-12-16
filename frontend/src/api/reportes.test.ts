@@ -14,14 +14,18 @@ describe("servicio de reportes", () => {
     });
     const signal = new AbortController().signal;
 
-    await listarReporte("horarios-generados", {
-      programaId: "programa-1",
-      estado: "validado",
-      page: 2,
-      pageSize: 20,
-      ordenarPor: "fechaCreacion",
-      direccion: "desc",
-    }, signal);
+    await listarReporte(
+      "horarios-generados",
+      {
+        programaId: "programa-1",
+        estado: "validado",
+        page: 2,
+        pageSize: 20,
+        ordenarPor: "fechaCreacion",
+        direccion: "desc",
+      },
+      signal,
+    );
 
     expect(get).toHaveBeenCalledWith("/api/reportes/horarios-generados", {
       query: {
