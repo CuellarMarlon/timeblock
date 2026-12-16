@@ -18,7 +18,8 @@ const PAGE_SIZE = 100;
 export function SolicitudCambioNuevaPage() {
   const navigate = useNavigate();
   const sesion = useSesionActual();
-  const estudianteId = sesion.status === "success" ? sesion.data.personaId : null;
+  const esEstudiante = sesion.status === "success" && sesion.data.rol === "estudiante";
+  const estudianteId = esEstudiante ? sesion.data.personaId : null;
   const [horarioId, setHorarioId] = useState("");
   const [coordinadorApoyoId, setCoordinadorApoyoId] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -26,10 +27,10 @@ export function SolicitudCambioNuevaPage() {
   const mutation = useApiMutation(crearSolicitudCambio);
 
   const cargarAsignaciones = useCallback(
-    (signal: AbortSignal) => estudianteId
+    (signal: AbortSignal) => esEstudiante && estudianteId
       ? listarAsignacionesEstudiante(estudianteId, true, { page: 1, pageSize: PAGE_SIZE }, signal)
       : Promise.resolve({ items: [], page: 1, pageSize: PAGE_SIZE, totalItems: 0 }),
-    [estudianteId],
+    [esEstudiante, estudianteId],
   );
   const asignaciones = useApiQuery(cargarAsignaciones);
 
@@ -58,7 +59,7 @@ export function SolicitudCambioNuevaPage() {
       motivo: texto,
       ...(coordinadorApoyoId ? { coordinadorApoyoId } : {}),
     });
-    if (resultado.ok) navigate("/");
+    if (resultado.ok) navigate("/solicitudes-cambio");
   }
 
   if (sesion.status === "loading") return <p className="solicitud-estado">Comprobando sesión…</p>;

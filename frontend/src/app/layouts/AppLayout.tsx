@@ -66,6 +66,7 @@ export function AppLayout() {
             {rol === "estudiante" && (
               <>
                 <li><NavLink to="/asistencia/mi">Mi asistencia</NavLink></li>
+                <li><NavLink to="/solicitudes-cambio">Mis solicitudes de cambio</NavLink></li>
                 <li><NavLink to="/solicitudes-cambio/nueva">Solicitar cambio de horario</NavLink></li>
               </>
             )}
