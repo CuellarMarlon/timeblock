@@ -10,6 +10,7 @@ import {
 } from "../../api/reportes";
 import type { FilaReporte } from "../../api/reportes";
 import { useApiQuery } from "../../api/useApiQuery";
+import { exportarReportePdf } from "../../api/exportaciones";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { useSesionActual } from "../useSesionActual";
@@ -57,6 +58,8 @@ export function ReportesPage() {
   });
   const [page, setPage] = useState(1);
   const [orden, setOrden] = useState<OrdenReporte>({});
+  const [exportando, setExportando] = useState(false);
+  const [errorExportacion, setErrorExportacion] = useState("");
 
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -114,6 +117,31 @@ export function ReportesPage() {
   }
 
   const columnas = resultado.status === "success" ? obtenerColumnas(resultado.data.items) : [];
+
+  async function descargarReporte(soloPagina: boolean) {
+    setExportando(true);
+    setErrorExportacion("");
+    try {
+      const archivo = await exportarReportePdf(reporte, {
+        ...filtros,
+        ...orden,
+        incluirGraficos: true,
+        ...(soloPagina ? { page, pageSize: PAGE_SIZE } : {}),
+      });
+      const url = URL.createObjectURL(archivo.blob);
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = archivo.nombre;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setErrorExportacion(error instanceof Error ? error.message : "No se pudo generar el PDF.");
+    } finally {
+      setExportando(false);
+    }
+  }
 
   if (
     sesion.status === "success" &&
@@ -261,6 +289,22 @@ export function ReportesPage() {
             </div>
           ) : <p className="reportes-graficos-estado">No hay indicadores gráficos para este reporte.</p>
         )}
+      </section>
+
+      <section className="reportes-exportacion" aria-label="Exportar reporte">
+        <div>
+          <h3>Exportar resultados</h3>
+          <p>El PDF conserva los filtros y el orden aplicados. Los gráficos representan todos los datos filtrados.</p>
+        </div>
+        <div className="reportes-exportacion-acciones">
+          <button className="btn btn-secondary" type="button" disabled={exportando} onClick={() => void descargarReporte(false)}>
+            {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
+          </button>
+          <button className="btn btn-primary" type="button" disabled={exportando || resultado.status !== "success" || resultado.data.items.length === 0} onClick={() => void descargarReporte(true)}>
+            Exportar página actual
+          </button>
+        </div>
+        {errorExportacion && <p className="reportes-exportacion-error" role="alert">{errorExportacion}</p>}
       </section>
 
       <div className="reportes-resultados-heading">
