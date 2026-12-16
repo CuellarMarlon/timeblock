@@ -74,8 +74,12 @@ describe("AsistenciaCoordinadorPage", () => {
     preparar();
     render(<AsistenciaCoordinadorPage />);
 
-    expect(await screen.findByText("Ausente")).toBeInTheDocument();
-    expect(screen.getByText("Sin registrar")).toBeInTheDocument();
+    expect(
+  await screen.findByText("Ausente", { selector: "span.badge--ausente" }),
+).toBeInTheDocument();
+    expect(
+  screen.getByText("Sin registrar", { selector: "span.badge--sinRegistro" }),
+).toBeInTheDocument();
     expect(screen.getByText("Anatomía · Bloque 1 · 2026-12-15")).toBeInTheDocument();
   });
 
