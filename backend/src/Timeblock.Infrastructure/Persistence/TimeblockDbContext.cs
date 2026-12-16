@@ -1,12 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Timeblock.Application.Common.Exceptions;
+using Timeblock.Domain.Asignaciones;
+using Timeblock.Domain.Asistencias;
 using Timeblock.Domain.Bloques;
 using Timeblock.Domain.Catalogo;
 using Timeblock.Domain.Cuentas;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Matriculas;
 using Timeblock.Domain.Personas;
+using Timeblock.Domain.Solicitudes;
 
 namespace Timeblock.Infrastructure.Persistence;
 
@@ -25,8 +28,11 @@ public sealed class TimeblockDbContext(
     public DbSet<ValidacionHorario> Validaciones => Set<ValidacionHorario>();
 
     public DbSet<Revision> Revisiones => Set<Revision>();
+    public DbSet<Asistencia> Asistencias => Set<Asistencia>();
     public DbSet<BloqueEnHorario> BloquesEnHorario => Set<BloqueEnHorario>();
     public DbSet<Cuenta> Cuentas => Set<Cuenta>();
+    public DbSet<AsignacionHorario> Asignaciones => Set<AsignacionHorario>();
+    public DbSet<SolicitudCambio> SolicitudesCambio => Set<SolicitudCambio>();
 
     // Filas de infraestructura para el esquema relacional normalizado.
     public DbSet<EstudiantePerfilRecord> Estudiantes => Set<EstudiantePerfilRecord>();

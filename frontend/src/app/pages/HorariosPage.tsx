@@ -33,10 +33,14 @@ export function HorariosPage() {
     (signal: AbortSignal) => listarHorarios(filtros, { page, pageSize: PAGE_SIZE }, signal),
     [filtros, page],
   );
+
   const horarios = useApiQuery(load);
 
   function filtrarPorPrograma(programaId: string) {
-    setFiltros((actuales) => ({ ...actuales, programaId: programaId || undefined }));
+    setFiltros((actuales) => ({
+      ...actuales,
+      programaId: programaId || undefined,
+    }));
     setPage(1);
   }
   function filtrarPorEstado(estado: string) {
@@ -46,7 +50,10 @@ export function HorariosPage() {
 
   function filtrarPorPeriodo(event: FormEvent) {
     event.preventDefault();
-    setFiltros((actuales) => ({ ...actuales, periodoAcademico: periodo.trim() || undefined }));
+    setFiltros((actuales) => ({
+      ...actuales,
+      periodoAcademico: periodo.trim() || undefined,
+    }));
     setPage(1);
   }
 
@@ -57,6 +64,7 @@ export function HorariosPage() {
           <h1 id={headingId}>Horarios</h1>
           <p>Generación automática, consulta y regeneración de horarios docentes.</p>
         </div>
+
         <div className="header-actions">
           <Link className="btn btn-primary" to="/horarios/generar">
             Generar horario
@@ -73,7 +81,10 @@ export function HorariosPage() {
           label="Filtrar por programa"
           placeholder="Todos los programas"
           value={filtros.programaId ?? ""}
-          options={catalogos.programas.map((p) => ({ value: p.id, label: p.nombre }))}
+          options={catalogos.programas.map((p) => ({
+            value: p.id,
+            label: p.nombre,
+          }))}
           onChange={filtrarPorPrograma}
         />
         <FilterSelect
@@ -90,6 +101,7 @@ export function HorariosPage() {
           value={periodo}
           onChange={(event) => setPeriodo(event.target.value)}
         />
+
         <button type="submit" className="btn">
           Filtrar
         </button>
@@ -117,6 +129,7 @@ export function HorariosPage() {
                   </th>
                 </tr>
               </thead>
+
               <tbody>
                 {pagina.items.map((horario) => (
                   <tr key={horario.id}>

@@ -250,7 +250,7 @@ public sealed class RevisionRepositoryIntegrationTests
     }
 
     [PostgreSqlFact]
-    public async Task AgregarSustituto_SiFallaAlGuardar_ConservaAlOriginalEnRequiereRegeneracionSinSustituto()
+    public async Task AgregarSustituto_LiberaLasAulasDelOriginalYPermiteReutilizarlas()
     {
         await using var db = new TimeblockDbContext(Opciones());
         await db.Database.MigrateAsync();
@@ -258,21 +258,22 @@ public sealed class RevisionRepositoryIntegrationTests
         try
         {
             Escenario e = await CrearEscenarioAsync(db);
-            // El original ocupa el aula en esa fecha y hora; el sustituto pretende la misma.
+            // El original ocupa el aula en esa fecha y hora; el sustituto reutiliza la misma.
             Guid original = await SembrarHorarioAsync(db, e, limpieza, "EN_REVISION", aula: e.Aula);
             var repositorio = new RevisionRepository(db);
             Revision revision = Nueva(original, e.Jefe, DecisionRevision.SolicitarNuevaGeneracion);
             await repositorio.RegistrarAsync(revision, CancellationToken.None);
             db.ChangeTracker.Clear();
             Horario sustituto = await ConstruirSustitutoAsync(db, e, revision.Id, e.Aula);
+            limpieza.Horarios.Add(sustituto.Id);
 
-            await Assert.ThrowsAsync<ResourceConflictException>(
-                () => repositorio.AgregarSustitutoAsync(sustituto, CancellationToken.None));
+            await repositorio.AgregarSustitutoAsync(sustituto, CancellationToken.None);
 
             db.ChangeTracker.Clear();
-            Assert.Equal(EstadoHorario.RequiereRegeneracion, await EstadoAsync(original));
-            Assert.Equal(0, await db.Horarios.CountAsync(h => h.RevisionOrigenId == revision.Id));
-            Assert.Equal(0, await db.Horarios.CountAsync(h => h.Id == sustituto.Id));
+            Assert.Equal(EstadoHorario.Rechazado, await EstadoAsync(original));
+            Assert.Equal(1, await db.Horarios.CountAsync(h => h.RevisionOrigenId == revision.Id));
+            Assert.Equal(0, await db.BloquesEnHorario.CountAsync(b => b.HorarioId == original));
+            Assert.Equal(1, await db.BloquesEnHorario.CountAsync(b => b.HorarioId == sustituto.Id));
         }
         finally { await LimpiarAsync(limpieza); }
     }

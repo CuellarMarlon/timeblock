@@ -149,18 +149,18 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 
 - Registrar, modificar y consultar por estudiante, horario y bloque; distinguir visualmente registros faltantes y estados de asistencia.
 
-**M6-19 — Crear y consultar solicitudes de cambio** · RF30–RF31, RF34, RI28–RI29, RII06; depende de M6-04 y M6-15.
+**M6-19 — Crear y consultar solicitudes de cambio** · RF30–RF31, RF34, RI28–RI29, RII06; depende de M6-04 y M6-15. **Implementado:** contrato, reglas y protección en PostgreSQL en [Solicitudes de cambio de horario](../api/endpoints/solicitudes-cambio.md).
 
 - Crear `SOLICITUD_CAMBIO` y sus estados; comprobar propiedad y asignación vigente, impedir dos solicitudes activas para el mismo horario original y conservar motivo y fecha.
 - Permitir seleccionar, añadir o cambiar apoyo habilitado mientras esté pendiente o en revisión; consultar estado y resultado propios. Proteger duplicados concurrentes.
 
-**M6-20 — Gestionar y resolver solicitudes** · RF32–RF33, RI30–RI31, RII07–RII08; depende de M6-15 y M6-19.
+**M6-20 — Gestionar y resolver solicitudes** · RF32–RF33, RI30–RI31, RII07–RII08; depende de M6-15 y M6-19. **Implementado:** bandeja, resolución, cancelación y protección en PostgreSQL en [Solicitudes de cambio de horario](../api/endpoints/solicitudes-cambio.md).
 
 - Permitir actuar solo al coordinador asignado o al apoyo solicitado que atienda el programa. Registrar al resolutor autenticado.
 - Implementar cancelación autorizada y motivo obligatorio para coordinador; impedir cancelar una ya resuelta y proteger carrera entre cancelación y resolución.
 - Al aprobar, cerrar la asignación anterior y crear la nueva en una transacción, conservando la relación con los horarios y comprobando conflictos. Probar fallos a mitad y concurrencia.
 
-**M6-21 — ESQUEMA_LLAVE y referencias restantes** · §6.9.2 y §7.2.21; depende de las relaciones de M6-13, M6-14, M6-15 y M6-19.
+**M6-21 — ESQUEMA_LLAVE y referencias restantes** · §6.9.2 y §7.2.21; depende de las relaciones de M6-13, M6-14, M6-15 y M6-19. **Implementado:** referencias completas y análisis en [ESQUEMA_LLAVE en M6](../revisiones/esquema-llave-m6.md); la forma de alimentarla queda pendiente de acuerdo.
 
 - Conservar la relación física y su clave. Revisar qué referencias pueden expresarse con claves completas; no asumir que una fecha aislada identifica una asignación.
 - Analizar y documentar el significado y alimentación de sus filas antes de crear operaciones o datos. Probar las restricciones efectivamente acordadas; no afirmar pérdida nula de datos reales solo porque la tabla exista.
@@ -171,17 +171,17 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 
 ### E. Reportes y datos históricos
 
-**M6-23 — Reportes de horarios y bloques** · RF35–RF37, RF39, RI32–RI34, RI36; depende de M6-09, M6-14 y M6-28.
+**M6-23 — Reportes de horarios y bloques** · RF35–RF37, RF39, RI32–RI34, RI36; depende de M6-09, M6-14 y M6-28. **Implementado:** contrato y fórmula de equilibrio acordada en [Reportes de horarios y bloques](../api/endpoints/reportes-horarios-bloques.md).
 
 - Listar horarios generados por programa con creador, fecha y parámetros; bloques más impartidos en horarios finales por complejidad y asignatura; y horarios validados por coordinador con fecha y observaciones.
 - Comparar horarios de varios programas por asignatura y complejidad y sus criterios de equilibrio. Contar las imparticiones de los bloques y aplicar los permisos antes de agregar o comparar. Probar cada consulta con datos conocidos.
 
-**M6-29 — Reportes de asistencia y desempeño** · RF38, RF40–RF42, RI35, RI37–RI39; depende de M6-17, M6-20 y M6-28.
+**M6-29 — Reportes de asistencia y desempeño** · RF38, RF40–RF42, RI35, RI37–RI39; depende de M6-17, M6-20 y M6-28. **Implementado:** contrato y decisiones en [Reportes de asistencia y desempeño](../api/endpoints/reportes-asistencia-desempeno.md).
 
 - Implementar desempeño por horario y complejidad, correlación entre complejidad y asistencia por programa, los diez bloques con mayor inasistencia y la comparación de solicitantes con sus grupos en los mismos programas y períodos.
 - Documentar tasas, denominadores, tratamiento de tardanzas y ausencias justificadas, registros faltantes y correlaciones sin datos suficientes. Respetar RI27 y los permisos antes de agregar; probar cada informe con datos conocidos.
 
-**M6-24 — Tablas, gráficos y exportación PDF** · RF43–RF45, RI40; depende de M6-04 y los contratos de M6-23 y M6-29.
+**M6-24 — Tablas, gráficos y exportación PDF** · RF43–RF45, RI40; depende de M6-04 y los contratos de M6-23 y M6-29. **Backend implementado** para los reportes de M6-23 (ordenación, gráficos y PDF), los listados que cada perfil puede consultar y la vista personal; contrato en [Tablas, gráficos y exportación a PDF](../api/endpoints/reportes-tablas-graficos-pdf.md). Pendiente: la interfaz y los reportes de asistencia de M6-29.
 
 - Presentar reportes en tablas y gráficos; permitir ordenar cada columna y explicar el alcance de la ordenación si hay paginación.
 - Exportar únicamente información consultable por el usuario: vistas personales del estudiante, información académica autorizada de coordinador y jefe, e información administrativa permitida del administrador. Probar cada perfil, filtros y accesos directos.

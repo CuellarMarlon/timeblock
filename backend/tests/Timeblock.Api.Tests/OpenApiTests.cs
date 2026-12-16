@@ -23,6 +23,18 @@ public sealed class OpenApiTests(TimeblockApiFactory factory)
         Assert.Contains("/api/programas", documento);
         Assert.Contains("/api/programas/{programaId}/asignaturas/{asignaturaId}", documento);
         Assert.Contains("/api/asignaturas", documento);
+        Assert.Contains("/api/reportes/horarios-generados", documento);
+        Assert.Contains("/api/reportes/bloques-mas-impartidos", documento);
+        Assert.Contains("/api/reportes/horarios-validados", documento);
+        Assert.Contains("/api/reportes/comparacion-programas", documento);
+        Assert.Contains("/api/reportes/asistencia-desempeno", documento);
+        Assert.Contains("/api/reportes/horarios-generados/graficos", documento);
+        Assert.Contains("/api/reportes/bloques-mas-impartidos/graficos", documento);
+        Assert.Contains("/api/reportes/horarios-validados/graficos", documento);
+        Assert.Contains("/api/reportes/comparacion-programas/graficos", documento);
+        Assert.Contains("/api/exportaciones/reportes/{reporte}", documento);
+        Assert.Contains("/api/exportaciones/listados/{recurso}", documento);
+        Assert.Contains("/api/exportaciones/mis-datos", documento);
     }
 
     [Fact]
