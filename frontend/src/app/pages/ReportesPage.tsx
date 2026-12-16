@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import {
   listarReporte,
+  obtenerGraficosReporte,
   TIPOS_REPORTE,
   type FiltrosReporte,
   type TipoReporte,
   type OrdenReporte,
+  type GraficoReporte,
 } from "../../api/reportes";
 import type { FilaReporte } from "../../api/reportes";
 import { useApiQuery } from "../../api/useApiQuery";
@@ -62,6 +64,11 @@ export function ReportesPage() {
     [reporte, filtros, orden, page],
   );
   const resultado = useApiQuery(load);
+  const loadGraficos = useCallback(
+    (signal: AbortSignal) => obtenerGraficosReporte(reporte, filtros, signal),
+    [reporte, filtros],
+  );
+  const resultadoGraficos = useApiQuery(loadGraficos);
   const descripcion = useMemo(
     () => REPORTES.find((item) => item.id === reporte)?.descripcion ?? "",
     [reporte],
@@ -232,6 +239,30 @@ export function ReportesPage() {
         </div>
       </form>
 
+      <section className="reportes-graficos" aria-labelledby="reportes-graficos-titulo">
+        <div className="reportes-resultados-heading">
+          <div>
+            <p className="reportes-eyebrow">VISUALIZACIÓN</p>
+            <h2 id="reportes-graficos-titulo">Indicadores gráficos</h2>
+            <p>Los gráficos representan el conjunto completo de datos filtrados, no solo la página actual.</p>
+          </div>
+        </div>
+        {resultadoGraficos.status === "loading" && <p className="reportes-graficos-estado">Calculando gráficos…</p>}
+        {resultadoGraficos.status === "error" && (
+          <div className="reportes-graficos-error" role="alert">
+            <p>No fue posible cargar los gráficos.</p>
+            <button className="btn btn-secondary" type="button" onClick={resultadoGraficos.reload}>Reintentar gráficos</button>
+          </div>
+        )}
+        {resultadoGraficos.status === "success" && (
+          resultadoGraficos.data.graficos.length > 0 ? (
+            <div className="reportes-graficos-grid">
+              {resultadoGraficos.data.graficos.map((grafico) => <GraficoCard key={grafico.id} grafico={grafico} />)}
+            </div>
+          ) : <p className="reportes-graficos-estado">No hay indicadores gráficos para este reporte.</p>
+        )}
+      </section>
+
       <div className="reportes-resultados-heading">
         <div>
           <h2>Resultados</h2>
@@ -323,4 +354,79 @@ function formatearValor(valor: unknown): string {
           .map(formatearValor)
           .join(" · ");
   return String(valor);
+}
+
+
+function GraficoCard({ grafico }: { grafico: GraficoReporte }) {
+  const puntos = grafico.series.flatMap((serie) => serie.puntos);
+  const valores = puntos.map((punto) => punto.valor).filter((valor): valor is number => valor !== null);
+  const maximo = Math.max(1, ...valores);
+  const minimo = Math.min(0, ...valores);
+  const rango = Math.max(1, maximo - minimo);
+
+  return (
+    <article className="card reportes-grafico-card">
+      <header>
+        <div>
+          <h3>{grafico.titulo}</h3>
+          <p>{grafico.ejeY} · {grafico.series.length} {grafico.series.length === 1 ? "serie" : "series"}</p>
+        </div>
+        <span className="reportes-grafico-tipo">{etiquetaTipoGrafico(grafico.tipo)}</span>
+      </header>
+      {valores.length === 0 ? (
+        <p className="reportes-graficos-estado">Sin datos para representar.</p>
+      ) : grafico.tipo === "lineas" ? (
+        <GraficoLineas grafico={grafico} minimo={minimo} rango={rango} />
+      ) : (
+        <div className={grafico.tipo === "barrasHorizontales" ? "reportes-barras reportes-barras--horizontales" : "reportes-barras"}>
+          {grafico.series.map((serie) => (
+            <div className="reportes-serie" key={serie.nombre}>
+              {grafico.series.length > 1 && <h4>{serie.nombre}</h4>}
+              {serie.puntos.map((punto) => (
+                <div className="reportes-barra-fila" key={punto.clave}>
+                  <span className="reportes-barra-etiqueta" title={punto.etiqueta}>{punto.etiqueta}</span>
+                  <div className="reportes-barra-track" role="img" aria-label={`${punto.etiqueta}: ${punto.valor === null ? "sin datos" : punto.valor}`}>
+                    <span className="reportes-barra-valor" style={{ width: `${punto.valor === null ? 0 : Math.max(0, (punto.valor / maximo) * 100)}%` }} />
+                  </div>
+                  <strong>{punto.valor === null ? "Sin datos" : formatearNumero(punto.valor)}</strong>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {grafico.tipo === "lineas" && <div className="reportes-grafico-leyenda">{grafico.series.map((serie) => <span key={serie.nombre}>{serie.nombre}</span>)}</div>}
+    </article>
+  );
+}
+
+function GraficoLineas({ grafico, minimo, rango }: { grafico: GraficoReporte; minimo: number; rango: number }) {
+  const etiquetas = grafico.series[0]?.puntos ?? [];
+  const x = (indice: number) => etiquetas.length <= 1 ? 50 : 24 + (indice / (etiquetas.length - 1)) * 452;
+  const y = (valor: number) => 166 - ((valor - minimo) / rango) * 142;
+  return (
+    <div className="reportes-lineas-contenedor">
+      <svg viewBox="0 0 500 190" role="img" aria-label={grafico.titulo}>
+        <line x1="24" y1="166" x2="476" y2="166" className="reportes-eje" />
+        {grafico.series.map((serie, indice) => {
+          const coords = serie.puntos.map((punto, i) => punto.valor === null ? null : `${x(i)},${y(punto.valor)}`).filter(Boolean).join(" ");
+          return <g key={serie.nombre}>
+            <polyline points={coords} className={`reportes-linea reportes-linea--${indice % 4}`} />
+            {serie.puntos.map((punto, i) => punto.valor === null ? null : <circle key={punto.clave} cx={x(i)} cy={y(punto.valor)} r="3.5" className={`reportes-punto reportes-punto--${indice % 4}`} />)}
+          </g>;
+        })}
+      </svg>
+      <div className="reportes-lineas-etiquetas">{etiquetas.map((punto) => <span key={punto.clave} title={punto.etiqueta}>{punto.etiqueta}</span>)}</div>
+    </div>
+  );
+}
+
+function etiquetaTipoGrafico(tipo: GraficoReporte["tipo"]): string {
+  if (tipo === "barrasHorizontales") return "Barras horizontales";
+  if (tipo === "lineas") return "Líneas";
+  return "Barras";
+}
+
+function formatearNumero(valor: number): string {
+  return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 }).format(valor);
 }

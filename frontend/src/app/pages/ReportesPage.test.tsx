@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { listarReporte } from "../../api/reportes";
+import { listarReporte, obtenerGraficosReporte } from "../../api/reportes";
 import { ReportesPage } from "./ReportesPage";
 
-const mocks = vi.hoisted(() => ({ listar: vi.fn(), sesion: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listar: vi.fn(), graficos: vi.fn(), sesion: vi.fn() }));
 vi.mock("../../api/reportes", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/reportes")>();
-  return { ...actual, listarReporte: mocks.listar };
+  return { ...actual, listarReporte: mocks.listar, obtenerGraficosReporte: mocks.graficos };
 });
 vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
 
@@ -22,6 +22,16 @@ function renderPage() {
     page: 1,
     pageSize: 20,
     totalItems: 1,
+  });
+  mocks.graficos.mockResolvedValue({
+    graficos: [{
+      id: "horariosPorEstado",
+      titulo: "Horarios por estado",
+      tipo: "barras",
+      ejeX: "Estado",
+      ejeY: "Cantidad",
+      series: [{ nombre: "Horarios", puntos: [{ clave: "validado", etiqueta: "Validados", valor: 4 }, { clave: "pendiente", etiqueta: "Pendientes", valor: null }] }],
+    }],
   });
   return render(
     <MemoryRouter>
@@ -101,6 +111,32 @@ describe("ordenación de reportes", () => {
       expect(listarReporte).toHaveBeenLastCalledWith(
         "horarios-generados",
         expect.objectContaining({ ordenarPor: "estado", direccion: "desc", page: 1 }),
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+});
+
+
+describe("gráficos de reportes", () => {
+  it("presenta los indicadores y diferencia los valores sin datos", async () => {
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Horarios por estado" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Pendientes: sin datos")).toBeInTheDocument();
+    expect(obtenerGraficosReporte).toHaveBeenCalledWith("horarios-generados", {}, expect.any(AbortSignal));
+  });
+
+  it("consulta nuevamente los gráficos cuando cambian los filtros", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("heading", { name: "Horarios por estado" });
+    await user.clear(screen.getByLabelText("Programa / ID de programa"));
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-3");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    await waitFor(() =>
+      expect(obtenerGraficosReporte).toHaveBeenLastCalledWith(
+        "horarios-generados",
+        expect.objectContaining({ programaId: "p-3" }),
         expect.any(AbortSignal),
       ),
     );
