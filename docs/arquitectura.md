@@ -90,9 +90,10 @@ incorporen sus primeros archivos.
 
 ## Datos y evolución
 
-PostgreSQL será la fuente operacional del sistema. ClickHouse estará separado
-para atender consultas analíticas sobre el histórico. El modelo histórico y el
-mecanismo para alimentar ClickHouse se definirán durante la implementación.
+PostgreSQL es la fuente operacional del sistema. ClickHouse está separado para
+el histórico analítico. El modelo agregado de asistencia y ocupación está
+definido en [Modelo analítico en ClickHouse](analitica/modelo-almacen-clickhouse.md);
+la sincronización periódica desde PostgreSQL sigue pendiente en M6-30.
 
 Los acuerdos de identidad, cuentas y permisos previstos para M6 se recogen en
 [Identidad y permisos para M6](reglas/identidad-y-permisos-m6.md).

@@ -112,6 +112,12 @@ PostgreSQL queda disponible en `localhost:5432`. ClickHouse expone HTTP en
 `localhost:8123` y su protocolo nativo en `localhost:9000`. Los datos se
 conservan en volúmenes administrados por Docker.
 
+El modelo analítico de asistencia y ocupación se crea automáticamente al
+inicializar un volumen ClickHouse nuevo. Para aplicarlo a un volumen existente,
+ejecuta `bash scripts/clickhouse/apply-model.sh`; la granularidad, claves y
+prueba con datos conocidos están en
+[`docs/analitica/modelo-almacen-clickhouse.md`](docs/analitica/modelo-almacen-clickhouse.md).
+
 Para detener los servicios sin borrar los datos:
 
 ```bash

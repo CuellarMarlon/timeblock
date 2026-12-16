@@ -186,7 +186,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Presentar reportes en tablas y gráficos; permitir ordenar cada columna y explicar el alcance de la ordenación si hay paginación.
 - Exportar únicamente información consultable por el usuario: vistas personales del estudiante, información académica autorizada de coordinador y jefe, e información administrativa permitida del administrador. Probar cada perfil, filtros y accesos directos.
 
-**M6-25 — Modelo del almacén analítico** · RI41, RNF02, §7.4; depende de los contratos de datos de M6-07 y M6-17.
+**M6-25 — Modelo del almacén analítico** · RI41, RNF02, §7.4; depende de los contratos de datos de M6-07 y M6-17. **Implementado:** grano, claves de origen, esquema y pruebas en [Modelo analítico en ClickHouse](../analitica/modelo-almacen-clickhouse.md). La alimentación periódica queda en M6-30.
 
 - Diseñar e implementar almacenamiento independiente en ClickHouse para ocupación de aulas y asistencia histórica por bloque, franja, edificio y período.
 - Documentar las claves de origen y el nivel de detalle de los datos; probar consultas agregadas sobre ejemplos conocidos y mantener desacoplado el modelo operacional.
