@@ -44,11 +44,11 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RF32 | Resolver solicitudes | Pendiente de verificar: estados y resolutor. |
 | RF33 | Cambio de asignaciones | Pendiente de verificar: atomicidad y conflictos. |
 | RF34 | Consultar solicitudes propias | Pendiente de verificar: estado y resultado. |
-| RF35 | Horarios generados | Parcial: verificar filtros e integración real. |
-| RF36 | Bloques más impartidos | Parcial: respuesta de lista e integración. |
-| RF37 | Horarios validados | Parcial: filtro de coordinador e integración. |
+| RF35 | Horarios generados | Implementado en la interfaz y API con filtro de programa obligatorio, filtros y ordenación. Falta el recorrido integral M6. |
+| RF36 | Bloques más impartidos | Implementado; se adapta la respuesta de lista y se requieren filtros del reporte. Falta el recorrido integral M6. |
+| RF37 | Horarios validados | Implementado con coordinador obligatorio, filtros de fecha/programa y ordenación. Falta el recorrido integral M6. |
 | RF38 | Desempeño por horario | Parcial: API existente, falta integrar interfaz. |
-| RF39 | Comparación de programas | Parcial: selección múltiple y respuesta de lista. |
+| RF39 | Comparación de programas | Implementado con lista de programas repetida, validación de dos IDs distintos y respuesta de lista adaptada. Falta el recorrido integral M6. |
 | RF40 | Correlación | Parcial: API existente, falta integrar interfaz. |
 | RF41 | Mayor inasistencia | Parcial: API existente, falta integrar interfaz. |
 | RF42 | Solicitantes y grupos | Parcial: interfaz y acuerdo sobre grupo histórico. |

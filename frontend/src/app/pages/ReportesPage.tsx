@@ -82,6 +82,10 @@ const COLUMNAS: Record<TipoReporte, string[]> = {
   ],
 };
 const COLUMNAS_SIN_ORDEN = new Set(["porAsignatura", "porComplejidad"]);
+const REPORTES_SIN_PAGINACION = new Set<TipoReporte>([
+  "bloques-mas-impartidos",
+  "comparacion-programas",
+]);
 
 export function ReportesPage() {
   const sesion = useSesionActual();
@@ -130,15 +134,16 @@ export function ReportesPage() {
 
   function aplicarFiltros(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const ids =
+    const idsEntrada =
       reporte === "comparacion-programas"
         ? borrador.programaIds
             .split(",")
             .map((id) => id.trim())
             .filter(Boolean)
         : [];
-    if (reporte === "comparacion-programas" && ids.length === 0) {
-      setErrorFiltros("Indica al menos un programa.");
+    const ids = [...new Set(idsEntrada)];
+    if (reporte === "comparacion-programas" && ids.length < 2) {
+      setErrorFiltros("Indica al menos dos programas distintos.");
       return;
     }
     setErrorFiltros("");
@@ -304,6 +309,7 @@ export function ReportesPage() {
                 required
                 value={borrador.programaIds}
                 onChange={(e) => setBorrador((v) => ({ ...v, programaIds: e.target.value }))}
+                placeholder="ID-1, ID-2"
               />
             </label>
           )}
@@ -350,11 +356,20 @@ export function ReportesPage() {
           {reporte === "horarios-generados" && (
             <label>
               Estado
-              <input
+              <select
                 value={borrador.estado}
                 onChange={(e) => setBorrador((v) => ({ ...v, estado: e.target.value }))}
-                placeholder="Cualquier estado"
-              />
+              >
+                <option value="">Cualquier estado</option>
+                <option value="generado">Generado</option>
+                <option value="pendienteValidacion">Pendiente de validación</option>
+                <option value="validado">Validado</option>
+                <option value="enRevision">En revisión</option>
+                <option value="aprobado">Aprobado</option>
+                <option value="requiereRegeneracion">Requiere regeneración</option>
+                <option value="rechazado">Rechazado</option>
+                <option value="cancelado">Cancelado</option>
+              </select>
             </label>
           )}
           {reporte === "bloques-mas-impartidos" && (
@@ -454,7 +469,10 @@ export function ReportesPage() {
             className="btn btn-primary"
             type="button"
             disabled={
-              exportando || resultado.status !== "success" || resultado.data.items.length === 0
+              exportando ||
+              REPORTES_SIN_PAGINACION.has(reporte) ||
+              resultado.status !== "success" ||
+              resultado.data.items.length === 0
             }
             onClick={() => void descargarReporte(true)}
           >
@@ -576,12 +594,22 @@ function etiquetaColumna(clave: string): string {
 function formatearValor(valor: unknown): string {
   if (valor === null || valor === undefined || valor === "") return "Sin datos";
   if (typeof valor === "boolean") return valor ? "Sí" : "No";
-  if (typeof valor === "object")
+  if (typeof valor === "object") {
+    const objeto = (item: Record<string, unknown>) =>
+      Object.entries(item)
+        .filter(([clave]) => !clave.endsWith("Id"))
+        .map(([clave, contenido]) => `${etiquetaColumna(clave)}: ${formatearValor(contenido)}`)
+        .join(" · ");
     return Array.isArray(valor)
-      ? valor.map(formatearValor).join(", ")
-      : Object.values(valor as Record<string, unknown>)
-          .map(formatearValor)
-          .join(" · ");
+      ? valor
+          .map((item) =>
+            typeof item === "object" && item !== null
+              ? objeto(item as Record<string, unknown>)
+              : formatearValor(item),
+          )
+          .join("; ")
+      : objeto(valor as Record<string, unknown>);
+  }
   return String(valor);
 }
 

@@ -113,6 +113,17 @@ describe("ReportesPage", () => {
       ),
     );
   });
+
+  it("rechaza comparaciones con un único programa sin llamar la API ni exportar página parcial", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
+    await user.type(screen.getByLabelText("IDs de programas separados por comas"), "p1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("al menos dos programas distintos");
+    expect(listarReporte).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Exportar página actual" })).toBeDisabled();
+  });
 });
 
 describe("ordenación de reportes", () => {
