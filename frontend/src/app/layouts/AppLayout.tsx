@@ -71,6 +71,11 @@ export function AppLayout() {
             )}
             {rol === "coordinador" && (
               <li>
+                <NavLink to="/solicitudes-cambio/bandeja">Solicitudes de cambio</NavLink>
+              </li>
+            )}
+            {rol === "coordinador" && (
+              <li>
                 <NavLink to="/bloques">Bloques de contenido</NavLink>
               </li>
             )}
@@ -95,9 +100,11 @@ export function AppLayout() {
               </li>
             )}
             {rol === "estudiante" && (
-              <li>
-                <NavLink to="/asistencia/mi">Mi asistencia</NavLink>
-              </li>
+              <>
+                <li><NavLink to="/asistencia/mi">Mi asistencia</NavLink></li>
+                <li><NavLink to="/solicitudes-cambio">Mis solicitudes de cambio</NavLink></li>
+                <li><NavLink to="/solicitudes-cambio/nueva">Solicitar cambio de horario</NavLink></li>
+              </>
             )}
             {rol === "jefeDepartamento" && (
               <li>

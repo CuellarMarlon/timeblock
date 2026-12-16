@@ -38,7 +38,7 @@ export async function exportarMisDatosPdf(signal?: AbortSignal): Promise<Resulta
 
 async function descargarPdf(
   ruta: string,
-  consulta: Record<string, string | number | boolean | undefined>,
+  consulta: Record<string, string | number | boolean | null | undefined>,
   signal?: AbortSignal,
 ): Promise<ResultadoDescarga> {
   const params = new URLSearchParams();

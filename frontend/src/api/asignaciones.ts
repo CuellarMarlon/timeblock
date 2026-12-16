@@ -1,7 +1,7 @@
+
 import { apiClient } from "./client";
 import type { PageParams, PagedResult } from "./types";
 
-/** Asignación de un horario a un estudiante, con su vigencia en UTC. */
 export interface Asignacion {
   estudianteId: string;
   horarioId: string;
@@ -12,7 +12,8 @@ export interface Asignacion {
   vigente: boolean;
 }
 
-/** Resultado de asignar a un estudiante concreto. */
+export type AsignacionEstudiante = Asignacion;
+
 export interface ResultadoAsignacion {
   estudianteId: string;
   asignado: boolean;
@@ -20,7 +21,6 @@ export interface ResultadoAsignacion {
   motivo: string | null;
 }
 
-/** Resultado de una asignación individual o múltiple. */
 export interface ResumenAsignacion {
   asignados: number;
   rechazados: number;
@@ -31,7 +31,6 @@ export interface FiltrosAsignaciones {
   vigentes?: boolean;
 }
 
-/** Asigna un horario aprobado a uno o varios estudiantes matriculados. */
 export function asignarHorario(
   horarioId: string,
   coordinadorId: string,
@@ -43,8 +42,10 @@ export function asignarHorario(
   });
 }
 
-/** Cierra la asignación abierta de un estudiante; las fechas las fija el servidor. */
-export function cerrarAsignacion(horarioId: string, estudianteId: string): Promise<Asignacion> {
+export function cerrarAsignacion(
+  horarioId: string,
+  estudianteId: string,
+): Promise<Asignacion> {
   return apiClient.post<Asignacion>(
     `/api/horarios/${horarioId}/asignaciones/${estudianteId}/cierre`,
   );
@@ -72,4 +73,18 @@ export function listarAsignacionesDeEstudiante(
     query: { ...filtros, ...paginacion },
     signal,
   });
+}
+
+export function listarAsignacionesEstudiante(
+  estudianteId: string,
+  vigentes: boolean,
+  paginacion: PageParams = { page: 1, pageSize: 100 },
+  signal?: AbortSignal,
+): Promise<PagedResult<AsignacionEstudiante>> {
+  return listarAsignacionesDeEstudiante(
+    estudianteId,
+    { vigentes },
+    paginacion,
+    signal,
+  );
 }
