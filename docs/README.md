@@ -11,6 +11,7 @@
 - [Revisión del jefe y regeneración vinculada](api/endpoints/revisiones.md): revisión, sustituto vinculado, integridad y puntos abiertos de #95.
 - [Reportes de horarios y bloques](api/endpoints/reportes-horarios-bloques.md): horarios generados, bloques más impartidos, validaciones y comparación de programas de #104.
 - [Reportes de asistencia y desempeño](api/endpoints/reportes-asistencia-desempeno.md): desempeño por complejidad, correlación, bloques con mayor inasistencia y comparación de solicitantes (#110).
+- [Modelo analítico en ClickHouse](analitica/modelo-almacen-clickhouse.md): granularidad, claves fuente, agregados e instalación del esquema (#106).
 - [Tablas, gráficos y exportación a PDF](api/endpoints/reportes-tablas-graficos-pdf.md): ordenación de columnas, datos para gráficos y exportación a PDF de reportes, listados y vista personal de #105.
 - [Generador semestral: diseño y rendimiento](rendimiento/generacion-semestral.md): garantías, límites y mediciones de #90.
 - [Identidad y permisos para M6](reglas/identidad-y-permisos-m6.md): cuentas, perfiles y alcance de acceso acordados en #67.
