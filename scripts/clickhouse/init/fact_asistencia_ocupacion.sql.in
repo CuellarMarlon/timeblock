@@ -38,3 +38,6 @@ CREATE TABLE IF NOT EXISTS fact_asistencia_ocupacion
 ENGINE = ReplacingMergeTree(version_snapshot)
 PARTITION BY toYYYYMM(fecha)
 ORDER BY (id_programa, periodo_inicio, periodo_fin, fecha, id_bloque, id_horario);
+
+CREATE TABLE IF NOT EXISTS fact_asistencia_ocupacion_staging
+AS fact_asistencia_ocupacion;

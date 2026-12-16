@@ -1,10 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using Timeblock.Application.Analitica;
 using Timeblock.Application.Common.Pagination;
 using Timeblock.Application.Personas;
 using Timeblock.Application.Reportes;
 using Timeblock.Domain.Bloques;
+using Timeblock.Domain.Asignaciones;
+using Timeblock.Domain.Asistencias;
 using Timeblock.Domain.Catalogo;
 using Timeblock.Domain.Horarios;
+using Timeblock.Domain.Matriculas;
 using Timeblock.Domain.Personas;
 using Timeblock.Infrastructure.Persistence;
 
@@ -890,6 +894,110 @@ public sealed class ReportesRepositoryIntegrationTests
         finally
         {
             await LimpiarAsync(escenario, limpieza);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task FuenteAnalitica_AgrupaAsistenciaPorImparticionYSeparaSinRegistro()
+    {
+        await using var db = new TimeblockDbContext(Opciones());
+        await db.Database.MigrateAsync();
+        var limpieza = new Limpieza();
+        Escenario escenario = await CrearEscenarioAsync(db);
+        Guid aulaId = Guid.NewGuid();
+        Guid estudiantePresente = Guid.Empty, estudianteSinRegistro = Guid.Empty;
+        DateOnly fecha = new(2031, 3, 20);
+        Guid horarioId = Guid.Empty;
+        try
+        {
+            horarioId = await SembrarHorarioAsync(db, escenario, escenario.ProgramaA,
+                Parametros(1, 1m, 0m, 0m, NivelComplejidad.Medio),
+                [.. Veces(escenario.TeoriaA, fecha.Day)], Creacion, aprobado: false, limpieza);
+
+            db.Aulas.Add(new AulaRecord { IdAula = aulaId, Edificio = "Edificio analitica", Capacidad = 30 });
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "BLOQUE_EN_HORARIO"
+                SET "horaInicio" = {new TimeOnly(8, 0)},
+                    "horaFin" = {new TimeOnly(9, 30)},
+                    "periodoImp" = {Periodo.ToString()},
+                    "idAula" = {aulaId}
+                WHERE "idHorario" = {horarioId}
+                  AND "idBloque" = {escenario.TeoriaA.Id}
+                  AND "fecha" = {fecha}
+                """);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE \"HORARIO\" SET \"estadoHorario\" = 'EN_REVISION' WHERE \"idHorario\" = {horarioId}");
+            db.ChangeTracker.Clear();
+            await new RevisionRepository(db).RegistrarAsync(
+                Revision.Crear(Guid.NewGuid(), horarioId, escenario.Jefe, Creacion.AddHours(1),
+                    DecisionRevision.Aprobado, "Aprobado para prueba analitica", null),
+                CancellationToken.None);
+
+            var personas = new PersonasService(new PersonaRepository(db));
+            estudiantePresente = (await personas.CrearAsync(new CrearPersonaCommand(
+                "Estudiante presente analitica",
+                new PerfilEstudianteCrearCommand(20, "ANL-A", escenario.Coordinador)), CancellationToken.None)).Id;
+            estudianteSinRegistro = (await personas.CrearAsync(new CrearPersonaCommand(
+                "Estudiante sin registro analitica",
+                new PerfilEstudianteCrearCommand(21, "ANL-A", escenario.Coordinador)), CancellationToken.None)).Id;
+            db.Matriculas.AddRange(
+                new Matricula(estudiantePresente, escenario.ProgramaA),
+                new Matricula(estudianteSinRegistro, escenario.ProgramaA));
+            await db.SaveChangesAsync();
+
+            DateTimeOffset inicioAsignacion = new(fecha.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            db.Asignaciones.AddRange(
+                AsignacionHorario.Crear(estudiantePresente, horarioId, inicioAsignacion),
+                AsignacionHorario.Crear(estudianteSinRegistro, horarioId, inicioAsignacion));
+            await db.SaveChangesAsync();
+            db.Asistencias.Add(Asistencia.Crear(estudiantePresente, horarioId, escenario.TeoriaA.Id,
+                fecha, EstadoAsistencia.Presente, Creacion));
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+
+            var fuente = new FuenteAnaliticaRepository(db);
+            var filas = new List<RegistroAsistenciaOcupacion>();
+            await foreach (RegistroAsistenciaOcupacion fila in fuente.LeerImparticionesAsync(CancellationToken.None))
+            {
+                if (fila.IdHorario == horarioId) filas.Add(fila);
+            }
+            RegistroAsistenciaOcupacion registro = Assert.Single(filas);
+
+            Assert.Equal(escenario.ProgramaA, registro.IdPrograma);
+            Assert.Equal(horarioId, registro.IdHorario);
+            Assert.Equal(escenario.TeoriaA.Id, registro.IdBloque);
+            Assert.Equal(aulaId, registro.IdAula);
+            Assert.Equal("Edificio analitica", registro.Edificio);
+            Assert.Equal(fecha, registro.Fecha);
+            Assert.Equal(Periodo.Inicio, registro.PeriodoInicio);
+            Assert.Equal(Periodo.Fin, registro.PeriodoFin);
+            Assert.Equal(480, registro.HoraInicioMinuto);
+            Assert.Equal(570, registro.HoraFinMinuto);
+            Assert.Equal(2, registro.EstudiantesAsignados);
+            Assert.Equal(1, registro.Presentes);
+            Assert.Equal(0, registro.Ausentes);
+            Assert.Equal(1, registro.SinRegistro);
+            Assert.Equal(0, registro.Tardanzas);
+            Assert.Equal(0, registro.AusenciasJustificadas);
+        }
+        finally
+        {
+            if (horarioId != Guid.Empty)
+            {
+                await db.Asistencias.Where(a => a.HorarioId == horarioId).ExecuteDeleteAsync();
+                await db.Asignaciones.Where(a => a.HorarioId == horarioId).ExecuteDeleteAsync();
+            }
+            Guid[] estudiantes = new[] { estudiantePresente, estudianteSinRegistro }
+                .Where(id => id != Guid.Empty).ToArray();
+            if (estudiantes.Length > 0)
+            {
+                await db.Matriculas.Where(m => estudiantes.Contains(m.EstudianteId)).ExecuteDeleteAsync();
+                await db.Estudiantes.Where(e => estudiantes.Contains(e.IdEstudiante)).ExecuteDeleteAsync();
+                await db.Personas.Where(p => estudiantes.Contains(p.IdPersona)).ExecuteDeleteAsync();
+            }
+            await LimpiarAsync(escenario, limpieza);
+            await db.Aulas.Where(a => a.IdAula == aulaId).ExecuteDeleteAsync();
         }
     }
 }
