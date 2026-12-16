@@ -15,8 +15,8 @@ namespace Timeblock.Infrastructure.Tests;
 
 /// <summary>
 /// SOLICITUD_CAMBIO en PostgreSQL: RII06, una sola solicitud activa por
-/// horario original, condiciones del apoyo y ciclo de estados, también ante
-/// transacciones simultáneas. Los datos se confirman para que las dos
+/// horario original, condiciones del apoyo, ciclo de estados, resolutor y
+/// RII07, también ante transacciones simultáneas. Los datos se confirman para que las dos
 /// conexiones los vean, así que llevan nombres únicos, se borran al terminar y
 /// no corren en paralelo con el resto.
 /// </summary>
@@ -62,8 +62,8 @@ public sealed class SolicitudesCambioIntegrationTests
 
             await using var lectura = new TimeblockDbContext(Opciones());
             SolicitudesCambioService consultas = Servicio(lectura, DateTimeOffset.UtcNow);
-            SolicitudCambioDetalle leida =
-                await consultas.ObtenerAsync(creada.Solicitud.Id, e.Estudiante, CancellationToken.None);
+            SolicitudCambioDetalle leida = await Gestion(lectura, DateTimeOffset.UtcNow).ObtenerAsync(
+                creada.Solicitud.Id, e.Estudiante, comoEstudiante: true, comoCoordinador: false, CancellationToken.None);
             Assert.Equal(creada.Solicitud.FechaSolicitud, leida.Solicitud.FechaSolicitud);
             Assert.Equal(e.Apoyo, leida.Solicitud.CoordinadorApoyoId);
 
@@ -228,9 +228,10 @@ public sealed class SolicitudesCambioIntegrationTests
             PostgresException sinResolutor = await Assert.ThrowsAsync<PostgresException>(() => EjecutarAsync(conexion,
                 $"""UPDATE "SOLICITUD_CAMBIO" SET "estadoSolicitud" = 'RECHAZADA', "fechaResolucion" = now(), "resultado" = 'No' {donde}"""));
             Assert.Equal("CK_SOLICITUD_CAMBIO_Resuelta", sinResolutor.ConstraintName);
+            // Sin horario nuevo, el trigger de resolución la rechaza antes que la restricción.
             PostgresException sinHorarioNuevo = await Assert.ThrowsAsync<PostgresException>(() => EjecutarAsync(conexion,
                 $"""UPDATE "SOLICITUD_CAMBIO" SET "estadoSolicitud" = 'APROBADA', "fechaResolucion" = now(), "resultado" = 'Sí', "idCoordinadorResolutor" = '{e.Asignado}' {donde}"""));
-            Assert.Equal("CK_SOLICITUD_CAMBIO_HorarioNuevo", sinHorarioNuevo.ConstraintName);
+            Assert.StartsWith("RII07: ", sinHorarioNuevo.MessageText, StringComparison.Ordinal);
 
             await EjecutarAsync(conexion,
                 $"""UPDATE "SOLICITUD_CAMBIO" SET "estadoSolicitud" = 'CANCELADA', "fechaResolucion" = now() {donde}""");
@@ -348,9 +349,242 @@ public sealed class SolicitudesCambioIntegrationTests
         }
     }
 
+    // ---------------------------------------------------------------- Gestión y resolución (M6-20)
+
+    [PostgreSqlFact]
+    public async Task GestionarYAprobar_CierraLaAnteriorYCreaLaNuevaEnElMismoInstante()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        try
+        {
+            await using var db = new TimeblockDbContext(Opciones());
+            SolicitudCambioDetalle creada = await Servicio(db, DateTimeOffset.UtcNow).CrearAsync(
+                new CrearSolicitudCambioCommand(e.Estudiante, e.Horario, "Choque con el trabajo", e.Apoyo),
+                CancellationToken.None);
+            Guid id = creada.Solicitud.Id;
+
+            await using var bandejas = new TimeblockDbContext(Opciones());
+            GestionSolicitudesCambioService consultas = Gestion(bandejas, DateTimeOffset.UtcNow);
+            foreach (Guid coordinador in new[] { e.Asignado, e.Apoyo })
+            {
+                PagedResult<SolicitudCambioDetalle> bandeja = await consultas.ListarBandejaAsync(
+                    coordinador, null, null, 1, 10, CancellationToken.None);
+                SolicitudCambioDetalle fila = Assert.Single(bandeja.Items);
+                Assert.Equal(id, fila.Solicitud.Id);
+                Assert.Equal($"Estudiante {e.Estudiante:N}", fila.NombreEstudiante);
+            }
+
+            Assert.Empty((await consultas.ListarBandejaAsync(e.Ajeno, null, null, 1, 10, CancellationToken.None)).Items);
+            DomainExceptionAssert(await Assert.ThrowsAsync<Domain.Common.DomainException>(() => consultas.ObtenerAsync(
+                id, e.Ajeno, comoEstudiante: false, comoCoordinador: true, CancellationToken.None)));
+
+            await using var revision = new TimeblockDbContext(Opciones());
+            SolicitudCambioDetalle enRevision = await Gestion(revision, DateTimeOffset.UtcNow)
+                .PonerEnRevisionAsync(id, e.Apoyo, CancellationToken.None);
+            Assert.Equal(EstadoSolicitud.EnRevision, enRevision.Solicitud.Estado);
+
+            DateTimeOffset instante = DateTimeOffset.UtcNow;
+            await using var aprobacion = new TimeblockDbContext(Opciones());
+            SolicitudCambioDetalle aprobada = await Gestion(aprobacion, instante).AprobarAsync(
+                id, new AprobarSolicitudCommand(e.Asignado, e.OtroHorario, "Pasa al grupo de la tarde"),
+                CancellationToken.None);
+            Assert.Equal(EstadoSolicitud.Aprobada, aprobada.Solicitud.Estado);
+
+            await using var lectura = new TimeblockDbContext(Opciones());
+            SolicitudCambio guardada = await lectura.SolicitudesCambio.SingleAsync(s => s.Id == id);
+            Assert.Equal(EstadoSolicitud.Aprobada, guardada.Estado);
+            Assert.Equal(e.Asignado, guardada.CoordinadorResolutorId);
+            Assert.Equal(e.OtroHorario, guardada.HorarioNuevoId);
+            Assert.Equal("Pasa al grupo de la tarde", guardada.Resultado);
+            DateTimeOffset resolucion = guardada.FechaResolucion!.Value;
+
+            List<AsignacionHorario> asignaciones = await lectura.Asignaciones
+                .Where(a => a.EstudianteId == e.Estudiante).ToListAsync();
+            Assert.Equal(2, asignaciones.Count);
+            Assert.Equal(resolucion, asignaciones.Single(a => a.HorarioId == e.Horario).FechaFinAsignacion);
+            AsignacionHorario nueva = asignaciones.Single(a => a.HorarioId == e.OtroHorario);
+            Assert.Equal(resolucion, nueva.FechaAsignacion);
+            Assert.True(nueva.EstaAbierta);
+
+            // Concluida, ya no se cancela ni se puede volver a aprobar.
+            await using var despues = new TimeblockDbContext(Opciones());
+            await Assert.ThrowsAsync<ResourceConflictException>(() => Gestion(despues, DateTimeOffset.UtcNow)
+                .CancelarAsync(id, new CancelarSolicitudCommand(e.Estudiante, true, false, null), CancellationToken.None));
+        }
+        finally
+        {
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task Aprobar_SiFallaLaNuevaAsignacion_NoCambiaNada()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        try
+        {
+            await using var db = new TimeblockDbContext(Opciones());
+            Guid id = (await Servicio(db, DateTimeOffset.UtcNow).CrearAsync(
+                new CrearSolicitudCambioCommand(e.Estudiante, e.Horario, "m", null), CancellationToken.None))
+                .Solicitud.Id;
+
+            // Una asignación futura al horario nuevo, colada sin el trigger,
+            // hace que falle la creación de la nueva después de cerrar la
+            // anterior: es el fallo a mitad de la aprobación.
+            await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "HORARIO_ESTUDIANTE" DISABLE TRIGGER "TR_HORARIO_ESTUDIANTE_Asignacion" """);
+            try
+            {
+                await db.Database.ExecuteSqlAsync($"""
+                    INSERT INTO "HORARIO_ESTUDIANTE" ("idEstudiante", "idHorario", "fechaAsignacion", "fechaFinAsignacion")
+                    VALUES ({e.Estudiante}, {e.OtroHorario}, now() + interval '1 day', now() + interval '2 days')
+                    """);
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "HORARIO_ESTUDIANTE" ENABLE TRIGGER "TR_HORARIO_ESTUDIANTE_Asignacion" """);
+            }
+
+            await using var aprobacion = new TimeblockDbContext(Opciones());
+            var error = await Assert.ThrowsAsync<ResourceConflictException>(() =>
+                Gestion(aprobacion, DateTimeOffset.UtcNow).AprobarAsync(
+                    id, new AprobarSolicitudCommand(e.Asignado, e.OtroHorario, null), CancellationToken.None));
+            Assert.Equal("El estudiante ya tiene asignado este horario.", error.Message);
+
+            await using var lectura = new TimeblockDbContext(Opciones());
+            Assert.Equal(EstadoSolicitud.Pendiente, (await lectura.SolicitudesCambio.SingleAsync(s => s.Id == id)).Estado);
+            Assert.True((await lectura.Asignaciones.SingleAsync(a =>
+                a.EstudianteId == e.Estudiante && a.HorarioId == e.Horario)).EstaAbierta);
+            Assert.Equal(1, await lectura.Asignaciones.CountAsync(a =>
+                a.EstudianteId == e.Estudiante && a.HorarioId == e.OtroHorario));
+        }
+        finally
+        {
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelacionYAprobacionSimultaneas_SoloSeAplicaLaPrimera(bool cancelarPrimero)
+    {
+        Escenario e = await CrearEscenarioAsync();
+        try
+        {
+            await using var db = new TimeblockDbContext(Opciones());
+            Guid id = (await Servicio(db, DateTimeOffset.UtcNow).CrearAsync(
+                new CrearSolicitudCambioCommand(e.Estudiante, e.Horario, "m", null), CancellationToken.None))
+                .Solicitud.Id;
+
+            await using var primera = new TimeblockDbContext(Opciones());
+            await using var segunda = new TimeblockDbContext(Opciones());
+            await using IDbContextTransaction transaccion = await primera.Database.BeginTransactionAsync();
+            var cancelar = new CancelarSolicitudCommand(e.Estudiante, true, false, "Ya no lo necesito");
+            var aprobar = new AprobarSolicitudCommand(e.Asignado, e.OtroHorario, null);
+
+            if (cancelarPrimero)
+            {
+                await Gestion(primera, DateTimeOffset.UtcNow).CancelarAsync(id, cancelar, CancellationToken.None);
+            }
+            else
+            {
+                await Gestion(primera, DateTimeOffset.UtcNow).AprobarAsync(id, aprobar, CancellationToken.None);
+            }
+
+            segunda.Database.OpenConnection();
+            Task<SolicitudCambioDetalle> otra = cancelarPrimero
+                ? Gestion(segunda, DateTimeOffset.UtcNow).AprobarAsync(id, aprobar, CancellationToken.None)
+                : Gestion(segunda, DateTimeOffset.UtcNow).CancelarAsync(id, cancelar, CancellationToken.None);
+            await EsperarBloqueoAsync(segunda, otra);
+            await transaccion.CommitAsync();
+
+            var error = await Assert.ThrowsAsync<ResourceConflictException>(() => otra);
+            Assert.Equal(GestionSolicitudesCambioService.MensajeConcluida, error.Message);
+
+            await using var lectura = new TimeblockDbContext(Opciones());
+            Assert.Equal(
+                cancelarPrimero ? EstadoSolicitud.Cancelada : EstadoSolicitud.Aprobada,
+                (await lectura.SolicitudesCambio.SingleAsync(s => s.Id == id)).Estado);
+            Assert.Equal(cancelarPrimero, (await lectura.Asignaciones.SingleAsync(a =>
+                a.EstudianteId == e.Estudiante && a.HorarioId == e.Horario)).EstaAbierta);
+            Assert.Equal(!cancelarPrimero, await lectura.Asignaciones.AnyAsync(a =>
+                a.EstudianteId == e.Estudiante && a.HorarioId == e.OtroHorario));
+        }
+        finally
+        {
+            await LimpiarAsync(e);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task Resolver_SinPasarPorLaApi_ExigeResolutorHabilitadoYRII07()
+    {
+        Escenario e = await CrearEscenarioAsync();
+        try
+        {
+            await using var conexion = await AbrirAsync();
+            Guid id = await InsertarAsync(conexion, e.Estudiante, e.Horario);
+            string donde = $"""WHERE "idSolicitud" = '{id}'""";
+
+            async Task<string> FallaAsync(string sql) =>
+                (await Assert.ThrowsAsync<PostgresException>(() => EjecutarAsync(conexion, sql))).MessageText;
+
+            // Ni un coordinador ajeno ni uno que no es el asignado ni el apoyo.
+            Assert.StartsWith("SOLICITUD_CAMBIO: Solo el coordinador asignado", await FallaAsync(
+                $"""UPDATE "SOLICITUD_CAMBIO" SET "estadoSolicitud" = 'RECHAZADA', "fechaResolucion" = now(), "resultado" = 'No', "idCoordinadorResolutor" = '{e.Ajeno}' {donde}"""),
+                StringComparison.Ordinal);
+            Assert.StartsWith("SOLICITUD_CAMBIO: Solo el coordinador asignado", await FallaAsync(
+                $"""UPDATE "SOLICITUD_CAMBIO" SET "estadoSolicitud" = 'RECHAZADA', "fechaResolucion" = now(), "resultado" = 'No', "idCoordinadorResolutor" = '{e.Apoyo}' {donde}"""),
+                StringComparison.Ordinal);
+
+            // Elegido como apoyo pero con la autorización retirada, tampoco.
+            await EjecutarAsync(conexion, $"""UPDATE "SOLICITUD_CAMBIO" SET "idCoordinadorApoyo" = '{e.Apoyo}' {donde}""");
+            await EjecutarAsync(conexion, """INSERT INTO "FECHA" ("fecha") VALUES (current_date - 1) ON CONFLICT DO NOTHING""");
+            await EjecutarAsync(conexion, $"""UPDATE "COORDINADOR_EN_PROGRAMA" SET "fechaFin" = current_date - 1 WHERE "idCoordinador" = '{e.Apoyo}'""");
+            Assert.StartsWith("SOLICITUD_CAMBIO: El coordinador que resuelve", await FallaAsync(
+                $"""UPDATE "SOLICITUD_CAMBIO" SET "estadoSolicitud" = 'RECHAZADA', "fechaResolucion" = now(), "resultado" = 'No', "idCoordinadorResolutor" = '{e.Apoyo}' {donde}"""),
+                StringComparison.Ordinal);
+            await EjecutarAsync(conexion, $"""UPDATE "COORDINADOR_EN_PROGRAMA" SET "fechaFin" = NULL WHERE "idCoordinador" = '{e.Apoyo}'""");
+
+            Assert.StartsWith("SOLICITUD_CAMBIO: El coordinador debe indicar el motivo", await FallaAsync(
+                $"""UPDATE "SOLICITUD_CAMBIO" SET "estadoSolicitud" = 'CANCELADA', "fechaResolucion" = now(), "idCoordinadorResolutor" = '{e.Asignado}' {donde}"""),
+                StringComparison.Ordinal);
+
+            // Aprobar sin actualizar las asignaciones incumple RII07.
+            string aprobar = $"""UPDATE "SOLICITUD_CAMBIO" SET "estadoSolicitud" = 'APROBADA', "fechaResolucion" = '2030-01-01T00:00:00Z', "resultado" = 'Sí', "idCoordinadorResolutor" = '{e.Asignado}', "idHorarioNuevo" = '{e.OtroHorario}' {donde}""";
+            Assert.StartsWith("RII07: Al aprobar, la asignación al horario original", await FallaAsync(aprobar),
+                StringComparison.Ordinal);
+
+            await EjecutarAsync(conexion, "BEGIN");
+            await EjecutarAsync(conexion, $"""UPDATE "HORARIO_ESTUDIANTE" SET "fechaFinAsignacion" = '2030-01-01T00:00:00Z' WHERE "idEstudiante" = '{e.Estudiante}' AND "idHorario" = '{e.Horario}'""");
+            Assert.StartsWith("RII07: Al aprobar, debe crearse", await FallaAsync(aprobar), StringComparison.Ordinal);
+            await EjecutarAsync(conexion, "ROLLBACK");
+
+            // Cerrar, crear y resolver en una transacción cumple RII07.
+            await EjecutarAsync(conexion, "BEGIN");
+            await EjecutarAsync(conexion, $"""UPDATE "HORARIO_ESTUDIANTE" SET "fechaFinAsignacion" = '2030-01-01T00:00:00Z' WHERE "idEstudiante" = '{e.Estudiante}' AND "idHorario" = '{e.Horario}'""");
+            await EjecutarAsync(conexion, $"""INSERT INTO "HORARIO_ESTUDIANTE" ("idEstudiante", "idHorario", "fechaAsignacion") VALUES ('{e.Estudiante}', '{e.OtroHorario}', '2030-01-01T00:00:00Z')""");
+            await EjecutarAsync(conexion, aprobar);
+            await EjecutarAsync(conexion, "COMMIT");
+
+            await using var db = new TimeblockDbContext(Opciones());
+            Assert.Equal(EstadoSolicitud.Aprobada, (await db.SolicitudesCambio.SingleAsync(s => s.Id == id)).Estado);
+        }
+        finally
+        {
+            await LimpiarAsync(e);
+        }
+    }
+
+    private static void DomainExceptionAssert(Domain.Common.DomainException error) =>
+        Assert.Equal(Domain.Common.TipoErrorDominio.AutorizacionNegocio, error.Tipo);
+
     // ---------------------------------------------------------------- Apoyo
 
     private static SolicitudesCambioService Servicio(TimeblockDbContext db, DateTimeOffset ahora) =>
+        new(new SolicitudCambioRepository(db), new RelojFijoInfra(ahora));
+
+    private static GestionSolicitudesCambioService Gestion(TimeblockDbContext db, DateTimeOffset ahora) =>
         new(new SolicitudCambioRepository(db), new RelojFijoInfra(ahora));
 
     private static async Task CerrarAsignacionAsync(TimeblockDbContext db, Escenario e, DateTimeOffset instante)

@@ -638,6 +638,8 @@ namespace Timeblock.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_SOLICITUD_CAMBIO_Resolucion", "(\"estadoSolicitud\" IN ('PENDIENTE', 'EN_REVISION') AND \"fechaResolucion\" IS NULL AND \"resultado\" IS NULL AND \"idCoordinadorResolutor\" IS NULL AND \"idHorarioNuevo\" IS NULL) OR (NOT (\"estadoSolicitud\" IN ('PENDIENTE', 'EN_REVISION')) AND \"fechaResolucion\" IS NOT NULL AND \"fechaResolucion\" >= \"fechaSolicitud\")");
 
                             t.HasCheckConstraint("CK_SOLICITUD_CAMBIO_Resuelta", "\"estadoSolicitud\" NOT IN ('APROBADA', 'RECHAZADA') OR (\"resultado\" IS NOT NULL AND btrim(\"resultado\") <> '' AND \"idCoordinadorResolutor\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SOLICITUD_CAMBIO_Resultado", "\"resultado\" IS NULL OR (btrim(\"resultado\") <> '' AND char_length(\"resultado\") <= 2000)");
                         });
                 });
 

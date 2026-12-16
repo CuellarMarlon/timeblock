@@ -1,4 +1,5 @@
 using Timeblock.Application.Common.Pagination;
+using Timeblock.Domain.Asignaciones;
 using Timeblock.Domain.Solicitudes;
 
 namespace Timeblock.Application.Solicitudes;
@@ -49,8 +50,31 @@ public interface ISolicitudCambioRepository
     /// </summary>
     Task AgregarAsync(SolicitudCambio solicitud, CancellationToken cancellationToken);
 
-    /// <summary>La solicitud, para modificarla.</summary>
-    Task<SolicitudCambio?> ObtenerAsync(Guid solicitudId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Ejecuta la operación en una transacción, que se confirma si termina sin
+    /// errores. Si ya hay una en curso, la operación forma parte de ella.
+    /// </summary>
+    Task<T> EnTransaccionAsync<T>(Func<Task<T>> operacion, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Bloquea la fila de la solicitud hasta el final de la transacción y la
+    /// devuelve para modificarla. Serializa la resolución, la cancelación y el
+    /// cambio de apoyo de una misma solicitud.
+    /// </summary>
+    Task<SolicitudCambio?> BloquearAsync(Guid solicitudId, CancellationToken cancellationToken);
+
+    /// <summary>La asignación abierta del estudiante al horario, para cerrarla.</summary>
+    Task<AsignacionHorario?> ObtenerAsignacionAbiertaAsync(
+        Guid estudianteId,
+        Guid horarioId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Guarda la asignación nueva. Si PostgreSQL la rechaza por RII08,
+    /// matrícula o estado del horario, lanza
+    /// <see cref="Common.Exceptions.ResourceConflictException"/>.
+    /// </summary>
+    Task AgregarAsignacionAsync(AsignacionHorario asignacion, CancellationToken cancellationToken);
 
     Task<SolicitudCambioDetalle?> ObtenerDetalleAsync(Guid solicitudId, CancellationToken cancellationToken);
 

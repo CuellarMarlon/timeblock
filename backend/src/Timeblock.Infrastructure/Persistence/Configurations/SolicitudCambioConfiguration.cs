@@ -7,7 +7,8 @@ namespace Timeblock.Infrastructure.Persistence.Configurations;
 
 /// <summary>
 /// SOLICITUD_CAMBIO (§7.2.20). RII06, el apoyo y las transiciones de estado se
-/// comprueban con el trigger de la migración <c>SolicitudesCambio</c>.
+/// comprueban con el trigger de la migración <c>SolicitudesCambio</c>; el
+/// resolutor y RII07, con el de <c>ResolucionSolicitudesCambio</c>.
 /// </summary>
 public sealed class SolicitudCambioConfiguration : IEntityTypeConfiguration<SolicitudCambio>
 {
@@ -37,6 +38,10 @@ public sealed class SolicitudCambioConfiguration : IEntityTypeConfiguration<Soli
                 "CK_SOLICITUD_CAMBIO_Resuelta",
                 "\"estadoSolicitud\" NOT IN ('APROBADA', 'RECHAZADA') " +
                 "OR (\"resultado\" IS NOT NULL AND btrim(\"resultado\") <> '' AND \"idCoordinadorResolutor\" IS NOT NULL)");
+            table.HasCheckConstraint(
+                "CK_SOLICITUD_CAMBIO_Resultado",
+                "\"resultado\" IS NULL OR (btrim(\"resultado\") <> '' " +
+                $"AND char_length(\"resultado\") <= {SolicitudCambio.LongitudMaximaResultado})");
             table.HasCheckConstraint(
                 "CK_SOLICITUD_CAMBIO_HorarioNuevo",
                 "(\"estadoSolicitud\" = 'APROBADA') = (\"idHorarioNuevo\" IS NOT NULL) " +

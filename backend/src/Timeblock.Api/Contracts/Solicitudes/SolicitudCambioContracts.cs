@@ -21,6 +21,29 @@ public sealed record CambiarApoyoRequest
     public required Guid CoordinadorApoyoId { get; init; }
 }
 
+/// <summary>
+/// El coordinador es la persona de la sesión. <c>resultado</c> es opcional; sin
+/// él se guarda un texto de aprobación por defecto.
+/// </summary>
+public sealed record AprobarSolicitudRequest
+{
+    public required Guid HorarioNuevoId { get; init; }
+
+    public string? Resultado { get; init; }
+}
+
+/// <summary>El resultado explica el rechazo y es obligatorio.</summary>
+public sealed record RechazarSolicitudRequest
+{
+    public string? Resultado { get; init; }
+}
+
+/// <summary>El motivo es obligatorio si cancela un coordinador y opcional para el estudiante.</summary>
+public sealed record CancelarSolicitudRequest
+{
+    public string? Motivo { get; init; }
+}
+
 public sealed record CoordinadorApoyoResponse(Guid Id, string Nombre, string Especialidad)
 {
     public static CoordinadorApoyoResponse From(CoordinadorApoyo coordinador) =>
@@ -32,6 +55,7 @@ public sealed record ApoyoSolicitudResponse(Guid Id, string? Nombre);
 public sealed record SolicitudCambioResponse(
     Guid Id,
     Guid EstudianteId,
+    string NombreEstudiante,
     Guid HorarioOriginalId,
     Guid ProgramaId,
     string PeriodoAcademico,
@@ -51,6 +75,7 @@ public sealed record SolicitudCambioResponse(
         return new SolicitudCambioResponse(
             s.Id,
             s.EstudianteId,
+            detalle.NombreEstudiante,
             s.HorarioOriginalId,
             detalle.ProgramaId,
             detalle.PeriodoAcademico,
