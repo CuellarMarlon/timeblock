@@ -25,6 +25,7 @@ import { RevisionesPage } from "./pages/RevisionesPage";
 import { AsistenciaCoordinadorPage } from "./pages/AsistenciaCoordinadorPage";
 import { ConsultaAsistenciaPage, MiAsistenciaPage } from "./pages/AsistenciaConsultaPage";
 import { ReportesPage } from "./pages/ReportesPage";
+import { MisHorariosPage } from "./pages/MisHorariosPage";
 
 /** Definición de rutas de la aplicación. Se exporta para poder probarla. */
 export const routes: RouteObject[] = [
@@ -57,6 +58,7 @@ export const routes: RouteObject[] = [
       { path: "asistencia/registro", element: <AsistenciaCoordinadorPage /> },
       { path: "asistencia/mi", element: <MiAsistenciaPage /> },
       { path: "asistencia/consulta", element: <ConsultaAsistenciaPage /> },
+      { path: "mis-horarios", element: <MisHorariosPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
