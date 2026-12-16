@@ -5,7 +5,7 @@
 - [Contrato de la API](api/contrato-api.md): comportamiento de M4 y enlaces a los endpoints.
 - [Disponibilidad de aulas y horarios](api/endpoints/disponibilidad.md): consulta por fecha y franja, permisos y caché.
 - [Validación de horarios](api/endpoints/validacion-horarios.md): estados, autorizaciones y protección histórica.
-- [Asistencia](api/endpoints/asistencia.md): registro, consulta y vigencia de la asignación para RII05.
+- [Asistencia](api/endpoints/asistencia.md): registro, consulta por perfil, estados, permisos y vigencia de la asignación para RII05.
 - [Solicitudes de cambio](api/endpoints/solicitudes-cambio.md): creación, consulta, apoyo, RII06 y protección ante altas simultáneas de #100.
 - [Rendimiento de disponibilidad](rendimiento/disponibilidad.md): carga, entorno y resultados de la medición de #93.
 - [Revisión del jefe y regeneración vinculada](api/endpoints/revisiones.md): revisión, sustituto vinculado, integridad y puntos abiertos de #95.
