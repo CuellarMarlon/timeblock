@@ -154,7 +154,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Crear `SOLICITUD_CAMBIO` y sus estados; comprobar propiedad y asignación vigente, impedir dos solicitudes activas para el mismo horario original y conservar motivo y fecha.
 - Permitir seleccionar, añadir o cambiar apoyo habilitado mientras esté pendiente o en revisión; consultar estado y resultado propios. Proteger duplicados concurrentes.
 
-**M6-20 — Gestionar y resolver solicitudes** · RF32–RF33, RI30–RI31, RII07–RII08; depende de M6-15 y M6-19.
+**M6-20 — Gestionar y resolver solicitudes** · RF32–RF33, RI30–RI31, RII07–RII08; depende de M6-15 y M6-19. **Implementado:** bandeja, resolución, cancelación y protección en PostgreSQL en [Solicitudes de cambio de horario](../api/endpoints/solicitudes-cambio.md).
 
 - Permitir actuar solo al coordinador asignado o al apoyo solicitado que atienda el programa. Registrar al resolutor autenticado.
 - Implementar cancelación autorizada y motivo obligatorio para coordinador; impedir cancelar una ya resuelta y proteger carrera entre cancelación y resolución.
