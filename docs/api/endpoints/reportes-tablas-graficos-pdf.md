@@ -5,12 +5,12 @@
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md).
 **Reportes de origen:** [Reportes de horarios y bloques](reportes-horarios-bloques.md) (M6-23, ya implementado).
 **Permisos:** [Identidad y permisos para M6](../../reglas/identidad-y-permisos-m6.md), sección «Reportes y exportación».
-**Estado:** backend implementado en M6-24 (#105); la interfaz de tablas, gráficos y ordenación para horarios, bloques, comparación y asistencia se integra en `frontend/src/app/pages/ReportesPage.tsx`. La exportación PDF de asistencia y el acceso por perfil se completan en el cierre de RF45. Los puntos que siguen siendo propuestas del equipo están al final, en [Decisiones](#decisiones).
+**Estado:** backend implementado en M6-24 (#105); la interfaz de tablas, gráficos y ordenación para horarios, bloques, comparación y asistencia está integrada en `frontend/src/app/pages/ReportesPage.tsx`. La exportación PDF de asistencia y el acceso separado a las exportaciones por perfil están integrados en RF45; la matriz registra la evidencia de verificación.
 
 Esta tarea añade tres cosas a los reportes de M6-23 y a los listados existentes:
 
-1. **Ordenación** de cada columna de las tablas de reportes, hecha en el servidor (RF44).
-2. **Datos para gráficos** de cada reporte (RF43).
+1. **Ordenación** de las tablas de reportes: servidor antes de paginar y conjunto completo local para listas no paginadas (RF44).
+2. **Datos para gráficos** de los reportes de horarios/bloques y de asistencia (RF43).
 3. **Exportación a PDF** de lo que cada perfil puede consultar (RF45).
 
 Los endpoints de datos de M6-23 no cambian de ruta ni de forma de respuesta. Solo reciben dos parámetros opcionales nuevos (`ordenarPor` y `direccion`).
@@ -20,12 +20,18 @@ Los endpoints de datos de M6-23 no cambian de ruta ni de forma de respuesta. Sol
 | Método y ruta | Quién | Resultado |
 |---|---|---|
 | `GET /api/reportes/{reporte}` + `ordenarPor`, `direccion` | Coordinador, jefe | Igual que M6-23, con orden elegido por el usuario. |
-| `GET /api/reportes/{reporte}/graficos` | Coordinador, jefe | Datos de los gráficos del reporte, con los mismos filtros. |
-| `GET /api/exportaciones/reportes/{reporte}` | Coordinador, jefe | PDF del reporte (tabla y gráficos). |
+| `GET /api/reportes/{reporte}/graficos` | Coordinador, jefe | Datos gráficos de los cuatro reportes de horarios/bloques, con los mismos filtros. |
+| `GET /api/reportes/asistencia-desempeno` | Coordinador, jefe | Cuatro resultados analíticos; la interfaz construye sus gráficos del resultado filtrado. |
+| `GET /api/exportaciones/reportes/{reporte}` | Coordinador, jefe | PDF tabular y gráficos de horarios/bloques o los cuatro resultados de asistencia. |
 | `GET /api/exportaciones/listados/{recurso}` | Según el recurso (ver [Permisos](#permisos)) | PDF de un listado que el usuario ya puede consultar. |
 | `GET /api/exportaciones/mis-datos` | Cualquier usuario con sesión | PDF de la vista personal del usuario. |
 
-`{reporte}` es uno de: `horarios-generados`, `bloques-mas-impartidos`, `horarios-validados`, `comparacion-programas`.
+En la aplicación, los listados y la vista personal están disponibles desde
+`/exportaciones` para todos los perfiles autenticados; el panel solo muestra
+recursos autorizados y el servidor vuelve a comprobar cada permiso. Los PDF de
+reportes académicos permanecen en `/reportes` para coordinadores y jefes.
+
+`{reporte}` es uno de: `horarios-generados`, `bloques-mas-impartidos`, `horarios-validados`, `comparacion-programas` o `asistencia-desempeno`.
 `{recurso}` es uno de: `personas`, `cuentas`, `programas`, `asignaturas`, `aulas`, `matriculas`.
 
 Todos son `GET` de solo lectura. Los nombres de las rutas son una **propuesta**: M5/M6 no los fijan.

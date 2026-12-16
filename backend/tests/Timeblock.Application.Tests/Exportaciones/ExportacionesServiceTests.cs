@@ -16,6 +16,7 @@ public sealed class ExportacionesServiceTests
     private static readonly ContextoExportacion Contexto = new("jefa", Ahora);
 
     private readonly FakeReportesRepository _repositorio = new();
+    private readonly FakeReportesAsistenciaRepository _asistencia = new();
     private readonly GeneradorCapturador _generador = new();
     private readonly ExportacionesService _servicio;
 
@@ -23,7 +24,8 @@ public sealed class ExportacionesServiceTests
     {
         _repositorio.Programas.Add(Programa);
         _repositorio.Coordinadores.Add(Coordinador);
-        _servicio = new ExportacionesService(new ReportesService(_repositorio), _generador);
+        _servicio = new ExportacionesService(
+            new ReportesService(_repositorio), new ReportesAsistenciaService(_asistencia), _generador);
     }
 
     [Fact]
@@ -162,6 +164,34 @@ public sealed class ExportacionesServiceTests
     }
 
     [Fact]
+    public async Task AsistenciaDesempeno_ExportaLosCuatroInformesSinExponerIdentidadesEstudiantiles()
+    {
+        Guid horario = Guid.NewGuid(), bloque = Guid.NewGuid();
+        _asistencia.Celdas = [new CeldaAsistenciaReporte(Programa, "Informática", horario,
+            "2026-2027", new DateOnly(2026, 10, 1), bloque, "Bloque A", NivelComplejidad.Bajo,
+            Coordinador, "Coordinadora", 2, 1, 0, 1, 0)];
+        _asistencia.Grupos = [new GrupoSolicitanteCelda(Programa, "Informática", "2026-2027", "3A",
+            1, 1, 1, 2, 1)];
+
+        ArchivoPdf archivo = await _servicio.ExportarAsistenciaDesempenoAsync(
+            new FiltroReporteAsistencia(Programa, "2026-2027", horario), true, Contexto, CancellationToken.None);
+
+        Assert.Equal("reporte-asistencia-desempeno-2026-12-14.pdf", archivo.NombreArchivo);
+        Assert.Equal("Asistencia y desempeño", _generador.Ultimo!.Titulo);
+        TablaPdf desempeno = Assert.IsType<TablaPdf>(_generador.Ultimo.Secciones[0]);
+        Assert.Contains("Sin registro", desempeno.Columnas.Select(x => x.Encabezado));
+        Assert.Equal("0", desempeno.Filas[0][7]);
+        Assert.Equal("1", desempeno.Filas[0][8]);
+        Assert.Equal("0", desempeno.Filas[0][10]);
+        Assert.Equal(4, _generador.Ultimo.Secciones.OfType<TablaPdf>().Count());
+        Assert.Equal(4, _generador.Ultimo.Secciones.OfType<GraficoPdf>().Count());
+        Assert.Contains(_generador.Ultimo.Secciones.OfType<TablaPdf>().SelectMany(x => x.Filas).SelectMany(x => x),
+            valor => valor.Contains("3A", StringComparison.Ordinal));
+        Assert.DoesNotContain(_generador.Ultimo.Secciones.OfType<TablaPdf>().SelectMany(x => x.Columnas)
+            .Select(x => x.Encabezado), encabezado => encabezado.Contains("estudianteId", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void ExportarDocumento_AnadeLaCabeceraEstandar()
     {
         ArchivoPdf archivo = _servicio.ExportarDocumento(
@@ -203,5 +233,14 @@ public sealed class ExportacionesServiceTests
             Ultimo = documento;
             return Resultado;
         }
+    }
+
+    private sealed class FakeReportesAsistenciaRepository : IReportesAsistenciaRepository
+    {
+        public IReadOnlyList<CeldaAsistenciaReporte> Celdas { get; set; } = [];
+        public IReadOnlyList<GrupoSolicitanteCelda> Grupos { get; set; } = [];
+        public Task<bool> ExisteProgramaAsync(Guid programaId, CancellationToken ct) => Task.FromResult(true);
+        public Task<IReadOnlyList<CeldaAsistenciaReporte>> ObtenerCeldasAsync(FiltroReporteAsistencia filtro, CancellationToken ct) => Task.FromResult(Celdas);
+        public Task<IReadOnlyList<GrupoSolicitanteCelda>> CompararSolicitantesAsync(FiltroReporteAsistencia filtro, CancellationToken ct) => Task.FromResult(Grupos);
     }
 }

@@ -11,6 +11,24 @@ describe("exportaciones PDF", () => {
     const url = new URL(fetchMock.mock.calls[0][0]);
     expect(url.searchParams.getAll("programaIds")).toEqual(["p1", "p2"]);
   });
+
+  it("envía los filtros del informe de asistencia al PDF", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(["pdf"]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await exportarReportePdf("asistencia-desempeno", {
+      programaId: "p1",
+      periodoAcademico: "2026-2027",
+      horarioId: "h1",
+      desde: "2026-09-01",
+      hasta: "2026-12-31",
+      incluirGraficos: true,
+    });
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe("/api/exportaciones/reportes/asistencia-desempeno");
+    expect(url.searchParams.get("programaId")).toBe("p1");
+    expect(url.searchParams.get("horarioId")).toBe("h1");
+    expect(url.searchParams.get("incluirGraficos")).toBe("true");
+  });
   it("envía filtros, orden y paginación con la sesión de usuario", async () => {
     const fetchMock = vi.fn().mockImplementation(() =>
       Promise.resolve(

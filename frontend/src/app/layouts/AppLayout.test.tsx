@@ -31,6 +31,10 @@ describe("navegación de solicitudes de cambio", () => {
       "/solicitudes-cambio/nueva",
     );
     expect(screen.queryByRole("link", { name: "Solicitudes de cambio" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Exportaciones" })).toHaveAttribute(
+      "href",
+      "/exportaciones",
+    );
   });
 
   it("muestra al coordinador únicamente el acceso a su bandeja", () => {

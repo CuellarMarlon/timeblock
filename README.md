@@ -133,6 +133,10 @@ Antes de iniciar la API, aplica las migraciones PostgreSQL según la sección
 error quedan registrados en `SINCRONIZACION_ANALITICA`; las excepciones también
 se registran en el log de la API.
 
+Las exportaciones PDF de datos personales y listados se encuentran en la ruta
+`/exportaciones` para los perfiles autenticados. Los reportes académicos y sus
+PDF permanecen restringidos a coordinadores y jefes de departamento.
+
 Para detener los servicios sin borrar los datos:
 
 ```bash

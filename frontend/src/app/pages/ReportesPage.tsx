@@ -13,7 +13,6 @@ import {
 import type { FilaReporte } from "../../api/reportes";
 import { useApiQuery } from "../../api/useApiQuery";
 import { exportarReportePdf } from "../../api/exportaciones";
-import { ExportacionesPanel } from "./ExportacionesPanel";
 import { puedeConsultarReportes } from "../permisosExportaciones";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
@@ -91,6 +90,7 @@ const COLUMNAS: Record<TipoReporte, string[]> = {
 const REPORTES_SIN_PAGINACION = new Set<TipoReporte>([
   "bloques-mas-impartidos",
   "comparacion-programas",
+  "asistencia-desempeno",
 ]);
 
 export function ReportesPage() {
@@ -515,45 +515,44 @@ export function ReportesPage() {
         </section>
       )}
 
-      {reporte !== "asistencia-desempeno" && (
-        <section className="reportes-exportacion" aria-label="Exportar reporte">
-          <div>
-            <h3>Exportar resultados</h3>
-            <p>
-              El PDF conserva los filtros y el orden aplicados. Los gráficos representan todos los
-              datos filtrados.
-            </p>
-          </div>
-          <div className="reportes-exportacion-acciones">
-            <button
-              className="btn btn-secondary"
-              type="button"
-              disabled={exportando || !aplicado}
-              onClick={() => void descargarReporte(false)}
-            >
-              {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
-            </button>
-            <button
-              className="btn btn-primary"
-              type="button"
-              disabled={
-                exportando ||
-                REPORTES_SIN_PAGINACION.has(reporte) ||
-                resultado.status !== "success" ||
-                resultado.data.items.length === 0
-              }
-              onClick={() => void descargarReporte(true)}
-            >
-              Exportar página actual
-            </button>
-          </div>
-          {errorExportacion && (
-            <p className="reportes-exportacion-error" role="alert">
-              {errorExportacion}
-            </p>
-          )}
-        </section>
-      )}
+      <section className="reportes-exportacion" aria-label="Exportar reporte">
+        <div>
+          <h3>Exportar resultados</h3>
+          <p>
+            {reporte === "asistencia-desempeno"
+              ? "El PDF incluye los cuatro informes y gráficos con los filtros aplicados."
+              : "El PDF conserva los filtros y el orden aplicados. Los gráficos representan todos los datos filtrados."}
+          </p>
+        </div>
+        <div className="reportes-exportacion-acciones">
+          <button
+            className="btn btn-secondary"
+            type="button"
+            disabled={exportando || !aplicado}
+            onClick={() => void descargarReporte(false)}
+          >
+            {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
+          </button>
+          <button
+            className="btn btn-primary"
+            type="button"
+            disabled={
+              exportando ||
+              REPORTES_SIN_PAGINACION.has(reporte) ||
+              resultado.status !== "success" ||
+              resultado.data.items.length === 0
+            }
+            onClick={() => void descargarReporte(true)}
+          >
+            Exportar página actual
+          </button>
+        </div>
+        {errorExportacion && (
+          <p className="reportes-exportacion-error" role="alert">
+            {errorExportacion}
+          </p>
+        )}
+      </section>
 
       {reporte === "asistencia-desempeno" ? (
         <QueryContent
@@ -651,7 +650,6 @@ export function ReportesPage() {
           </QueryContent>
         </>
       )}
-      {sesion.status === "success" && <ExportacionesPanel rol={sesion.data.rol} />}
     </section>
   );
 }
