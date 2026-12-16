@@ -62,8 +62,10 @@ public sealed class AulaRecord
 }
 
 /// <summary>
-/// Relación auxiliar exigida por el diseño para cumplir PLJ. No representa un
-/// agregado ni se usa en los casos de uso M4.
+/// ESQUEMA_LLAVE (R16): relación auxiliar del diseño con la clave candidata
+/// del esquema universal, que justifica la pérdida nula de unión de la
+/// descomposición. No representa un agregado y ningún caso de uso la alimenta
+/// (docs/revisiones/esquema-llave-m6.md).
 /// </summary>
 public sealed class EsquemaLlaveRecord
 {
