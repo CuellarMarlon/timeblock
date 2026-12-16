@@ -23,6 +23,8 @@ import { AsistenciaCoordinadorPage } from "./pages/AsistenciaCoordinadorPage";
 import { ConsultaAsistenciaPage, MiAsistenciaPage } from "./pages/AsistenciaConsultaPage";
 import { ReportesPage } from "./pages/ReportesPage";
 import { SolicitudCambioNuevaPage } from "./pages/SolicitudCambioNuevaPage";
+import { SolicitudesCambioPage } from "./pages/SolicitudesCambioPage";
+import { SolicitudesCambioPage } from "./pages/SolicitudesCambioPage";
 
 /** Definición de rutas de la aplicación. Se exporta para poder probarla. */
 export const routes: RouteObject[] = [
@@ -34,6 +36,8 @@ export const routes: RouteObject[] = [
       { path: "personas", element: <PersonasPage /> },
       { path: "programas", element: <ProgramasPage /> },
       { path: "matricula", element: <MatriculaPage /> },
+      { path: "solicitudes-cambio", element: <SolicitudesCambioPage /> },
+      { path: "solicitudes-cambio", element: <SolicitudesCambioPage /> },
       { path: "solicitudes-cambio/nueva", element: <SolicitudCambioNuevaPage /> },
       { path: "bloques", element: <BloquesPage /> },
       { path: "bloques/nuevo", element: <BloqueNuevoPage /> },
