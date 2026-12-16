@@ -37,6 +37,10 @@ export async function exportarListadoPdf(
   return descargarPdf(`/api/exportaciones/listados/${recurso}`, filtros, signal);
 }
 
+export async function exportarMisDatosPdf(signal?: AbortSignal): Promise<ResultadoDescarga> {
+  return descargarPdf("/api/exportaciones/mis-datos", {} , signal);
+}
+
 export async function obtenerMisDatos(signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(`${API_BASE_URL}/api/exportaciones/mis-datos`, {
     credentials: "include",

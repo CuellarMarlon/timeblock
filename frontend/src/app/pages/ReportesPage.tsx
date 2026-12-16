@@ -11,6 +11,7 @@ import {
 import type { FilaReporte } from "../../api/reportes";
 import { useApiQuery } from "../../api/useApiQuery";
 import { exportarReportePdf } from "../../api/exportaciones";
+import { ExportacionesPanel } from "./ExportacionesPanel";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { useSesionActual } from "../useSesionActual";
@@ -376,6 +377,7 @@ export function ReportesPage() {
           </div>
         )}
       </QueryContent>
+      {sesion.status === "success" && <ExportacionesPanel rol={sesion.data.rol} />}
     </section>
   );
 }
