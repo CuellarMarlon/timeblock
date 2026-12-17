@@ -8,7 +8,7 @@ Propuesta nueva para la [issue #69](https://github.com/CuellarMarlon/timeblock/i
 - [Revisión de cobertura de M5](../revisiones/cobertura-diseno-m5.md): fotografía del cierre de M4, no inventario actualizado.
 - [Bajas y eliminación de M4](../revisiones/bajas-y-eliminacion-m4.md), de #66.
 
-**Estado de planificación original:** las 30 tareas se propusieron y asignaron en GitHub; esta sección conserva dependencias y alcance de la propuesta, no el estado vivo del tablero. Al 17-12-2026 las tareas M6-01–M6-25 y M6-27–M6-30 están cerradas; la integración, demostración y cierre M6-26 (#107) sigue abierta mientras se completa la rama local `integracion/cierre-m6`. La evidencia actual se mantiene en [la matriz de cierre](../revisiones/cierre-m6.md) y [la demostración M6](../demos/demo-m6.md).
+**Estado de cierre (17-12-2026):** M6-01–M6-30 están completadas; #107 está cerrada y en `Done`. La rama integradora se fusionó localmente en `develop` en `e59752e` según el flujo acordado. La evidencia se mantiene en [la matriz de cierre](../revisiones/cierre-m6.md) y [la demostración M6](../demos/demo-m6.md).
 
 ## 1. Punto de partida
 
@@ -196,7 +196,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Implementar una sincronización periódica de ocupación y asistencia que conserve la correspondencia con el origen y registre última actualización y errores.
 - Probar cargas completas, reintentos y reprocesamiento sin duplicados, fallos y consultas agregadas de los datos sincronizados.
 
-**M6-26 — Integración, demostración y cierre de M6** · todos los bloques; depende de las funcionalidades anteriores. Evidencia en [cierre-m6.md](../revisiones/cierre-m6.md) y [demo-m6.md](../demos/demo-m6.md); la demo automatizada pasó con bases temporales PostgreSQL/ClickHouse. La issue #107 se cierra al integrar la rama local en `develop`.
+**M6-26 — Integración, demostración y cierre de M6** · todos los bloques; depende de las funcionalidades anteriores. **Completada:** evidencia en [cierre-m6.md](../revisiones/cierre-m6.md) y [demo-m6.md](../demos/demo-m6.md); demo automatizada y suites pasaron con PostgreSQL/ClickHouse. #107 cerrada tras el merge local en `develop` (`e59752e`).
 
 - Preparar datos y recorrido reproducible por cuentas y perfiles: generación semestral, validación, revisión, asignación, asistencia, solicitud, reportes y sincronización.
 - Ejecutar pruebas de backend y frontend, integración con PostgreSQL y ClickHouse y un recorrido completo; registrar versiones, resultados, limitaciones y correcciones.

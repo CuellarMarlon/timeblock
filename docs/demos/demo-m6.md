@@ -108,7 +108,7 @@ No se hizo un rediseño visual: UI/UX queda para una fase posterior.
 
 | Dato | Resultado |
 | --- | --- |
-| Rama | `integracion/cierre-m6`, local. |
+| Integración | `integracion/cierre-m6` fusionada localmente en `develop`, commit `e59752e`; #107 cerrada. |
 | Versiones | .NET SDK 10.0.401, Node 24.21.0, pnpm 12.10.1, PostgreSQL 18.6, ClickHouse 26.8.1. |
 | Suite backend | 1.147 aprobadas, 0 fallidas, 0 omitidas con base aislada. |
 | Suite frontend | 457 aprobadas en 58 archivos; lint, formato y build correctos. |
