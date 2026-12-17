@@ -1,0 +1,157 @@
+.solicitud-nueva {
+  gap: 1.5rem;
+}
+.solicitud-eyebrow {
+  margin: 0 0 0.35rem;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+.solicitud-nueva-grid {
+  display: grid;
+  grid-template-columns: minmax(15rem, 0.78fr) minmax(0, 1.5fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+.solicitud-info-card,
+.solicitud-form-card {
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
+  background: var(--surface);
+  padding: 1.4rem;
+  box-shadow: 0 12px 32px rgb(15 23 42 / 5%);
+}
+.solicitud-info-card {
+  background: linear-gradient(
+    155deg,
+    var(--surface),
+    color-mix(in srgb, var(--accent) 7%, var(--surface))
+  );
+}
+.solicitud-info-icon {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent);
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+.solicitud-info-card h2,
+.solicitud-form-heading h2 {
+  margin: 1rem 0 0.4rem;
+  font-size: 1.2rem;
+}
+.solicitud-info-card p,
+.solicitud-form-heading p {
+  color: var(--text-muted, var(--text-h));
+  line-height: 1.6;
+}
+.solicitud-info-card ul {
+  display: grid;
+  gap: 0.8rem;
+  padding-left: 1.15rem;
+  line-height: 1.5;
+}
+.solicitud-form-heading {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1.2rem;
+}
+.solicitud-form-heading > span {
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.solicitud-form-heading h2 {
+  margin-top: 0.45rem;
+}
+.solicitud-form-heading p {
+  margin-bottom: 0;
+  font-size: 0.92rem;
+}
+.solicitud-form {
+  display: grid;
+  gap: 1.15rem;
+}
+.solicitud-form label {
+  display: grid;
+  gap: 0.45rem;
+  color: var(--text-h);
+  font-weight: 600;
+}
+.solicitud-form select,
+.solicitud-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.85rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.solicitud-form textarea {
+  resize: vertical;
+  min-height: 9rem;
+  line-height: 1.55;
+}
+.solicitud-form select:focus-visible,
+.solicitud-form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.solicitud-form [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.solicitud-form small {
+  color: var(--text-muted, var(--text-h));
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.solicitud-opcional {
+  margin-left: 0.35rem;
+  color: var(--text-muted, var(--text-h));
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+.solicitud-textarea-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.solicitud-textarea-footer [role="alert"] {
+  color: var(--danger);
+}
+.solicitud-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+.solicitud-denegado {
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.solicitud-estado {
+  padding: 1rem;
+}
+@media (max-width: 760px) {
+  .solicitud-nueva-grid {
+    grid-template-columns: 1fr;
+  }
+  .solicitud-info-card {
+    order: 2;
+  }
+  .solicitud-form-actions {
+    flex-wrap: wrap;
+  }
+}

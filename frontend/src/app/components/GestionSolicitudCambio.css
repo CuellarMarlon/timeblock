@@ -1,0 +1,77 @@
+.solicitud-acciones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.solicitud-acciones__botones,
+.solicitud-accion-form__botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.solicitud-accion-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt, var(--accent-bg));
+}
+.solicitud-accion-form h4,
+.solicitud-accion-form p {
+  margin: 0;
+}
+.solicitud-accion-form p {
+  color: var(--text-muted, var(--text));
+  font-size: 0.88rem;
+}
+.solicitud-accion-form label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--text-h);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.solicitud-accion-form select,
+.solicitud-accion-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.solicitud-accion-form textarea {
+  resize: vertical;
+}
+.solicitud-accion-cancelar {
+  border-color: #c45b5b66;
+  color: #a33c3c;
+}
+.solicitud-accion-confirmacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid #c45b5b66;
+  border-radius: var(--radius);
+  background: #c45b5b0b;
+}
+.solicitud-accion-confirmacion p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-h);
+}
+@media (max-width: 600px) {
+  .solicitud-acciones__botones,
+  .solicitud-accion-form__botones {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

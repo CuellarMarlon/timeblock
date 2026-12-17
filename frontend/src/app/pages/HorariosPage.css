@@ -1,0 +1,192 @@
+.horarios-page {
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.horarios-results {
+  min-width: 0;
+  width: 100%;
+}
+
+.horarios-page .horarios-header {
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.horarios-header-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.horarios-header-icon,
+.horarios-panel-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-radius: 0.75rem;
+}
+
+.horarios-header-icon {
+  width: 3.25rem;
+  height: 3.25rem;
+  background: var(--accent-bg);
+}
+
+.horarios-eyebrow {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.horarios-header h1 {
+  margin: 0.2rem 0;
+}
+
+.horarios-header p,
+.horarios-panel-heading p,
+.horarios-table-heading p {
+  margin: 0;
+  color: var(--text);
+}
+
+.horarios-header .btn,
+.horarios-filter-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.horarios-filter-panel,
+.horarios-table-card {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.horarios-filter-panel {
+  padding: 1.35rem;
+}
+
+.horarios-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.horarios-panel-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.horarios-panel-heading h2,
+.horarios-table-heading h2 {
+  margin: 0 0 0.2rem;
+  color: var(--text-h);
+  font-size: 1.05rem;
+}
+
+.horarios-panel-heading p,
+.horarios-table-heading p {
+  font-size: 0.875rem;
+}
+
+.horarios-page .horarios-filtros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 1rem;
+}
+
+.horarios-filtros .field {
+  min-width: 0;
+  gap: 0.45rem;
+  color: var(--text-h);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.horarios-filtros select,
+.horarios-filtros input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  font: inherit;
+  font-weight: 400;
+}
+
+.horarios-filter-button {
+  min-height: 2.75rem;
+}
+
+.horarios-table-card {
+  overflow: hidden;
+}
+
+.horarios-table-heading {
+  padding: 1.25rem 1.35rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.horarios-table-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
+.horarios-table-card .table {
+  min-width: 820px;
+}
+
+.horarios-table-card .table th,
+.horarios-table-card .table td {
+  padding: 1rem;
+  vertical-align: middle;
+}
+
+.horarios-table-card .table th {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.horarios-table-card .table td:first-child {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+@media (max-width: 60rem) {
+  .horarios-page .horarios-filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 36rem) {
+  .horarios-page .horarios-header {
+    align-items: stretch;
+    padding: 1.25rem;
+  }
+
+  .horarios-header .header-actions,
+  .horarios-header .header-actions .btn {
+    width: 100%;
+  }
+
+  .horarios-page .horarios-filtros {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .horarios-filter-panel {
+    padding: 1rem;
+  }
+}

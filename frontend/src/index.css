@@ -1,0 +1,90 @@
+:root {
+  /* Texto */
+  --text: #5d6f68;
+  --text-h: #17312a;
+
+  /* Superficies */
+  --bg: #f5f7f5;
+  --surface: #ffffff;
+  --border: #dde5df;
+
+  /* Marca (verde del botón y de la barra lateral) */
+  --accent: #28745c;
+  --accent-hover: #205e4a;
+  --accent-bg: #e4f0ea;
+  --accent-border: #a9cdbd;
+  --on-accent: #ffffff;
+  --sidebar-bg: #123d36;
+  --sidebar-active: #24554b;
+  --sidebar-text: #b9cdc8;
+
+  /* Estados */
+  --danger: #c0392b;
+
+  /* Forma y tipografía */
+  --radius: 8px;
+  --sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  font: 16px/150% var(--sans);
+  color-scheme: light;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+}
+
+#root {
+  min-height: 100svh;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--text-h);
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: 1.75rem;
+  margin: 0 0 0.25rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 0.5rem;
+}
+
+p {
+  margin: 0;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}

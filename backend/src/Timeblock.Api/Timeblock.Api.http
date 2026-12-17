@@ -1,0 +1,45 @@
+@Timeblock.Api_HostAddress = http://localhost:5131
+@programaId = 11111111-1111-1111-1111-111111111111
+@programaIdDos = 22222222-2222-2222-2222-222222222222
+@asignaturaId = 33333333-3333-3333-3333-333333333333
+@coordinadorId = 44444444-4444-4444-4444-444444444444
+
+### RF35: horarios generados de un programa (requiere sesión de jefe o coordinador)
+GET {{Timeblock.Api_HostAddress}}/api/reportes/horarios-generados?programaId={{programaId}}&estado=aprobado&page=1&pageSize=20
+Accept: application/json
+
+### RF36: bloques más impartidos en los horarios finales (APROBADO)
+GET {{Timeblock.Api_HostAddress}}/api/reportes/bloques-mas-impartidos?programaId={{programaId}}&complejidad=alto&asignaturaId={{asignaturaId}}&limite=10
+Accept: application/json
+
+### RF37: horarios validados por un coordinador, con rango de fechas
+GET {{Timeblock.Api_HostAddress}}/api/reportes/horarios-validados?coordinadorId={{coordinadorId}}&desde=2026-09-01&hasta=2026-09-30&page=1&pageSize=20
+Accept: application/json
+
+### RF39: comparación de varios programas (dos o más, sin repetidos)
+GET {{Timeblock.Api_HostAddress}}/api/reportes/comparacion-programas?programaIds={{programaId}}&programaIds={{programaIdDos}}
+Accept: application/json
+
+### M6-24: ordenación de columnas (RF44)
+GET {{Timeblock.Api_HostAddress}}/api/reportes/horarios-generados?programaId={{programaId}}&ordenarPor=parametros.cantidadImparticiones&direccion=desc&page=1&pageSize=20
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/reportes/bloques-mas-impartidos?programaId={{programaId}}&limite=10&ordenarPor=descripcion&direccion=asc
+
+### M6-24: datos para gráficos (RF43)
+GET {{Timeblock.Api_HostAddress}}/api/reportes/horarios-generados/graficos?programaId={{programaId}}
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/reportes/comparacion-programas/graficos?programaIds={{programaId}}&programaIds={{programaIdDos}}
+
+### M6-24: exportación a PDF (RF45)
+GET {{Timeblock.Api_HostAddress}}/api/exportaciones/reportes/horarios-generados?programaId={{programaId}}&ordenarPor=creadorNombre&direccion=asc
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/exportaciones/reportes/comparacion-programas?programaIds={{programaId}}&programaIds={{programaIdDos}}&incluirGraficos=true
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/exportaciones/listados/aulas?edificio=Edificio
+
+###
+GET {{Timeblock.Api_HostAddress}}/api/exportaciones/mis-datos

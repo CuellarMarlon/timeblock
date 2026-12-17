@@ -1,0 +1,43 @@
+CREATE TABLE IF NOT EXISTS fact_asistencia_ocupacion
+(
+    id_programa UUID,
+    id_horario UUID,
+    id_bloque UUID,
+    id_asignatura UUID,
+    id_coordinador_creador UUID,
+    fecha Date,
+    periodo_inicio Date,
+    periodo_fin Date,
+    id_aula UUID,
+    edificio LowCardinality(String),
+    capacidad_aula UInt32,
+    dia_semana UInt8 MATERIALIZED toDayOfWeek(fecha),
+    hora_inicio_minuto UInt16,
+    hora_fin_minuto UInt16,
+    tipo_actividad LowCardinality(String),
+    nivel_complejidad LowCardinality(String),
+    estudiantes_asignados UInt32,
+    presentes UInt32,
+    ausentes UInt32,
+    tardanzas UInt32,
+    ausencias_justificadas UInt32,
+    sin_registro UInt32,
+    version_snapshot UInt64,
+
+    CONSTRAINT ck_horas_intervalo CHECK hora_inicio_minuto < hora_fin_minuto,
+    CONSTRAINT ck_rango_hora_inicio CHECK hora_inicio_minuto < 1440,
+    CONSTRAINT ck_rango_hora_fin CHECK hora_fin_minuto <= 1440,
+    CONSTRAINT ck_dia_semana CHECK dia_semana BETWEEN 1 AND 7,
+    CONSTRAINT ck_periodo CHECK periodo_inicio <= periodo_fin,
+    CONSTRAINT ck_capacidad CHECK capacidad_aula > 0,
+    CONSTRAINT ck_tipo_actividad CHECK tipo_actividad IN ('teoria', 'practica', 'laboratorio'),
+    CONSTRAINT ck_nivel_complejidad CHECK nivel_complejidad IN ('bajo', 'medio', 'alto'),
+    CONSTRAINT ck_conteos_asistencia CHECK
+        (presentes + ausentes + tardanzas + ausencias_justificadas + sin_registro) = estudiantes_asignados
+)
+ENGINE = ReplacingMergeTree(version_snapshot)
+PARTITION BY toYYYYMM(fecha)
+ORDER BY (id_programa, periodo_inicio, periodo_fin, fecha, id_bloque, id_horario);
+
+CREATE TABLE IF NOT EXISTS fact_asistencia_ocupacion_staging
+AS fact_asistencia_ocupacion;
