@@ -5,6 +5,14 @@ import { SolicitudesCambioPage } from "./SolicitudesCambioPage";
 
 const mocks = vi.hoisted(() => ({ sesion: vi.fn(), listar: vi.fn(), obtener: vi.fn() }));
 vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
+vi.mock("../../api/asignaciones", () => ({
+  obtenerMiHorario: vi.fn(async () => ({
+    id: "h1",
+    programaNombre: "Medicina",
+    periodoAcademico: "2026-2027",
+    clases: [],
+  })),
+}));
 vi.mock("../../api/solicitudesCambio", async () => {
   const actual = await vi.importActual<typeof import("../../api/solicitudesCambio")>(
     "../../api/solicitudesCambio",
@@ -73,6 +81,7 @@ describe("pantalla de mis solicitudes de cambio", () => {
     fireEvent.click(boton);
     expect(await screen.findByText("Seguimiento y resultado")).toBeInTheDocument();
     expect(await screen.findByText("Luis Gómez")).toBeInTheDocument();
+    expect(await screen.findByText("Medicina")).toBeInTheDocument();
     expect(mocks.obtener).toHaveBeenCalledWith("s1", expect.any(AbortSignal));
   });
 

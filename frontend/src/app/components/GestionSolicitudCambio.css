@@ -38,6 +38,7 @@
 .solicitud-accion-form select,
 .solicitud-accion-form textarea {
   width: 100%;
+  box-sizing: border-box;
   padding: 0.65rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);

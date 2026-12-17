@@ -6,7 +6,7 @@
 }
 
 .asistencia-filtros select,
-.table td select {
+.asistencia-page .table td select {
   width: 100%;
   min-width: 10rem;
   padding: 0.55rem 0.7rem;
@@ -17,7 +17,7 @@
 }
 
 .asistencia-filtros select:focus-visible,
-.table td select:focus-visible {
+.asistencia-page .table td select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -72,8 +72,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .table td,
-  .table th {
+  .asistencia-page .table td,
+  .asistencia-page .table th {
     padding: 0.65rem 0.75rem;
   }
 }

@@ -11,6 +11,12 @@
   gap: 1rem;
 }
 
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .module-toolbar {
   display: flex;
   justify-content: flex-end;
@@ -39,7 +45,9 @@
   font-weight: 400;
 }
 
-.module-form input:focus-visible {
+.module-form input:focus-visible,
+.module-form select:focus-visible,
+.module-form textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -56,6 +64,7 @@
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 0.5rem;

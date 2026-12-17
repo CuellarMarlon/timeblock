@@ -23,6 +23,8 @@ const PAGE_SIZE = 20;
 export function HorariosPage() {
   const headingId = useId();
   const [filtros, setFiltros] = useState<FiltrosHorarios>({});
+  const [programa, setPrograma] = useState("");
+  const [estado, setEstado] = useState("");
   const [periodo, setPeriodo] = useState("");
   const [page, setPage] = useState(1);
 
@@ -36,24 +38,13 @@ export function HorariosPage() {
 
   const horarios = useApiQuery(load);
 
-  function filtrarPorPrograma(programaId: string) {
-    setFiltros((actuales) => ({
-      ...actuales,
-      programaId: programaId || undefined,
-    }));
-    setPage(1);
-  }
-  function filtrarPorEstado(estado: string) {
-    setFiltros((actuales) => ({ ...actuales, estado: (estado as EstadoHorario) || undefined }));
-    setPage(1);
-  }
-
-  function filtrarPorPeriodo(event: FormEvent) {
+  function aplicarFiltros(event: FormEvent) {
     event.preventDefault();
-    setFiltros((actuales) => ({
-      ...actuales,
+    setFiltros({
+      programaId: programa || undefined,
+      estado: (estado as EstadoHorario) || undefined,
       periodoAcademico: periodo.trim() || undefined,
-    }));
+    });
     setPage(1);
   }
 
@@ -76,31 +67,47 @@ export function HorariosPage() {
         <ErrorMessage error={catalogosQuery.error} onRetry={catalogosQuery.reload} />
       )}
 
-      <form className="filters" aria-label="Filtros de horarios" onSubmit={filtrarPorPeriodo}>
-        <FilterSelect
-          label="Filtrar por programa"
-          placeholder="Todos los programas"
-          value={filtros.programaId ?? ""}
-          options={catalogos.programas.map((p) => ({
-            value: p.id,
-            label: p.nombre,
-          }))}
-          onChange={filtrarPorPrograma}
-        />
-        <FilterSelect
-          label="Filtrar por estado"
-          placeholder="Todos los estados"
-          value={filtros.estado ?? ""}
-          options={ESTADOS_HORARIO.map((e) => ({ value: e, label: etiquetaEstadoHorario(e) }))}
-          onChange={filtrarPorEstado}
-        />
-        <input
-          type="text"
-          aria-label="Filtrar por periodo académico"
-          placeholder="Periodo académico (DD-MM-AAAA - DD-MM-AAAA)"
-          value={periodo}
-          onChange={(event) => setPeriodo(event.target.value)}
-        />
+      <form
+        className="filters horarios-filtros"
+        aria-label="Filtros de horarios"
+        onSubmit={aplicarFiltros}
+      >
+        <label className="field">
+          Programa
+          <FilterSelect
+            label="Filtrar por programa"
+            placeholder="Todos los programas"
+            value={programa}
+            options={catalogos.programas.map((p) => ({
+              value: p.id,
+              label: p.nombre,
+            }))}
+            onChange={setPrograma}
+          />
+        </label>
+        <label className="field">
+          Estado
+          <FilterSelect
+            label="Filtrar por estado"
+            placeholder="Todos los estados"
+            value={estado}
+            options={ESTADOS_HORARIO.map((e) => ({
+              value: e,
+              label: etiquetaEstadoHorario(e).replaceAll("_", " "),
+            }))}
+            onChange={setEstado}
+          />
+        </label>
+        <label className="field">
+          Período académico
+          <input
+            type="text"
+            aria-label="Filtrar por periodo académico"
+            placeholder="DD-MM-AAAA - DD-MM-AAAA"
+            value={periodo}
+            onChange={(event) => setPeriodo(event.target.value)}
+          />
+        </label>
 
         <button type="submit" className="btn">
           Filtrar
@@ -114,56 +121,59 @@ export function HorariosPage() {
         emptyMessage="No hay horarios que coincidan con los filtros."
       >
         {(pagina) => (
-          <div className="card">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Programa</th>
-                  <th scope="col">Periodo</th>
-                  <th scope="col">Coordinador</th>
-                  <th scope="col">Creado</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Bloques</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Acciones</span>
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {pagina.items.map((horario) => (
-                  <tr key={horario.id}>
-                    <td>{nombreDe(catalogos.programas, horario.programaId)}</td>
-                    <td>{horario.periodoAcademico}</td>
-                    <td>{nombreDe(catalogos.coordinadores, horario.coordinadorId)}</td>
-                    <td>{formatearFechaHora(horario.fechaCreacion)}</td>
-                    <td>
-                      <span className="badge badge--generado">
-                        {etiquetaEstadoHorario(horario.estado)}
-                      </span>
-                    </td>
-                    <td>{horario.cantTotalBloques}</td>
-                    <td className="cell-actions">
-                      <Link
-                        className="btn"
-                        to={`/horarios/${horario.id}`}
-                        aria-label={`Ver horario ${horario.periodoAcademico} de ${nombreDe(catalogos.programas, horario.programaId)}`}
-                      >
-                        Ver
-                      </Link>
-                    </td>
+          <div>
+            <p className="table-scroll-hint">Desliza la tabla para ver todas las columnas.</p>
+            <div className="card">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Programa</th>
+                    <th scope="col">Periodo</th>
+                    <th scope="col">Coordinador</th>
+                    <th scope="col">Creado</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Bloques</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Acciones</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
 
-            <Pagination
-              label="Paginación de horarios"
-              page={pagina.page}
-              pageSize={pagina.pageSize}
-              totalItems={pagina.totalItems}
-              onPageChange={setPage}
-            />
+                <tbody>
+                  {pagina.items.map((horario) => (
+                    <tr key={horario.id}>
+                      <td>{nombreDe(catalogos.programas, horario.programaId)}</td>
+                      <td className="horarios-periodo">{horario.periodoAcademico}</td>
+                      <td>{nombreDe(catalogos.coordinadores, horario.coordinadorId)}</td>
+                      <td>{formatearFechaHora(horario.fechaCreacion)}</td>
+                      <td>
+                        <span className={`badge badge--horario-${horario.estado}`}>
+                          {etiquetaEstadoHorario(horario.estado).replaceAll("_", " ")}
+                        </span>
+                      </td>
+                      <td>{horario.cantTotalBloques}</td>
+                      <td className="cell-actions">
+                        <Link
+                          className="btn"
+                          to={`/horarios/${horario.id}`}
+                          aria-label={`Ver horario ${horario.periodoAcademico} de ${nombreDe(catalogos.programas, horario.programaId)}`}
+                        >
+                          Ver
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <Pagination
+                label="Paginación de horarios"
+                page={pagina.page}
+                pageSize={pagina.pageSize}
+                totalItems={pagina.totalItems}
+                onPageChange={setPage}
+              />
+            </div>
           </div>
         )}
       </QueryContent>

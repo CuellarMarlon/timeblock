@@ -32,10 +32,15 @@ interface BuscadorSelectProps {
   placeholder: string;
   value: string;
   onChange: (id: string) => void;
+  onOptionChange?: (opcion: OpcionBuscable | null) => void;
   /** Debe ser estable: cada vez que cambia se repite la búsqueda. */
   buscar: BuscarOpciones;
   /** Mensaje de validación que se muestra debajo del campo. */
   error?: string;
+  /** Obliga a seleccionar una opción al enviar el formulario. */
+  required?: boolean;
+  /** Permite consultar registros inactivos en informes históricos. */
+  allowInactive?: boolean;
   /** `filter` para las barras de filtros: sin etiqueta visible. */
   variant?: "field" | "filter";
 }
@@ -51,11 +56,15 @@ export function BuscadorSelect({
   placeholder,
   value,
   onChange,
+  onOptionChange,
   buscar,
   error,
+  required = false,
+  allowInactive = false,
   variant = "field",
 }: BuscadorSelectProps) {
-  const errorId = `${useId()}-error`;
+  const id = useId();
+  const errorId = `${id}-error`;
   const [texto, setTexto] = useState("");
   const [consulta, setConsulta] = useState("");
   // Se recuerda la opción elegida para que siga visible si una búsqueda posterior no la incluye.
@@ -79,21 +88,29 @@ export function BuscadorSelect({
       : encontradas;
 
   function elegir(id: string) {
-    setElegida(opciones.find((o) => o.id === id) ?? null);
+    const opcion = opciones.find((o) => o.id === id) ?? null;
+    setElegida(opcion);
+    onOptionChange?.(opcion);
     onChange(id);
   }
 
   const select = (
     <select
+      id={id}
       aria-label={variant === "filter" ? label : undefined}
       value={value}
+      required={required}
       aria-invalid={error ? true : undefined}
       aria-describedby={error ? errorId : undefined}
       onChange={(event) => elegir(event.target.value)}
     >
       <option value="">{placeholder}</option>
       {opciones.map((o) => (
-        <option key={o.id} value={o.id} disabled={variant === "field" && o.activo === false}>
+        <option
+          key={o.id}
+          value={o.id}
+          disabled={!allowInactive && variant === "field" && o.activo === false}
+        >
           {o.nombre}
           {o.activo === false ? " (inactivo)" : ""}
         </option>
@@ -103,6 +120,7 @@ export function BuscadorSelect({
 
   return (
     <div className={variant === "filter" ? "buscador buscador--filtro" : "field buscador"}>
+      {variant === "field" && <label htmlFor={id}>{label}</label>}
       <input
         type="search"
         aria-label={searchLabel}
@@ -114,14 +132,7 @@ export function BuscadorSelect({
           if (event.key === "Enter") event.preventDefault();
         }}
       />
-      {variant === "filter" ? (
-        select
-      ) : (
-        <label>
-          {label}
-          {select}
-        </label>
-      )}
+      {select}
       {resultados.status === "loading" && <p className="buscador__estado">Buscando…</p>}
       {resultados.status === "success" && (
         <EstadoResultados consulta={consulta} data={resultados.data} />

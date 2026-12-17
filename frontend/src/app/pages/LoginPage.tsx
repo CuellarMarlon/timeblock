@@ -54,6 +54,9 @@ export function LoginPage() {
   return (
     <main className="login">
       <section className="login__card card" aria-labelledby={headingId}>
+        <span className="login__brand">
+          <span aria-hidden="true">T</span> Timeblock
+        </span>
         <h1 id={headingId}>Iniciar sesión</h1>
         <p>Accede a Timeblock con tu usuario y contraseña.</p>
 
@@ -67,9 +70,14 @@ export function LoginPage() {
               autoComplete="username"
               onChange={(e) => setUsuario(e.target.value)}
               aria-invalid={errores.usuario ? true : undefined}
+              aria-describedby={errores.usuario ? `${headingId}-usuario-error` : undefined}
             />
           </label>
-          {errores.usuario && <p className="field-error">{errores.usuario}</p>}
+          {errores.usuario && (
+            <p className="field-error" id={`${headingId}-usuario-error`}>
+              {errores.usuario}
+            </p>
+          )}
 
           <label>
             Contraseña
@@ -79,9 +87,14 @@ export function LoginPage() {
               autoComplete="current-password"
               onChange={(e) => setContrasena(e.target.value)}
               aria-invalid={errores.contrasena ? true : undefined}
+              aria-describedby={errores.contrasena ? `${headingId}-contrasena-error` : undefined}
             />
           </label>
-          {errores.contrasena && <p className="field-error">{errores.contrasena}</p>}
+          {errores.contrasena && (
+            <p className="field-error" id={`${headingId}-contrasena-error`}>
+              {errores.contrasena}
+            </p>
+          )}
 
           {credencialesInvalidas && (
             <p className="feedback feedback--error" role="alert">

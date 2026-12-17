@@ -67,7 +67,7 @@ export function eliminarPrograma(id: string) {
 }
 
 /** Lista asignaturas con paginación. */
-export function listarAsignaturas(params: PageParams, signal?: AbortSignal) {
+export function listarAsignaturas(params: PageParams & { nombre?: string }, signal?: AbortSignal) {
   return apiClient.get<PagedResult<Asignatura>>("/api/asignaturas", {
     query: { ...params },
     signal,

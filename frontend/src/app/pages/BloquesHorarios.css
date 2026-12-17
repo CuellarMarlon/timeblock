@@ -34,6 +34,26 @@ a.btn-icon {
   gap: 0.75rem;
 }
 
+.horarios-filtros {
+  align-items: end;
+}
+
+.horarios-periodo {
+  white-space: nowrap;
+}
+
+.table-scroll-hint {
+  display: none;
+  margin-bottom: 0.4rem;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 36rem) {
+  .table-scroll-hint {
+    display: block;
+  }
+}
+
 .filters select,
 .filters input {
   min-width: 11rem;
@@ -56,6 +76,12 @@ a.btn-icon {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+
+.disponibilidad-franja {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
 }
 
 /* Formularios de página completa dentro de una tarjeta */
@@ -172,6 +198,26 @@ a.btn-icon {
 .badge--generado {
   background: var(--accent-bg);
   color: var(--accent);
+}
+
+.badge.badge--horario-generado,
+.badge.badge--horario-validado,
+.badge.badge--horario-aprobado {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.badge.badge--horario-pendienteValidacion,
+.badge.badge--horario-enRevision,
+.badge.badge--horario-requiereRegeneracion {
+  background: #fbf1dc;
+  color: #805300;
+}
+
+.badge.badge--horario-rechazado,
+.badge.badge--horario-cancelado {
+  background: #fbe9e7;
+  color: var(--danger);
 }
 
 /* Formulario de asociación con un solo selector: el selector y el botón */

@@ -7,9 +7,17 @@ interface EstadoEntidadProps {
   activo: boolean;
   cambiar: (id: string, activo: boolean) => Promise<unknown>;
   onSaved: () => void;
+  mostrarEstado?: boolean;
 }
 
-export function EstadoEntidad({ id, nombre, activo, cambiar, onSaved }: EstadoEntidadProps) {
+export function EstadoEntidad({
+  id,
+  nombre,
+  activo,
+  cambiar,
+  onSaved,
+  mostrarEstado = true,
+}: EstadoEntidadProps) {
   const estado = useApiMutation(cambiar);
   async function alternar() {
     const resultado = await estado.run(id, !activo);
@@ -17,7 +25,11 @@ export function EstadoEntidad({ id, nombre, activo, cambiar, onSaved }: EstadoEn
   }
   return (
     <>
-      <span>{activo ? "Activo" : "Inactivo"}</span>{" "}
+      {mostrarEstado && (
+        <span className={`badge ${activo ? "badge--libre" : ""}`}>
+          {activo ? "Activo" : "Inactivo"}
+        </span>
+      )}{" "}
       <button
         type="button"
         className="btn"

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AppLayout } from "./AppLayout";
 
@@ -16,6 +17,21 @@ function renderLayout() {
 }
 
 describe("navegación de solicitudes de cambio", () => {
+  it("abre el menú y lo cierra al elegir un enlace", async () => {
+    const user = userEvent.setup();
+    mocks.sesion.mockReturnValue({
+      status: "success",
+      data: { cuentaId: "cu1", usuario: "ana", rol: "estudiante", personaId: "e1", nombre: "Ana" },
+    });
+    renderLayout();
+    const menu = screen.getByRole("button", { name: "Menú" });
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    await user.click(menu);
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("link", { name: "Mis horarios" }));
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("muestra al estudiante los accesos a crear y consultar sus solicitudes", () => {
     mocks.sesion.mockReturnValue({
       status: "success",

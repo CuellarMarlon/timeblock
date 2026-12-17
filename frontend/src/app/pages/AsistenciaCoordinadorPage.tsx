@@ -114,7 +114,7 @@ export function AsistenciaCoordinadorPage() {
   const resumen = asistencia.status === "success" ? resumirAsistencia(asistencia.data.items) : null;
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module asistencia-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>Registrar asistencia</h1>

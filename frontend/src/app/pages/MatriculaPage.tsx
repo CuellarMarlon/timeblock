@@ -279,7 +279,7 @@ export function MatriculaPage() {
 
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-danger"
               onClick={confirmarDesmatriculacion}
               disabled={eliminando}
             >

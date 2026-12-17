@@ -25,6 +25,47 @@ vi.mock("../../api/reportes", async (importOriginal) => {
   };
 });
 vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
+vi.mock("../../api/persons", () => ({
+  listarPersonas: vi.fn(async () => ({ items: [], page: 1, pageSize: 20, totalItems: 0 })),
+}));
+vi.mock("../../api/program", () => ({
+  listarAsignaturas: vi.fn(async () => ({ items: [], page: 1, pageSize: 20, totalItems: 0 })),
+}));
+vi.mock("../../api/horarios", () => ({
+  listarHorarios: vi.fn(async () => ({
+    items: [{ id: "h1", periodoAcademico: "2026-2027", estado: "validado" }],
+    page: 1,
+    pageSize: 20,
+    totalItems: 1,
+  })),
+}));
+vi.mock("./matriculaBusquedas", () => ({
+  buscarProgramas: vi.fn(async () => ({
+    items: [
+      { id: "p-1", nombre: "Programa uno" },
+      { id: "p-2", nombre: "Programa dos" },
+      { id: "p-3", nombre: "Programa tres" },
+      { id: "p1", nombre: "Medicina" },
+      { id: "p2", nombre: "Enfermería" },
+    ],
+    page: 1,
+    pageSize: 20,
+    totalItems: 5,
+  })),
+}));
+
+async function seleccionarPrograma(user: ReturnType<typeof userEvent.setup>, id: string) {
+  await screen.findByRole("option", { name: "Programa uno" });
+  await user.selectOptions(screen.getByRole("combobox", { name: "Programa" }), id);
+}
+
+async function agregarPrograma(user: ReturnType<typeof userEvent.setup>, id: string) {
+  await screen.findByRole("option", { name: "Programa uno" });
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Añadir programa a la comparación" }),
+    id,
+  );
+}
 
 function renderPage() {
   mocks.sesion.mockReturnValue({
@@ -151,9 +192,9 @@ describe("ReportesPage", () => {
     mocks.listar.mockClear();
     renderPage();
     expect(listarReporte).not.toHaveBeenCalled();
-    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-1");
+    await seleccionarPrograma(user, "p-1");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
-    expect(await screen.findByText("Medicina")).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: "Medicina" })).toBeInTheDocument();
     expect(listarReporte).toHaveBeenCalledWith(
       "horarios-generados",
       expect.objectContaining({ programaId: "p-1", page: 1, pageSize: 20 }),
@@ -165,8 +206,7 @@ describe("ReportesPage", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("tab", { name: /Bloques más impartidos/ }));
-    await user.clear(screen.getByLabelText("Programa / ID de programa"));
-    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-2");
+    await seleccionarPrograma(user, "p-2");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await waitFor(() =>
       expect(listarReporte).toHaveBeenLastCalledWith(
@@ -196,9 +236,10 @@ describe("ReportesPage", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("tab", { name: /Horarios validados/ }));
-    expect(screen.getByLabelText("ID de coordinador")).toBeRequired();
+    expect(screen.getByLabelText("Coordinador")).toBeRequired();
     await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
-    await user.type(screen.getByLabelText("IDs de programas separados por comas"), "p1, p2");
+    await agregarPrograma(user, "p1");
+    await agregarPrograma(user, "p2");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await waitFor(() =>
       expect(listarReporte).toHaveBeenLastCalledWith(
@@ -246,7 +287,8 @@ describe("ReportesPage", () => {
       totalItems: 1,
     });
     await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
-    await user.type(screen.getByLabelText("IDs de programas separados por comas"), "p1, p2");
+    await agregarPrograma(user, "p1");
+    await agregarPrograma(user, "p2");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     const tabla = await screen.findByRole("table", { name: "Por asignatura · Medicina" });
     await user.click(within(tabla).getByRole("button", { name: /Imparticiones/ }));
@@ -262,20 +304,36 @@ describe("ReportesPage", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
-    await user.type(screen.getByLabelText("IDs de programas separados por comas"), "p1");
+    await agregarPrograma(user, "p1");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("al menos dos programas distintos");
     expect(listarReporte).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Exportar página actual" })).toBeDisabled();
   });
 
+  it("evita duplicados y permite quitar programas de la comparación", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
+    await agregarPrograma(user, "p1");
+    await agregarPrograma(user, "p1");
+    const seleccionados = screen.getByRole("list", { name: "Programas seleccionados" });
+    expect(within(seleccionados).getAllByRole("listitem")).toHaveLength(1);
+    await agregarPrograma(user, "p2");
+    await user.click(screen.getByRole("button", { name: "Quitar Medicina" }));
+    expect(screen.queryByRole("button", { name: "Quitar Medicina" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("al menos dos programas distintos");
+  });
+
   it("presenta los cuatro informes de asistencia y conserva null como falta de datos", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("tab", { name: /Asistencia y desempeño/ }));
-    await user.type(screen.getByLabelText("Programa / ID de programa"), "p1");
+    await seleccionarPrograma(user, "p1");
     await user.type(screen.getByLabelText("Período académico"), "2026-2027");
-    await user.type(screen.getByLabelText("Horario (opcional)"), "h1");
+    await screen.findByRole("option", { name: "2026-2027 · validado · h1" });
+    await user.selectOptions(screen.getByLabelText("Horario (opcional)"), "h1");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     expect(
       await screen.findByRole("heading", { name: "Desempeño por horario y complejidad" }),
@@ -308,11 +366,30 @@ describe("ReportesPage", () => {
     );
   });
 
+  it("limpia el horario elegido al cambiar el programa del reporte", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Asistencia y desempeño/ }));
+    await seleccionarPrograma(user, "p1");
+    await screen.findByRole("option", { name: "2026-2027 · validado · h1" });
+    await user.selectOptions(screen.getByLabelText("Horario (opcional)"), "h1");
+    await seleccionarPrograma(user, "p-1");
+    await screen.findByRole("option", { name: "2026-2027 · validado · h1" });
+    expect(screen.getByLabelText("Horario (opcional)")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    await waitFor(() =>
+      expect(obtenerReporteAsistencia).toHaveBeenLastCalledWith(
+        expect.objectContaining({ programaId: "p-1", horarioId: undefined }),
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+
   it("ordena tablas de asistencia y conserva los nulos al final", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("tab", { name: /Asistencia y desempeño/ }));
-    await user.type(screen.getByLabelText("Programa / ID de programa"), "p1");
+    await seleccionarPrograma(user, "p1");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     const tabla = await screen.findByRole("table", { name: "Desempeño por horario y complejidad" });
     await user.click(within(tabla).getByRole("button", { name: /Tasa de asistencia/ }));
@@ -327,9 +404,9 @@ describe("ordenación de reportes", () => {
   it("ordena en el servidor y reinicia la paginación al cambiar de columna", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-1");
+    await seleccionarPrograma(user, "p-1");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
-    await screen.findByText("Medicina");
+    await screen.findByRole("cell", { name: "Medicina" });
 
     await user.click(screen.getByRole("button", { name: /Ordenar por Estado/ }));
     await waitFor(() =>
@@ -352,10 +429,50 @@ describe("ordenación de reportes", () => {
 });
 
 describe("gráficos de reportes", () => {
+  it("separa tramos sin datos y distingue las series en la leyenda", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    mocks.graficos.mockResolvedValue({
+      graficos: [
+        {
+          id: "lineas",
+          titulo: "Evolución",
+          tipo: "lineas",
+          ejeX: "Día",
+          ejeY: "Total",
+          series: [
+            {
+              nombre: "Primera",
+              puntos: [
+                { clave: "1", etiqueta: "Uno", valor: 1 },
+                { clave: "2", etiqueta: "Dos", valor: null },
+                { clave: "3", etiqueta: "Tres", valor: 3 },
+              ],
+            },
+            {
+              nombre: "Segunda",
+              puntos: [
+                { clave: "1", etiqueta: "Uno", valor: 2 },
+                { clave: "2", etiqueta: "Dos", valor: 2 },
+                { clave: "3", etiqueta: "Tres", valor: 4 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    await seleccionarPrograma(user, "p-1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    const grafico = await screen.findByRole("img", { name: "Evolución" });
+    expect(grafico.querySelectorAll(".reportes-linea--0")).toHaveLength(2);
+    expect(screen.getByText("Primera")).toHaveClass("reportes-leyenda--0");
+    expect(screen.getByText("Segunda")).toHaveClass("reportes-leyenda--1");
+  });
+
   it("presenta los indicadores y diferencia los valores sin datos", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-1");
+    await seleccionarPrograma(user, "p-1");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     expect(await screen.findByRole("heading", { name: "Horarios por estado" })).toBeInTheDocument();
     expect(screen.getByLabelText("Pendientes: sin datos")).toBeInTheDocument();
@@ -369,11 +486,10 @@ describe("gráficos de reportes", () => {
   it("consulta nuevamente los gráficos cuando cambian los filtros", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-1");
+    await seleccionarPrograma(user, "p-1");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await screen.findByRole("heading", { name: "Horarios por estado" });
-    await user.clear(screen.getByLabelText("Programa / ID de programa"));
-    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-3");
+    await seleccionarPrograma(user, "p-3");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await waitFor(() =>
       expect(obtenerGraficosReporte).toHaveBeenLastCalledWith(

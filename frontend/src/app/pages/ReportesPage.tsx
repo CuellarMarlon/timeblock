@@ -13,13 +13,30 @@ import {
 import type { FilaReporte } from "../../api/reportes";
 import { useApiQuery } from "../../api/useApiQuery";
 import { exportarReportePdf } from "../../api/exportaciones";
+import { listarPersonas } from "../../api/persons";
+import { listarAsignaturas } from "../../api/program";
+import { listarHorarios } from "../../api/horarios";
 import { puedeConsultarReportes } from "../permisosExportaciones";
 import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
+import { ErrorMessage } from "../components/ErrorMessage";
+import { BuscadorSelect, type OpcionBuscable } from "../components/BuscadorSelect";
 import { useSesionActual } from "../useSesionActual";
+import { buscarProgramas } from "./matriculaBusquedas";
 import "./ReportesPage.css";
 
 const PAGE_SIZE = 20;
+
+function buscarCoordinadores(texto: string, pageSize: number, signal: AbortSignal) {
+  return listarPersonas(
+    { nombre: texto || undefined, tipoPerfil: "coordinador", page: 1, pageSize },
+    signal,
+  );
+}
+
+function buscarAsignaturas(texto: string, pageSize: number, signal: AbortSignal) {
+  return listarAsignaturas({ nombre: texto || undefined, page: 1, pageSize }, signal);
+}
 
 const REPORTES: { id: TipoReporte; titulo: string; descripcion: string }[] = [
   {
@@ -100,7 +117,6 @@ export function ReportesPage() {
   const [aplicado, setAplicado] = useState(false);
   const [borrador, setBorrador] = useState({
     programaId: "",
-    programaIds: "",
     coordinadorId: "",
     asignaturaId: "",
     periodoAcademico: "",
@@ -117,6 +133,7 @@ export function ReportesPage() {
   const [exportando, setExportando] = useState(false);
   const [errorExportacion, setErrorExportacion] = useState("");
   const [errorFiltros, setErrorFiltros] = useState("");
+  const [programasComparados, setProgramasComparados] = useState<OpcionBuscable[]>([]);
 
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -159,14 +176,7 @@ export function ReportesPage() {
 
   function aplicarFiltros(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const idsEntrada =
-      reporte === "comparacion-programas"
-        ? borrador.programaIds
-            .split(",")
-            .map((id) => id.trim())
-            .filter(Boolean)
-        : [];
-    const ids = [...new Set(idsEntrada)];
+    const ids = programasComparados.map((programa) => programa.id);
     if (reporte === "comparacion-programas" && ids.length < 2) {
       setErrorFiltros("Indica al menos dos programas distintos.");
       return;
@@ -223,11 +233,11 @@ export function ReportesPage() {
     setReporte(valor);
     setAplicado(false);
     setErrorFiltros("");
+    setProgramasComparados([]);
     setFiltros(FILTROS_INICIALES);
     setOrden({});
     setBorrador({
       programaId: "",
-      programaIds: "",
       coordinadorId: "",
       asignaturaId: "",
       periodoAcademico: "",
@@ -294,9 +304,26 @@ export function ReportesPage() {
             key={item.id}
             type="button"
             role="tab"
+            id={`reporte-tab-${item.id}`}
+            aria-controls="reporte-panel"
             aria-selected={reporte === item.id}
+            tabIndex={reporte === item.id ? 0 : -1}
             className={reporte === item.id ? "reportes-tab reportes-tab--active" : "reportes-tab"}
             onClick={() => cambiarReporte(item.id)}
+            onKeyDown={(event) => {
+              let siguiente: number;
+              if (event.key === "ArrowRight") siguiente = (index + 1) % REPORTES.length;
+              else if (event.key === "ArrowLeft")
+                siguiente = (index - 1 + REPORTES.length) % REPORTES.length;
+              else if (event.key === "Home") siguiente = 0;
+              else if (event.key === "End") siguiente = REPORTES.length - 1;
+              else return;
+              event.preventDefault();
+              cambiarReporte(REPORTES[siguiente].id);
+              event.currentTarget.parentElement
+                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                [siguiente]?.focus();
+            }}
           >
             <span className="reportes-tab-index">0{index + 1}</span>
             <span>{item.titulo}</span>
@@ -304,352 +331,400 @@ export function ReportesPage() {
         ))}
       </div>
 
-      <div className="reportes-intro">
-        <div>
-          <h2>{REPORTES.find((item) => item.id === reporte)?.titulo}</h2>
-          <p>{descripcion}</p>
-        </div>
-        <span className="reportes-tag">Reporte oficial</span>
-      </div>
-
-      <form className="reportes-filtros" aria-label="Filtros del reporte" onSubmit={aplicarFiltros}>
-        <div className="reportes-filtros-heading">
+      <div
+        className="reportes-panel"
+        role="tabpanel"
+        id="reporte-panel"
+        aria-labelledby={`reporte-tab-${reporte}`}
+      >
+        <div className="reportes-intro">
           <div>
-            <h3>Filtros de consulta</h3>
-            <p>Acota los resultados sin perder la visión general.</p>
+            <h2>{REPORTES.find((item) => item.id === reporte)?.titulo}</h2>
+            <p>{descripcion}</p>
           </div>
-          <button className="btn btn-primary" type="submit">
-            Aplicar filtros
-          </button>
         </div>
-        <div className="reportes-filtros-grid">
-          {reporte !== "comparacion-programas" && (
-            <label>
-              Programa / ID de programa
-              <input
-                value={borrador.programaId}
-                onChange={(e) => setBorrador((v) => ({ ...v, programaId: e.target.value }))}
-                required={reporte !== "horarios-validados"}
+
+        <form
+          className="reportes-filtros"
+          aria-label="Filtros del reporte"
+          onSubmit={aplicarFiltros}
+        >
+          <div className="reportes-filtros-heading">
+            <div>
+              <h3>Filtros de consulta</h3>
+              <p>Acota los resultados sin perder la visión general.</p>
+            </div>
+            <button className="btn btn-primary" type="submit">
+              Aplicar filtros
+            </button>
+          </div>
+          <div className="reportes-filtros-grid">
+            {reporte !== "comparacion-programas" && (
+              <BuscadorSelect
+                label="Programa"
+                searchLabel="Buscar programa"
                 placeholder={
-                  reporte === "horarios-validados" ? "Todos los programas" : "ID de programa"
+                  reporte === "horarios-validados"
+                    ? "Todos los programas"
+                    : "Selecciona un programa"
                 }
+                buscar={buscarProgramas}
+                allowInactive
+                value={borrador.programaId}
+                onChange={(programaId) => setBorrador((v) => ({ ...v, programaId, horarioId: "" }))}
+                required={reporte !== "horarios-validados"}
               />
-            </label>
-          )}
-          {reporte === "comparacion-programas" && (
-            <label>
-              IDs de programas separados por comas
-              <input
+            )}
+            {reporte === "comparacion-programas" && (
+              <div className="reportes-programas">
+                <BuscadorSelect
+                  label="Añadir programa a la comparación"
+                  searchLabel="Buscar programa para comparar"
+                  placeholder="Selecciona un programa"
+                  buscar={buscarProgramas}
+                  value=""
+                  onChange={() => {}}
+                  onOptionChange={(opcion) => {
+                    if (opcion)
+                      setProgramasComparados((actuales) =>
+                        actuales.some((programa) => programa.id === opcion.id)
+                          ? actuales
+                          : [...actuales, opcion],
+                      );
+                  }}
+                  allowInactive
+                />
+                <p>Selecciona al menos dos programas.</p>
+                {programasComparados.length > 0 && (
+                  <ul className="reportes-programas-lista" aria-label="Programas seleccionados">
+                    {programasComparados.map((programa) => (
+                      <li key={programa.id}>
+                        {programa.nombre}
+                        {programa.activo === false ? " (inactivo)" : ""}
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          aria-label={`Quitar ${programa.nombre}`}
+                          onClick={() =>
+                            setProgramasComparados((actuales) =>
+                              actuales.filter((item) => item.id !== programa.id),
+                            )
+                          }
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {reporte === "horarios-validados" && (
+              <BuscadorSelect
+                label="Coordinador"
+                searchLabel="Buscar coordinador"
+                placeholder="Selecciona un coordinador"
+                buscar={buscarCoordinadores}
                 required
-                value={borrador.programaIds}
-                onChange={(e) => setBorrador((v) => ({ ...v, programaIds: e.target.value }))}
-                placeholder="ID-1, ID-2"
-              />
-            </label>
-          )}
-          {reporte === "horarios-validados" && (
-            <label>
-              ID de coordinador
-              <input
-                required
+                allowInactive
                 value={borrador.coordinadorId}
-                onChange={(e) => setBorrador((v) => ({ ...v, coordinadorId: e.target.value }))}
+                onChange={(coordinadorId) => setBorrador((v) => ({ ...v, coordinadorId }))}
               />
-            </label>
-          )}
-          {reporte === "asistencia-desempeno" && (
-            <>
-              <label>
-                Horario (opcional)
-                <input
+            )}
+            {reporte === "asistencia-desempeno" && (
+              <>
+                <SelectorHorarioReporte
+                  key={borrador.programaId}
+                  programaId={borrador.programaId}
                   value={borrador.horarioId}
-                  onChange={(e) => setBorrador((v) => ({ ...v, horarioId: e.target.value }))}
+                  onChange={(horarioId) => setBorrador((v) => ({ ...v, horarioId }))}
                 />
-              </label>
+                <label>
+                  Desde
+                  <input
+                    type="date"
+                    value={borrador.desde}
+                    onChange={(e) => setBorrador((v) => ({ ...v, desde: e.target.value }))}
+                  />
+                </label>
+                <label>
+                  Hasta
+                  <input
+                    type="date"
+                    value={borrador.hasta}
+                    onChange={(e) => setBorrador((v) => ({ ...v, hasta: e.target.value }))}
+                  />
+                </label>
+              </>
+            )}
+            {reporte !== "horarios-validados" && (
               <label>
-                Desde
+                Período académico
                 <input
-                  type="date"
-                  value={borrador.desde}
-                  onChange={(e) => setBorrador((v) => ({ ...v, desde: e.target.value }))}
+                  placeholder="DD-MM-AAAA - DD-MM-AAAA"
+                  value={borrador.periodoAcademico}
+                  onChange={(e) => setBorrador((v) => ({ ...v, periodoAcademico: e.target.value }))}
                 />
               </label>
+            )}
+            {reporte === "horarios-validados" && (
+              <>
+                <label>
+                  Desde
+                  <input
+                    type="date"
+                    value={borrador.desde}
+                    onChange={(e) => setBorrador((v) => ({ ...v, desde: e.target.value }))}
+                  />
+                </label>
+                <label>
+                  Hasta
+                  <input
+                    type="date"
+                    value={borrador.hasta}
+                    onChange={(e) => setBorrador((v) => ({ ...v, hasta: e.target.value }))}
+                  />
+                </label>
+              </>
+            )}
+            {reporte === "horarios-generados" && (
               <label>
-                Hasta
-                <input
-                  type="date"
-                  value={borrador.hasta}
-                  onChange={(e) => setBorrador((v) => ({ ...v, hasta: e.target.value }))}
-                />
-              </label>
-            </>
-          )}
-          {reporte !== "horarios-validados" && (
-            <label>
-              Período académico
-              <input
-                placeholder="DD-MM-AAAA - DD-MM-AAAA"
-                value={borrador.periodoAcademico}
-                onChange={(e) => setBorrador((v) => ({ ...v, periodoAcademico: e.target.value }))}
-              />
-            </label>
-          )}
-          {reporte === "horarios-validados" && (
-            <>
-              <label>
-                Desde
-                <input
-                  type="date"
-                  value={borrador.desde}
-                  onChange={(e) => setBorrador((v) => ({ ...v, desde: e.target.value }))}
-                />
-              </label>
-              <label>
-                Hasta
-                <input
-                  type="date"
-                  value={borrador.hasta}
-                  onChange={(e) => setBorrador((v) => ({ ...v, hasta: e.target.value }))}
-                />
-              </label>
-            </>
-          )}
-          {reporte === "horarios-generados" && (
-            <label>
-              Estado
-              <select
-                value={borrador.estado}
-                onChange={(e) => setBorrador((v) => ({ ...v, estado: e.target.value }))}
-              >
-                <option value="">Cualquier estado</option>
-                <option value="generado">Generado</option>
-                <option value="pendienteValidacion">Pendiente de validación</option>
-                <option value="validado">Validado</option>
-                <option value="enRevision">En revisión</option>
-                <option value="aprobado">Aprobado</option>
-                <option value="requiereRegeneracion">Requiere regeneración</option>
-                <option value="rechazado">Rechazado</option>
-                <option value="cancelado">Cancelado</option>
-              </select>
-            </label>
-          )}
-          {reporte === "bloques-mas-impartidos" && (
-            <>
-              <label>
-                Complejidad
+                Estado
                 <select
-                  value={borrador.complejidad}
-                  onChange={(e) => setBorrador((v) => ({ ...v, complejidad: e.target.value }))}
+                  value={borrador.estado}
+                  onChange={(e) => setBorrador((v) => ({ ...v, estado: e.target.value }))}
                 >
-                  <option value="">Todas</option>
-                  <option value="bajo">Bajo</option>
-                  <option value="medio">Medio</option>
-                  <option value="alto">Alto</option>
+                  <option value="">Cualquier estado</option>
+                  <option value="generado">Generado</option>
+                  <option value="pendienteValidacion">Pendiente de validación</option>
+                  <option value="validado">Validado</option>
+                  <option value="enRevision">En revisión</option>
+                  <option value="aprobado">Aprobado</option>
+                  <option value="requiereRegeneracion">Requiere regeneración</option>
+                  <option value="rechazado">Rechazado</option>
+                  <option value="cancelado">Cancelado</option>
                 </select>
               </label>
-              <label>
-                ID de asignatura
-                <input
-                  value={borrador.asignaturaId}
-                  onChange={(e) => setBorrador((v) => ({ ...v, asignaturaId: e.target.value }))}
+            )}
+            {reporte === "bloques-mas-impartidos" && (
+              <>
+                <label>
+                  Complejidad
+                  <select
+                    value={borrador.complejidad}
+                    onChange={(e) => setBorrador((v) => ({ ...v, complejidad: e.target.value }))}
+                  >
+                    <option value="">Todas</option>
+                    <option value="bajo">Bajo</option>
+                    <option value="medio">Medio</option>
+                    <option value="alto">Alto</option>
+                  </select>
+                </label>
+                <BuscadorSelect
+                  label="Asignatura"
+                  searchLabel="Buscar asignatura"
                   placeholder="Todas las asignaturas"
+                  buscar={buscarAsignaturas}
+                  allowInactive
+                  value={borrador.asignaturaId}
+                  onChange={(asignaturaId) => setBorrador((v) => ({ ...v, asignaturaId }))}
+                />
+              </>
+            )}
+            {reporte === "bloques-mas-impartidos" && (
+              <label>
+                Límite de bloques
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={borrador.limite}
+                  onChange={(e) => setBorrador((v) => ({ ...v, limite: e.target.value }))}
                 />
               </label>
-            </>
-          )}
-          {reporte === "bloques-mas-impartidos" && (
-            <label>
-              Límite de bloques
-              <input
-                type="number"
-                min="1"
-                max="100"
-                value={borrador.limite}
-                onChange={(e) => setBorrador((v) => ({ ...v, limite: e.target.value }))}
-              />
-            </label>
-          )}
-        </div>
-        {errorFiltros && <p role="alert">{errorFiltros}</p>}
-      </form>
-
-      {reporte !== "asistencia-desempeno" && (
-        <section className="reportes-graficos" aria-labelledby="reportes-graficos-titulo">
-          <div className="reportes-resultados-heading">
-            <div>
-              <p className="reportes-eyebrow">VISUALIZACIÓN</p>
-              <h2 id="reportes-graficos-titulo">Indicadores gráficos</h2>
-              <p>
-                Los gráficos representan el conjunto completo de datos filtrados, no solo la página
-                actual.
-              </p>
-            </div>
-          </div>
-          {resultadoGraficos.status === "loading" && (
-            <p className="reportes-graficos-estado">Calculando gráficos…</p>
-          )}
-          {resultadoGraficos.status === "error" && (
-            <div className="reportes-graficos-error" role="alert">
-              <p>No fue posible cargar los gráficos.</p>
-              <button
-                className="btn btn-secondary"
-                type="button"
-                onClick={resultadoGraficos.reload}
-              >
-                Reintentar gráficos
-              </button>
-            </div>
-          )}
-          {resultadoGraficos.status === "success" &&
-            (resultadoGraficos.data.graficos.length > 0 ? (
-              <div className="reportes-graficos-grid">
-                {resultadoGraficos.data.graficos.map((grafico) => (
-                  <GraficoCard key={grafico.id} grafico={grafico} />
-                ))}
-              </div>
-            ) : (
-              <p className="reportes-graficos-estado">
-                No hay indicadores gráficos para este reporte.
-              </p>
-            ))}
-        </section>
-      )}
-
-      <section className="reportes-exportacion" aria-label="Exportar reporte">
-        <div>
-          <h3>Exportar resultados</h3>
-          <p>
-            {reporte === "asistencia-desempeno"
-              ? "El PDF incluye los cuatro informes y gráficos con los filtros aplicados."
-              : "El PDF conserva los filtros y el orden aplicados. Los gráficos representan todos los datos filtrados."}
-          </p>
-        </div>
-        <div className="reportes-exportacion-acciones">
-          <button
-            className="btn btn-secondary"
-            type="button"
-            disabled={exportando || !aplicado}
-            onClick={() => void descargarReporte(false)}
-          >
-            {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
-          </button>
-          <button
-            className="btn btn-primary"
-            type="button"
-            disabled={
-              exportando ||
-              REPORTES_SIN_PAGINACION.has(reporte) ||
-              resultado.status !== "success" ||
-              resultado.data.items.length === 0
-            }
-            onClick={() => void descargarReporte(true)}
-          >
-            Exportar página actual
-          </button>
-        </div>
-        {errorExportacion && (
-          <p className="reportes-exportacion-error" role="alert">
-            {errorExportacion}
-          </p>
-        )}
-      </section>
-
-      {reporte === "asistencia-desempeno" ? (
-        <QueryContent
-          query={resultadoAsistencia}
-          onRetry={resultadoAsistencia.reload}
-          loadingLabel="Cargando reportes de asistencia…"
-          emptyMessage="Aplica filtros para consultar los datos de asistencia."
-        >
-          {(datos) => datos && <ReportesAsistenciaView datos={datos} />}
-        </QueryContent>
-      ) : (
-        <>
-          <div className="reportes-resultados-heading">
-            <div>
-              <h2>Resultados</h2>
-              <p>Datos obtenidos del conjunto filtrado.</p>
-            </div>
-            {resultado.status === "success" && (
-              <span className="reportes-count">
-                {resultado.data.totalItems.toLocaleString("es-ES")} registros
-              </span>
             )}
           </div>
-          <QueryContent
-            query={resultado}
-            onRetry={resultado.reload}
-            loadingLabel="Cargando reporte…"
-            emptyMessage="No hay resultados para los filtros seleccionados."
-          >
-            {(pagina) => (
-              <div className="card reportes-tabla-card">
-                <div className="reportes-tabla-scroll">
-                  <table className="table reportes-tabla">
-                    <thead>
-                      <tr>
-                        {columnas.map((columna) => {
-                          const activa = orden.ordenarPor === columna;
-                          return (
-                            <th
-                              key={columna}
-                              scope="col"
-                              aria-sort={
-                                activa
-                                  ? orden.direccion === "asc"
-                                    ? "ascending"
-                                    : "descending"
-                                  : "none"
-                              }
-                            >
-                              <button
-                                type="button"
-                                className="reportes-orden"
-                                onClick={() => cambiarOrden(columna)}
-                                aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
-                              >
-                                {etiquetaColumna(columna)}
-                                <span aria-hidden="true" className="reportes-orden-indicador">
-                                  {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
-                                </span>
-                              </button>
-                            </th>
-                          );
-                        })}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pagina.items.map((fila, indice) => (
-                        <tr key={String(fila.id ?? fila.clave ?? indice)}>
-                          {columnas.map((columna) => (
-                            <td key={columna}>{formatearValor(valorColumna(fila, columna))}</td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          {errorFiltros && <p role="alert">{errorFiltros}</p>}
+        </form>
+
+        {reporte !== "asistencia-desempeno" && (
+          <section className="reportes-graficos" aria-labelledby="reportes-graficos-titulo">
+            <div className="reportes-resultados-heading">
+              <div>
+                <p className="reportes-eyebrow">VISUALIZACIÓN</p>
+                <h2 id="reportes-graficos-titulo">Indicadores gráficos</h2>
+                <p>
+                  Los gráficos representan el conjunto completo de datos filtrados, no solo la
+                  página actual.
+                </p>
+              </div>
+            </div>
+            {resultadoGraficos.status === "loading" && (
+              <p className="reportes-graficos-estado">Calculando gráficos…</p>
+            )}
+            {resultadoGraficos.status === "error" && (
+              <div className="reportes-graficos-error" role="alert">
+                <p>No fue posible cargar los gráficos.</p>
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  onClick={resultadoGraficos.reload}
+                >
+                  Reintentar gráficos
+                </button>
+              </div>
+            )}
+            {resultadoGraficos.status === "success" &&
+              (resultadoGraficos.data.graficos.length > 0 ? (
+                <div className="reportes-graficos-grid">
+                  {resultadoGraficos.data.graficos.map((grafico) => (
+                    <GraficoCard key={grafico.id} grafico={grafico} />
+                  ))}
                 </div>
-                {reporte === "comparacion-programas" && (
-                  <TablasDistribucionComparacion filas={pagina.items} />
-                )}
-                {orden.ordenarPor && (
-                  <p className="reportes-orden-resumen" role="status">
-                    Ordenado por {etiquetaColumna(orden.ordenarPor)} ·{" "}
-                    {orden.direccion === "asc" ? "Ascendente" : "Descendente"}
-                  </p>
-                )}
-                <Pagination
-                  label="Paginación de reportes"
-                  page={pagina.page}
-                  pageSize={pagina.pageSize}
-                  totalItems={pagina.totalItems}
-                  onPageChange={setPage}
-                />
-              </div>
-            )}
+              ) : (
+                <p className="reportes-graficos-estado">
+                  No hay indicadores gráficos para este reporte.
+                </p>
+              ))}
+          </section>
+        )}
+
+        <section className="reportes-exportacion" aria-label="Exportar reporte">
+          <div>
+            <h3>Exportar resultados</h3>
+            <p>
+              {reporte === "asistencia-desempeno"
+                ? "El PDF incluye los cuatro informes y gráficos con los filtros aplicados."
+                : "El PDF conserva los filtros y el orden aplicados. Los gráficos representan todos los datos filtrados."}
+            </p>
+          </div>
+          <div className="reportes-exportacion-acciones">
+            <button
+              className="btn btn-secondary"
+              type="button"
+              disabled={exportando || !aplicado}
+              onClick={() => void descargarReporte(false)}
+            >
+              {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
+            </button>
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={
+                exportando ||
+                REPORTES_SIN_PAGINACION.has(reporte) ||
+                resultado.status !== "success" ||
+                resultado.data.items.length === 0
+              }
+              onClick={() => void descargarReporte(true)}
+            >
+              Exportar página actual
+            </button>
+          </div>
+          {errorExportacion && (
+            <p className="reportes-exportacion-error" role="alert">
+              {errorExportacion}
+            </p>
+          )}
+        </section>
+
+        {reporte === "asistencia-desempeno" ? (
+          <QueryContent
+            query={resultadoAsistencia}
+            onRetry={resultadoAsistencia.reload}
+            loadingLabel="Cargando reportes de asistencia…"
+            emptyMessage="Aplica filtros para consultar los datos de asistencia."
+          >
+            {(datos) => datos && <ReportesAsistenciaView datos={datos} />}
           </QueryContent>
-        </>
-      )}
+        ) : (
+          <>
+            <div className="reportes-resultados-heading">
+              <div>
+                <h2>Resultados</h2>
+                <p>Datos obtenidos del conjunto filtrado.</p>
+              </div>
+              {resultado.status === "success" && (
+                <span className="reportes-count">
+                  {resultado.data.totalItems.toLocaleString("es-ES")} registros
+                </span>
+              )}
+            </div>
+            <QueryContent
+              query={resultado}
+              onRetry={resultado.reload}
+              loadingLabel="Cargando reporte…"
+              emptyMessage="No hay resultados para los filtros seleccionados."
+            >
+              {(pagina) => (
+                <div className="card reportes-tabla-card">
+                  <div className="reportes-tabla-scroll">
+                    <table className="table reportes-tabla">
+                      <thead>
+                        <tr>
+                          {columnas.map((columna) => {
+                            const activa = orden.ordenarPor === columna;
+                            return (
+                              <th
+                                key={columna}
+                                scope="col"
+                                aria-sort={
+                                  activa
+                                    ? orden.direccion === "asc"
+                                      ? "ascending"
+                                      : "descending"
+                                    : "none"
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  className="reportes-orden"
+                                  onClick={() => cambiarOrden(columna)}
+                                  aria-label={`Ordenar por ${etiquetaColumna(columna)}${activa ? (orden.direccion === "asc" ? ", actualmente ascendente" : ", actualmente descendente") : ""}`}
+                                >
+                                  {etiquetaColumna(columna)}
+                                  <span aria-hidden="true" className="reportes-orden-indicador">
+                                    {activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}
+                                  </span>
+                                </button>
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagina.items.map((fila, indice) => (
+                          <tr key={String(fila.id ?? fila.clave ?? indice)}>
+                            {columnas.map((columna) => (
+                              <td key={columna}>{formatearValor(valorColumna(fila, columna))}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {reporte === "comparacion-programas" && (
+                    <TablasDistribucionComparacion filas={pagina.items} />
+                  )}
+                  {orden.ordenarPor && (
+                    <p className="reportes-orden-resumen" role="status">
+                      Ordenado por {etiquetaColumna(orden.ordenarPor)} ·{" "}
+                      {orden.direccion === "asc" ? "Ascendente" : "Descendente"}
+                    </p>
+                  )}
+                  <Pagination
+                    label="Paginación de reportes"
+                    page={pagina.page}
+                    pageSize={pagina.pageSize}
+                    totalItems={pagina.totalItems}
+                    onPageChange={setPage}
+                  />
+                </div>
+              )}
+            </QueryContent>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -733,6 +808,74 @@ function formatearValor(valor: unknown): string {
   return String(valor);
 }
 
+function SelectorHorarioReporte({
+  programaId,
+  value,
+  onChange,
+}: {
+  programaId: string;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [seleccionado, setSeleccionado] = useState<{ id: string; etiqueta: string } | null>(null);
+  const cargar = useCallback(
+    (signal: AbortSignal) =>
+      programaId
+        ? listarHorarios({ programaId }, { page, pageSize: 20 }, signal)
+        : Promise.resolve({ items: [], page: 1, pageSize: 20, totalItems: 0 }),
+    [programaId, page],
+  );
+  const horarios = useApiQuery(cargar);
+  const opciones =
+    horarios.status === "success"
+      ? horarios.data.items.map((horario) => ({
+          id: horario.id,
+          etiqueta: `${horario.periodoAcademico} · ${horario.estado} · ${horario.id.slice(0, 8)}`,
+        }))
+      : [];
+  if (seleccionado && seleccionado.id === value && !opciones.some((opcion) => opcion.id === value))
+    opciones.unshift(seleccionado);
+  return (
+    <div className="field">
+      <label>
+        Horario (opcional)
+        <select
+          value={value}
+          disabled={!programaId || horarios.status === "loading"}
+          onChange={(event) => {
+            const id = event.target.value;
+            setSeleccionado(opciones.find((opcion) => opcion.id === id) ?? null);
+            onChange(id);
+          }}
+        >
+          <option value="">
+            {programaId ? "Todos los horarios" : "Selecciona primero un programa"}
+          </option>
+          {opciones.map((opcion) => (
+            <option key={opcion.id} value={opcion.id}>
+              {opcion.etiqueta}
+            </option>
+          ))}
+        </select>
+      </label>
+      {programaId && horarios.status === "loading" && <small>Cargando horarios…</small>}
+      {horarios.status === "error" && (
+        <ErrorMessage error={horarios.error} onRetry={horarios.reload} />
+      )}
+      {horarios.status === "success" && horarios.data.totalItems > horarios.data.pageSize && (
+        <Pagination
+          label="Paginación de horarios para el reporte"
+          page={horarios.data.page}
+          pageSize={horarios.data.pageSize}
+          totalItems={horarios.data.totalItems}
+          onPageChange={setPage}
+        />
+      )}
+    </div>
+  );
+}
+
 function GraficoCard({ grafico }: { grafico: GraficoReporte }) {
   const puntos = grafico.series.flatMap((serie) => serie.puntos);
   const valores = puntos
@@ -797,8 +940,10 @@ function GraficoCard({ grafico }: { grafico: GraficoReporte }) {
       )}
       {grafico.tipo === "lineas" && (
         <div className="reportes-grafico-leyenda">
-          {grafico.series.map((serie) => (
-            <span key={serie.nombre}>{serie.nombre}</span>
+          {grafico.series.map((serie, indice) => (
+            <span key={serie.nombre} className={`reportes-leyenda--${indice % 4}`}>
+              {serie.nombre}
+            </span>
           ))}
         </div>
       )}
@@ -1117,23 +1262,37 @@ function GraficoLineas({
 }) {
   const etiquetas = grafico.series[0]?.puntos ?? [];
   const x = (indice: number) =>
-    etiquetas.length <= 1 ? 50 : 24 + (indice / (etiquetas.length - 1)) * 452;
+    etiquetas.length <= 1 ? 60 : 60 + (indice / (etiquetas.length - 1)) * 416;
   const y = (valor: number) => 166 - ((valor - minimo) / rango) * 142;
   return (
     <div className="reportes-lineas-contenedor">
       <svg viewBox="0 0 500 190" role="img" aria-label={grafico.titulo}>
-        <line x1="24" y1="166" x2="476" y2="166" className="reportes-eje" />
+        <line x1="60" y1="166" x2="476" y2="166" className="reportes-eje" />
+        <text x="54" y="28" textAnchor="end" className="reportes-eje-etiqueta">
+          {formatearNumero(minimo + rango)}
+        </text>
+        <text x="54" y="166" textAnchor="end" className="reportes-eje-etiqueta">
+          {formatearNumero(minimo)}
+        </text>
         {grafico.series.map((serie, indice) => {
-          const coords = serie.puntos
-            .map((punto, i) => (punto.valor === null ? null : `${x(i)},${y(punto.valor)}`))
-            .filter(Boolean)
-            .join(" ");
+          const segmentos: string[][] = [];
+          serie.puntos.forEach((punto, i) => {
+            if (punto.valor === null) {
+              if (segmentos.at(-1)?.length) segmentos.push([]);
+            } else {
+              if (!segmentos.length) segmentos.push([]);
+              segmentos[segmentos.length - 1].push(`${x(i)},${y(punto.valor)}`);
+            }
+          });
           return (
             <g key={serie.nombre}>
-              <polyline
-                points={coords}
-                className={`reportes-linea reportes-linea--${indice % 4}`}
-              />
+              {segmentos.map((segmento, posicion) => (
+                <polyline
+                  key={posicion}
+                  points={segmento.join(" ")}
+                  className={`reportes-linea reportes-linea--${indice % 4}`}
+                />
+              ))}
               {serie.puntos.map((punto, i) =>
                 punto.valor === null ? null : (
                   <circle

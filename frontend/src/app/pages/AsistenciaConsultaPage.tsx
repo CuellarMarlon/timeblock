@@ -148,7 +148,7 @@ function AsistenciaConsultaBase({ perfil }: { perfil: PerfilConsulta }) {
   const esEstudiante = perfil === "estudiante";
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module asistencia-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>{esEstudiante ? "Mi asistencia" : "Consulta de asistencia"}</h1>

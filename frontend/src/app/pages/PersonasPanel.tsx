@@ -115,6 +115,7 @@ export function PersonasPanel() {
                     <th scope="col">Nombre</th>
                     <th scope="col">Perfil</th>
                     <th scope="col">Detalle</th>
+                    <th scope="col">Estado</th>
                     <th scope="col">
                       <span className="visually-hidden">Acciones</span>
                     </th>
@@ -137,6 +138,11 @@ export function PersonasPanel() {
                             : undefined,
                         )}
                       </td>
+                      <td>
+                        <span className={`badge ${persona.activo !== false ? "badge--libre" : ""}`}>
+                          {persona.activo !== false ? "Activo" : "Inactivo"}
+                        </span>
+                      </td>
                       <td className="cell-actions">
                         <EstadoEntidad
                           id={persona.id}
@@ -144,6 +150,7 @@ export function PersonasPanel() {
                           activo={persona.activo !== false}
                           cambiar={cambiarEstadoPersona}
                           onSaved={personas.reload}
+                          mostrarEstado={false}
                         />
                         {persona.perfil.tipo === "coordinador" && (
                           <button
@@ -243,7 +250,7 @@ export function PersonasPanel() {
             </button>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-danger"
               onClick={confirmarEliminacion}
               disabled={eliminando}
             >

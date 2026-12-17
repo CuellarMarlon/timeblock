@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useId, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { listarAsignacionesEstudiante } from "../../api/asignaciones";
 import {
@@ -17,6 +17,7 @@ const PAGE_SIZE = 100;
 
 export function SolicitudCambioNuevaPage() {
   const navigate = useNavigate();
+  const motivoAyudaId = useId();
   const sesion = useSesionActual();
   const esEstudiante = sesion.status === "success" && sesion.data.rol === "estudiante";
   const estudianteId = esEstudiante ? sesion.data.personaId : null;
@@ -141,8 +142,9 @@ export function SolicitudCambioNuevaPage() {
                         key={`${asignacion.horarioId}-${asignacion.fechaAsignacion}`}
                         value={asignacion.horarioId}
                       >
-                        {asignacion.periodoAcademico} · Programa {asignacion.programaId.slice(0, 8)}{" "}
-                        · Horario {asignacion.horarioId.slice(0, 8)}
+                        {asignacion.programaNombre ??
+                          `Programa ${asignacion.programaId.slice(0, 8)}`}{" "}
+                        · {asignacion.periodoAcademico} · Horario {asignacion.horarioId.slice(0, 8)}
                       </option>
                     ))}
                   </select>
@@ -186,12 +188,15 @@ export function SolicitudCambioNuevaPage() {
                     maxLength={2000}
                     placeholder="Describe las razones por las que necesitas cambiar este horario…"
                     aria-invalid={Boolean(errorMotivo)}
+                    aria-describedby={motivoAyudaId}
                   />
                   <span className="solicitud-textarea-footer">
                     {errorMotivo ? (
-                      <small role="alert">{errorMotivo}</small>
+                      <small id={motivoAyudaId} role="alert">
+                        {errorMotivo}
+                      </small>
                     ) : (
-                      <small>Máximo 2000 caracteres.</small>
+                      <small id={motivoAyudaId}>Máximo 2000 caracteres.</small>
                     )}
                     <small>{motivo.length}/2000</small>
                   </span>

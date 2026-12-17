@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { routes } from "./router";
@@ -31,13 +31,21 @@ const modules = [
 describe("navegación", () => {
   it.each(modules)("el enlace $link apunta a $href", ({ link, href, rol }) => {
     renderAt("/", rol);
-    expect(screen.getByRole("link", { name: link })).toHaveAttribute("href", href);
+    expect(
+      within(screen.getByRole("navigation", { name: "Navegación principal" })).getByRole("link", {
+        name: link,
+      }),
+    ).toHaveAttribute("href", href);
   });
 
   it.each(modules)("al pulsar $link se abre su página", async ({ link, rol }) => {
     const user = userEvent.setup();
     renderAt("/", rol);
-    await user.click(screen.getByRole("link", { name: link }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Navegación principal" })).getByRole("link", {
+        name: link,
+      }),
+    );
     expect(screen.getByRole("heading", { level: 1, name: link })).toBeInTheDocument();
   });
 
@@ -50,10 +58,11 @@ describe("navegación", () => {
     unmount();
 
     const estudiante = renderAt("/", "estudiante");
-    expect(screen.getByRole("link", { name: "Mi asistencia" })).toHaveAttribute(
-      "href",
-      "/asistencia/mi",
-    );
+    expect(
+      within(screen.getByRole("navigation", { name: "Navegación principal" })).getByRole("link", {
+        name: "Mi asistencia",
+      }),
+    ).toHaveAttribute("href", "/asistencia/mi");
     expect(screen.queryByRole("link", { name: "Asistencia" })).not.toBeInTheDocument();
     estudiante.unmount();
 
@@ -103,6 +112,10 @@ describe("navegación", () => {
     unmount();
     renderAt("/", "jefeDepartamento");
     expect(screen.queryByRole("link", { name: "Bloques de contenido" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Horarios" })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("navigation", { name: "Navegación principal" })).getByRole("link", {
+        name: "Horarios",
+      }),
+    ).toBeInTheDocument();
   });
 });

@@ -4,6 +4,9 @@ import { BandejaSolicitudesCambioPage } from "./BandejaSolicitudesCambioPage";
 
 const mocks = vi.hoisted(() => ({ sesion: vi.fn(), listar: vi.fn(), obtener: vi.fn() }));
 vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
+vi.mock("../../api/program", () => ({
+  obtenerPrograma: vi.fn(async () => ({ id: "p1", nombre: "Medicina", planEstudio: "Plan" })),
+}));
 vi.mock("../../api/solicitudesCambio", async () => {
   const actual = await vi.importActual<typeof import("../../api/solicitudesCambio")>(
     "../../api/solicitudesCambio",
@@ -69,6 +72,7 @@ describe("bandeja de solicitudes de cambio del coordinador", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Revisar →" }));
     expect(await screen.findByText("Información para revisión")).toBeInTheDocument();
     expect(await screen.findByText("Luis Gómez")).toBeInTheDocument();
+    expect(await screen.findByText("Medicina")).toBeInTheDocument();
     expect(mocks.obtener).toHaveBeenCalledWith("s1", expect.any(AbortSignal));
   });
 

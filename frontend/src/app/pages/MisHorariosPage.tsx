@@ -31,45 +31,51 @@ function Asignaciones({ estudianteId }: { estudianteId: string }) {
       emptyMessage="Todavía no tienes horarios asignados."
     >
       {(pagina) => (
-        <div className="card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Programa</th>
-                <th scope="col">Periodo académico</th>
-                <th scope="col">Asignado</th>
-                <th scope="col">Fin</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Detalle</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pagina.items.map((a) => (
-                <tr key={`${a.horarioId}-${a.fechaAsignacion}`}>
-                  <td>{a.programaNombre ?? a.programaId}</td>
-                  <td>{a.periodoAcademico}</td>
-                  <td>{formatearFechaHora(a.fechaAsignacion)}</td>
-                  <td>{a.fechaFinAsignacion ? formatearFechaHora(a.fechaFinAsignacion) : "—"}</td>
-                  <td>{a.vigente ? "Vigente" : "Cerrada"}</td>
-                  <td>
-                    <button type="button" onClick={() => setHorarioId(a.horarioId)}>
-                      Ver horario
-                    </button>
-                  </td>
+        <div className="module-panel">
+          <div className="card">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Programa</th>
+                  <th scope="col">Periodo académico</th>
+                  <th scope="col">Asignado</th>
+                  <th scope="col">Fin</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Detalle</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pagina.items.map((a) => (
+                  <tr key={`${a.horarioId}-${a.fechaAsignacion}`}>
+                    <td>{a.programaNombre ?? a.programaId}</td>
+                    <td>{a.periodoAcademico}</td>
+                    <td>{formatearFechaHora(a.fechaAsignacion)}</td>
+                    <td>{a.fechaFinAsignacion ? formatearFechaHora(a.fechaFinAsignacion) : "—"}</td>
+                    <td>{a.vigente ? "Vigente" : "Cerrada"}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-pressed={horarioId === a.horarioId}
+                        onClick={() => setHorarioId(a.horarioId)}
+                      >
+                        Ver horario
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
+            <Pagination
+              label="Paginación de mis horarios"
+              page={pagina.page}
+              pageSize={pagina.pageSize}
+              totalItems={pagina.totalItems}
+              onPageChange={setPage}
+            />
+          </div>
           {horarioId && <Detalle horarioId={horarioId} />}
-
-          <Pagination
-            label="Paginación de mis horarios"
-            page={pagina.page}
-            pageSize={pagina.pageSize}
-            totalItems={pagina.totalItems}
-            onPageChange={setPage}
-          />
         </div>
       )}
     </QueryContent>
@@ -85,39 +91,45 @@ function Detalle({ horarioId }: { horarioId: string }) {
   return (
     <QueryContent query={horario} onRetry={horario.reload} loadingLabel="Cargando horario…">
       {(detalle) => (
-        <section aria-label="Detalle de mi horario">
+        <section className="module-panel" aria-label="Detalle de mi horario">
           <h2>
             {detalle.programaNombre} · {detalle.periodoAcademico}
           </h2>
           {detalle.clases.length === 0 ? (
             <p>No hay clases programadas.</p>
           ) : (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Asignatura</th>
-                  <th>Bloque</th>
-                  <th>Fecha</th>
-                  <th>Hora</th>
-                  <th>Aula</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detalle.clases.map((clase, indice) => (
-                  <tr key={`${clase.fecha}-${indice}`}>
-                    <td>{clase.asignatura}</td>
-                    <td>{clase.bloque}</td>
-                    <td>{clase.fecha}</td>
-                    <td>
-                      {clase.horaInicio && clase.horaFin
-                        ? `${clase.horaInicio}–${clase.horaFin}`
-                        : "—"}
-                    </td>
-                    <td>{clase.aulaId ? `${clase.edificio ?? ""} · ${clase.aulaId}` : "—"}</td>
+            <div className="card">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Asignatura</th>
+                    <th>Bloque</th>
+                    <th>Fecha</th>
+                    <th>Hora</th>
+                    <th>Aula</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {detalle.clases.map((clase, indice) => (
+                    <tr key={`${clase.fecha}-${indice}`}>
+                      <td>{clase.asignatura}</td>
+                      <td>{clase.bloque}</td>
+                      <td>{clase.fecha}</td>
+                      <td>
+                        {clase.horaInicio && clase.horaFin
+                          ? `${clase.horaInicio}–${clase.horaFin}`
+                          : "—"}
+                      </td>
+                      <td>
+                        {clase.aulaId
+                          ? [clase.edificio, clase.aulaId].filter(Boolean).join(" · ")
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}

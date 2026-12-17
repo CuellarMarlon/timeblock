@@ -8,6 +8,7 @@ import {
   type SolicitudCambioResponse,
 } from "../../api/solicitudesCambio";
 import { useApiQuery } from "../../api/useApiQuery";
+import { obtenerMiHorario } from "../../api/asignaciones";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { GestionSolicitudCambio } from "../components/GestionSolicitudCambio";
 import { Pagination } from "../components/Pagination";
@@ -71,6 +72,11 @@ function DetalleContenido({
   solicitud: SolicitudCambioResponse;
   onUpdated: () => void;
 }) {
+  const cargarHorario = useCallback(
+    (signal: AbortSignal) => obtenerMiHorario(solicitud.horarioOriginalId, signal),
+    [solicitud.horarioOriginalId],
+  );
+  const horario = useApiQuery(cargarHorario);
   return (
     <section className="solicitud-detalle" aria-label="Detalle de la solicitud">
       <div className="solicitud-detalle__heading">
@@ -91,7 +97,9 @@ function DetalleContenido({
         </div>
         <div>
           <dt>Programa</dt>
-          <dd>{solicitud.programaId}</dd>
+          <dd>
+            {horario.status === "success" ? horario.data.programaNombre : solicitud.programaId}
+          </dd>
         </div>
         <div>
           <dt>Horario original</dt>
@@ -185,23 +193,6 @@ export function SolicitudesCambioPage() {
           + Nueva solicitud
         </Link>
       </header>
-
-      <section className="solicitudes-resumen" aria-label="Información de seguimiento">
-        <div>
-          <span className="solicitudes-resumen__icon">◷</span>
-          <div>
-            <strong>Seguimiento centralizado</strong>
-            <p>Consulta aquí cada actualización de tus solicitudes.</p>
-          </div>
-        </div>
-        <div>
-          <span className="solicitudes-resumen__icon">✓</span>
-          <div>
-            <strong>Resolución documentada</strong>
-            <p>Revisa el resultado y el horario asignado cuando corresponda.</p>
-          </div>
-        </div>
-      </section>
 
       <section className="solicitudes-listado">
         <div className="solicitudes-listado__heading">

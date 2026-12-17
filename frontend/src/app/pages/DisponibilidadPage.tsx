@@ -234,38 +234,61 @@ export function DisponibilidadPage() {
             onSubmit={consultar}
             noValidate
           >
-            <label>
-              Fecha
-              <input
-                type="date"
-                value={fecha}
-                onChange={(e) => setFecha(e.target.value)}
-                aria-invalid={errores.fecha ? true : undefined}
-              />
-            </label>
-            {errores.fecha && <p className="field-error">{errores.fecha}</p>}
+            <div className="disponibilidad-franja">
+              <div className="field">
+                <label>
+                  Fecha
+                  <input
+                    type="date"
+                    value={fecha}
+                    onChange={(e) => setFecha(e.target.value)}
+                    aria-invalid={errores.fecha ? true : undefined}
+                    aria-describedby={errores.fecha ? `${headingId}-fecha-error` : undefined}
+                  />
+                </label>
+                {errores.fecha && (
+                  <p className="field-error" id={`${headingId}-fecha-error`}>
+                    {errores.fecha}
+                  </p>
+                )}
+              </div>
 
-            <label>
-              Hora de inicio
-              <input
-                type="time"
-                value={horaInicio}
-                onChange={(e) => setHoraInicio(e.target.value)}
-                aria-invalid={errores.horaInicio ? true : undefined}
-              />
-            </label>
-            {errores.horaInicio && <p className="field-error">{errores.horaInicio}</p>}
+              <div className="field">
+                <label>
+                  Hora de inicio
+                  <input
+                    type="time"
+                    value={horaInicio}
+                    onChange={(e) => setHoraInicio(e.target.value)}
+                    aria-invalid={errores.horaInicio ? true : undefined}
+                    aria-describedby={errores.horaInicio ? `${headingId}-inicio-error` : undefined}
+                  />
+                </label>
+                {errores.horaInicio && (
+                  <p className="field-error" id={`${headingId}-inicio-error`}>
+                    {errores.horaInicio}
+                  </p>
+                )}
+              </div>
 
-            <label>
-              Hora de fin
-              <input
-                type="time"
-                value={horaFin}
-                onChange={(e) => setHoraFin(e.target.value)}
-                aria-invalid={errores.horaFin ? true : undefined}
-              />
-            </label>
-            {errores.horaFin && <p className="field-error">{errores.horaFin}</p>}
+              <div className="field">
+                <label>
+                  Hora de fin
+                  <input
+                    type="time"
+                    value={horaFin}
+                    onChange={(e) => setHoraFin(e.target.value)}
+                    aria-invalid={errores.horaFin ? true : undefined}
+                    aria-describedby={errores.horaFin ? `${headingId}-fin-error` : undefined}
+                  />
+                </label>
+                {errores.horaFin && (
+                  <p className="field-error" id={`${headingId}-fin-error`}>
+                    {errores.horaFin}
+                  </p>
+                )}
+              </div>
+            </div>
 
             {vista === "aulas" && (
               <>

@@ -7,6 +7,7 @@ import {
   type SolicitudCambioResponse,
 } from "../../api/solicitudesCambio";
 import { useApiQuery } from "../../api/useApiQuery";
+import { obtenerPrograma } from "../../api/program";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { GestionSolicitudCambio } from "../components/GestionSolicitudCambio";
 import { Pagination } from "../components/Pagination";
@@ -70,6 +71,11 @@ function DetalleContenido({
   solicitud: SolicitudCambioResponse;
   onUpdated: () => void;
 }) {
+  const cargarPrograma = useCallback(
+    (signal: AbortSignal) => obtenerPrograma(solicitud.programaId, signal),
+    [solicitud.programaId],
+  );
+  const programa = useApiQuery(cargarPrograma);
   return (
     <section className="bandeja-detalle" aria-label="Detalle de la solicitud">
       <div className="bandeja-detalle__heading">
@@ -90,7 +96,7 @@ function DetalleContenido({
         </div>
         <div>
           <dt>Programa</dt>
-          <dd>{solicitud.programaId}</dd>
+          <dd>{programa.status === "success" ? programa.data.nombre : solicitud.programaId}</dd>
         </div>
         <div>
           <dt>Período académico</dt>
