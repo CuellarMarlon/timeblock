@@ -118,6 +118,8 @@ inicializar un volumen ClickHouse nuevo. Para aplicarlo a un volumen existente,
 ejecuta `bash scripts/clickhouse/apply-model.sh`; la granularidad, claves y
 prueba con datos conocidos están en
 [`docs/analitica/modelo-almacen-clickhouse.md`](docs/analitica/modelo-almacen-clickhouse.md).
+Con PostgreSQL y ClickHouse locales iniciados, `bash scripts/clickhouse/test-sync.sh`
+ejecuta además una integración ETL de extremo a extremo en bases temporales aisladas.
 
 La API ejecuta la sincronización histórica solo cuando se habilita explícitamente.
 Configura la contraseña de ClickHouse fuera del repositorio y activa el ciclo

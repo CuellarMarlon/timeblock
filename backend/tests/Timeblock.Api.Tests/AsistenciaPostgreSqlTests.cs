@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Timeblock.Application.Analitica;
 using Timeblock.Api.Tests.Support;
 using Timeblock.Domain.Asignaciones;
 using Timeblock.Domain.Bloques;
@@ -16,6 +17,7 @@ using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Matriculas;
 using Timeblock.Domain.Personas;
 using Timeblock.Infrastructure.Persistence;
+using Timeblock.Infrastructure.Analitica;
 using Timeblock.Infrastructure.Seguridad;
 
 namespace Timeblock.Api.Tests;
@@ -204,6 +206,9 @@ public sealed class AsistenciaPostgreSqlTests
                 await db.SaveChangesAsync();
             }
             Assert.Equal(HttpStatusCode.OK, (await EnviarAsync(cliente, HttpMethod.Get, $"/api/mis-horarios/{h1}", alumno1)).StatusCode);
+
+            if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CLICKHOUSE_DATABASE")))
+                await VerificarSincronizacionRealAsync(opciones, h1, h2);
         }
         finally
         {
@@ -225,5 +230,73 @@ public sealed class AsistenciaPostgreSqlTests
         request.Headers.Add("Cookie", cookie);
         if (cuerpo is not null) request.Content = JsonContent.Create(cuerpo);
         return await cliente.SendAsync(request);
+    }
+
+    private static async Task VerificarSincronizacionRealAsync(DbContextOptions<TimeblockDbContext> opciones, Guid h1, Guid h2)
+    {
+        var almacenOptions = new ClickHouseOptions
+        {
+            Endpoint = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CLICKHOUSE_ENDPOINT") ?? "http://localhost:8123",
+            Database = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CLICKHOUSE_DATABASE")!,
+            Username = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CLICKHOUSE_USERNAME") ?? "default",
+            Password = Environment.GetEnvironmentVariable("TIMEBLOCK_TEST_CLICKHOUSE_PASSWORD") ?? string.Empty,
+            MaxReintentos = 1,
+        };
+        using var clienteClickHouse = new HttpClient();
+        var almacen = new AlmacenAnaliticoClickHouse(clienteClickHouse, almacenOptions);
+        await using var db = new TimeblockDbContext(opciones);
+        var fuente = new FuenteAnaliticaRepository(db);
+        var estado = new SincronizacionAnaliticaRepository(db);
+        var servicio = new SincronizacionAnaliticaService(
+            fuente, almacen, estado, new OpcionesSincronizacionAnalitica { FilasPorLote = 1 });
+
+        var primera = await servicio.SincronizarAsync(CancellationToken.None);
+        Assert.NotNull(primera);
+        Assert.Equal(2, primera.Filas);
+        string consulta = $"SELECT concat(toString(count()), '|', toString(sum(estudiantes_asignados)), '|', toString(sum(ausentes)), '|', toString(sum(ausencias_justificadas)), '|', toString(sum(sin_registro))) FROM fact_asistencia_ocupacion FINAL WHERE id_horario IN (toUUID('{h1}'), toUUID('{h2}')) FORMAT TabSeparated";
+        Assert.Equal("2|3|1|1|1", (await ConsultarClickHouseAsync(almacenOptions, consulta)).Trim());
+
+        var almacenCaido = new AlmacenAnaliticoClickHouse(clienteClickHouse,
+            new ClickHouseOptions { Endpoint = "http://127.0.0.1:1", Database = almacenOptions.Database, MaxReintentos = 1 });
+        var servicioConFallo = new SincronizacionAnaliticaService(
+            fuente, almacenCaido, estado, new OpcionesSincronizacionAnalitica { FilasPorLote = 1 });
+        await Assert.ThrowsAsync<HttpRequestException>(() => servicioConFallo.SincronizarAsync(CancellationToken.None));
+        var estadoFallido = await LeerEstadoAsync(db.Database.GetConnectionString()!);
+        Assert.Equal("error", estadoFallido.Estado);
+        Assert.False(string.IsNullOrWhiteSpace(estadoFallido.Error));
+        Assert.Equal("2|3|1|1|1", (await ConsultarClickHouseAsync(almacenOptions, consulta)).Trim());
+
+        var recuperacion = await servicio.SincronizarAsync(CancellationToken.None);
+        Assert.NotNull(recuperacion);
+        Assert.True(recuperacion.Version > primera.Version);
+        Assert.Equal("2|3|1|1|1", (await ConsultarClickHouseAsync(almacenOptions, consulta)).Trim());
+        var estadoFinal = await LeerEstadoAsync(db.Database.GetConnectionString()!);
+        Assert.Equal("correcto", estadoFinal.Estado);
+        Assert.Equal(2L, estadoFinal.Filas);
+        Assert.Null(estadoFinal.Error);
+        Assert.Equal(recuperacion.Version, estadoFinal.Version);
+    }
+
+    private static async Task<(string Estado, long Filas, string? Error, long Version)> LeerEstadoAsync(string cadena)
+    {
+        await using var control = new NpgsqlConnection(cadena);
+        await control.OpenAsync();
+        await using var comando = new NpgsqlCommand(
+            "SELECT \"estado\", \"filasUltimaCarga\", \"ultimoError\", \"ultimaVersion\" FROM \"SINCRONIZACION_ANALITICA\" WHERE \"id\" = 1", control);
+        await using var lector = await comando.ExecuteReaderAsync();
+        Assert.True(await lector.ReadAsync());
+        return (lector.GetString(0), lector.GetInt64(1), lector.IsDBNull(2) ? null : lector.GetString(2), lector.GetInt64(3));
+    }
+
+    private static async Task<string> ConsultarClickHouseAsync(ClickHouseOptions options, string consulta)
+    {
+        using var mensaje = new HttpRequestMessage(HttpMethod.Post,
+            $"{options.Endpoint.TrimEnd('/')}/?database={Uri.EscapeDataString(options.Database)}&query={Uri.EscapeDataString(consulta)}");
+        string credenciales = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{options.Username}:{options.Password}"));
+        mensaje.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", credenciales);
+        using var cliente = new HttpClient();
+        using HttpResponseMessage respuesta = await cliente.SendAsync(mensaje);
+        respuesta.EnsureSuccessStatusCode();
+        return await respuesta.Content.ReadAsStringAsync();
     }
 }

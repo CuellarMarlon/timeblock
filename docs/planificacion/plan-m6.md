@@ -160,7 +160,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Implementar cancelación autorizada y motivo obligatorio para coordinador; impedir cancelar una ya resuelta y proteger carrera entre cancelación y resolución.
 - Al aprobar, cerrar la asignación anterior y crear la nueva en una transacción, conservando la relación con los horarios y comprobando conflictos. Probar fallos a mitad y concurrencia.
 
-**M6-21 — ESQUEMA_LLAVE y referencias restantes** · §6.9.2 y §7.2.21; depende de las relaciones de M6-13, M6-14, M6-15 y M6-19. **Implementado:** referencias completas y análisis en [ESQUEMA_LLAVE en M6](../revisiones/esquema-llave-m6.md); la forma de alimentarla queda pendiente de acuerdo.
+**M6-21 — ESQUEMA_LLAVE y referencias restantes** · §6.9.2 y §7.2.21; depende de las relaciones de M6-13, M6-14, M6-15 y M6-19. **Implementado:** referencias completas; para cierre de M6 se acordó conservar vacía la tabla y no inventar combinaciones. Ver [ESQUEMA_LLAVE en M6](../revisiones/esquema-llave-m6.md).
 
 - Conservar la relación física y su clave. Revisar qué referencias pueden expresarse con claves completas; no asumir que una fecha aislada identifica una asignación.
 - Analizar y documentar el significado y alimentación de sus filas antes de crear operaciones o datos. Probar las restricciones efectivamente acordadas; no afirmar pérdida nula de datos reales solo porque la tabla exista.

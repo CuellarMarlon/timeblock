@@ -55,7 +55,7 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RF43 | Tablas y gráficos | Implementado para reportes de horarios, bloques y asistencia; pendiente comprobación en el recorrido integral. |
 | RF44 | Ordenación | Implementado para tablas principales, distribuciones anidadas y tablas de asistencia; pendiente comprobación en el recorrido integral. |
 | RF45 | Exportación PDF | Implementado: página `/exportaciones` por perfil, PDF de asistencia y filtros/alcance; verificado con pruebas de aplicación, API y sesión/PostgreSQL. Falta recorrido integral M6. |
-| RF46 | Sincronización histórica | Pendiente de verificar: recorrido integral y fallos reales. |
+| RF46 | Sincronización histórica | Prueba real PostgreSQL→ClickHouse en `scripts/clickhouse/test-sync.sh`: carga inicial, conteos, error del destino, conservación de snapshot, recuperación e idempotencia. Falta el recorrido integral M6. |
 
 ## Requerimientos informacionales y restricciones
 
@@ -68,9 +68,9 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RI25–RI31 | Asistencia y solicitudes | Pendiente de verificar, incluidos registros faltantes. |
 | RI32–RI40 | Reportes, gráficos y exportación | Parcial: completar integración de RF35–RF45. |
 | RI41 | Almacén histórico | Pendiente de verificar con datos reales. |
-| RNF01 | Disponibilidad < 1 segundo | Pendiente de medir con carga representativa. |
-| RNF02 | Almacenamiento y análisis ClickHouse | Parcial: medir y acordar alcance de consulta. |
-| RNF03 | Arquitectura y facilidad de prueba | Pendiente de comprobar integración y suites completas. |
-| RII01–RII04 | Autorizaciones, compatibilidad y solapes | Pendiente de verificar pruebas de concurrencia. |
-| RII05–RII08 | Asistencia, solicitudes y asignaciones | Pendiente de verificar pruebas de integración y concurrencia. |
-| ESQUEMA_LLAVE | Tabla física y pérdida nula | Pendiente de acuerdo sobre alimentación y alcance. |
+| RNF01 | Disponibilidad < 1 segundo | Medición HTTP real de 100 solicitudes concurrentes en entorno controlado bajo 1 s; pendiente repetir con carga productiva y varias instancias. |
+| RNF02 | Almacenamiento y análisis ClickHouse | ETL real y modelo agregable verificados; falta acordar/medir el uso de ClickHouse para consultas analíticas de la aplicación. |
+| RNF03 | Arquitectura y facilidad de prueba | Backend y frontend pasan sus suites completas; falta registrar la demostración integral por perfil. |
+| RII01–RII04 | Autorizaciones, compatibilidad y solapes | Pruebas de concurrencia en la suite de backend completa; revisar matriz final de evidencia. |
+| RII05–RII08 | Asistencia, solicitudes y asignaciones | Pruebas PostgreSQL/API de la suite completa; revisar matriz final de evidencia. |
+| ESQUEMA_LLAVE | Tabla física y pérdida nula | Decisión confirmada: conservar vacía con clave/referencias, no crear filas sin semántica. La propiedad de pérdida nula se limita al esquema formal, no a una instancia operativa de U. |

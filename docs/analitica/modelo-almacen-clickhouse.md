@@ -122,6 +122,19 @@ franja, edificio y período, y que `sin_registro` se mantenga separado de
 `ausentes`. Los datos de prueba usan un `id_horario` aleatorio y se eliminan al
 finalizar.
 
+Para verificar el recorrido real PostgreSQL → ETL → ClickHouse con bases de
+pruebas aisladas (incluye primera carga, publicación atómica, fallo del destino,
+preservación de la foto publicada, recuperación e idempotencia), ejecutar:
+
+```bash
+bash scripts/clickhouse/test-sync.sh
+```
+
+El script crea bases temporales únicas de PostgreSQL y ClickHouse, aplica las
+migraciones y el modelo, ejecuta una prueba de API con sesiones reales y elimina
+ambas bases temporales al terminar. Requiere los servicios Compose iniciados y
+las herramientas .NET de pruebas restauradas.
+
 ## Sincronización periódica (M6-30, #111)
 
 La sincronización incluye las imparticiones completas de horarios `APROBADO`,

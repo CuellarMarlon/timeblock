@@ -2,7 +2,8 @@
 
 ## Entorno y alcance
 
-- Medición realizada el 4 de diciembre de 2026 en Linux 7.0.0-44 x86_64.
+- Medición reproducida el 16 de diciembre de 2026 en Linux 7.0.0-44 x86_64
+  (commit revisado `2c6e5ef`).
 - Intel Core i7-4510U, 2 núcleos y 4 hilos, 7,2 GiB de memoria.
 - .NET SDK 10.0.401, runtime 10.0.12, PostgreSQL 18.6 en Docker local.
 - Datos: 201 aulas del mismo edificio, dos horarios, una impartición completa
@@ -21,13 +22,15 @@ primera página de 20 aulas, filtrada por edificio.
 
 | Escenario | Mediana | Percentil 95 | Máximo |
 | --- | ---: | ---: | ---: |
-| Sin coincidencia en caché | 94,8 ms | 250,0 ms | 265,6 ms |
-| Con coincidencia en caché | 53,1 ms | 107,2 ms | 112,9 ms |
+| Sin coincidencia en caché | 66,4 ms | 180,0 ms | 242,1 ms |
+| Con coincidencia en caché | 38,6 ms | 48,9 ms | 50,8 ms |
 
 En esta carga y entorno, todas las peticiones quedaron por debajo de un segundo.
 No es una garantía para producción: el conjunto solo contiene una impartición
 completa y no mide transporte real de red, grandes volúmenes ni varias
-instancias. Debe repetirse con datos representativos antes de extrapolar RNF01.
+instancias. Se cumple el umbral en el escenario probado; la extrapolación a
+cargas productivas sigue pendiente de una medición con más datos y varias
+instancias.
 
 ## Reproducir
 

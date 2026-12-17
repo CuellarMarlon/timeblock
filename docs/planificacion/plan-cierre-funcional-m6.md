@@ -85,10 +85,25 @@ de actuar: el diagnóstico inicial corresponde a `d5335f6`.
   parcial. No reintentar ciegamente un `EXCHANGE` de resultado ambiguo.
 - Medir RNF01 por HTTP real con datos y concurrencia representativos, caché fría
   y caliente; documentar entorno, percentiles y máximo. Para RNF02 verificar
-  agregados y carga de ambos motores, y acordar si las consultas ClickHouse
-  deben exponerse en la aplicación.
+  agregados y carga de ambos motores. El usuario confirmó que RF38, RF40 y RF41
+  consultarán ClickHouse para sacar las agregaciones históricas de PostgreSQL;
+  RF42 conserva PostgreSQL para cruzar solicitantes con el grupo actual, dato que
+  no se almacena en ClickHouse.
 
-## Fase 8: decisiones pendientes
+## Fase 8: consultas analíticas de ClickHouse (RF38, RF40, RF41, RNF02)
+
+- Implementar un lector ClickHouse en Infrastructure, sin acoplar Application ni
+  el dominio al cliente HTTP o a SQL específico del almacén.
+- Consultar snapshots agregados para desempeño por horario/complejidad (RF38),
+  correlación por programa/período (RF40) y top diez de bloques con inasistencia
+  (RF41). Calcular denominadores y `null` con las fórmulas vigentes; preservar la
+  diferencia entre ausente y falta de registro.
+- Mantener RF42 en PostgreSQL por depender del grupo actual y la identidad del
+  solicitante. Documentar esta frontera de datos.
+- Probar orden, filtros, permisos, datos conocidos y tolerancia a snapshots
+  vacíos o atrasados. Medir que la consulta analítica no cargue el OLTP.
+
+## Fase 9: decisiones pendientes
 
 - Acordar y documentar el significado y alimentación de `ESQUEMA_LLAVE`; no
   inventar combinaciones. Precisar el alcance de la pérdida nula de unión.
@@ -97,7 +112,7 @@ de actuar: el diagnóstico inicial corresponde a `d5335f6`.
 - Consultar cualquier otra decisión funcional no resuelta y continuar el trabajo
   independiente cuando sea posible.
 
-## Fase 9: demostración y cierre
+## Fase 10: demostración y cierre
 
 - Preparar datos reproducibles y recorrer cuentas, generación, validación,
   revisión, asignación, horario del estudiante, asistencia, solicitudes,
