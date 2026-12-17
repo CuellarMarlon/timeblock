@@ -52,6 +52,7 @@ public sealed class ReportesOrdenGraficosExportacionEndpointsTests : IClassFixtu
             {
                 services.Replace(ServiceDescriptor.Scoped<IReportesRepository>(_ => _reportes));
                 services.Replace(ServiceDescriptor.Scoped<IReportesAsistenciaRepository>(_ => _reportesAsistencia));
+                services.Replace(ServiceDescriptor.Scoped<IRepositorioAsistenciaAnalitica>(_ => _reportesAsistencia));
                 services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new RelojFijo(Ahora)));
                 // El coordinador de las pruebas atiende el programa A, pero no el B.
                 services.Replace(ServiceDescriptor.Scoped<IActorActual>(_ => new ActorDePrueba(actor, _programaA)));
@@ -98,10 +99,15 @@ public sealed class ReportesOrdenGraficosExportacionEndpointsTests : IClassFixtu
         public Task<bool> ComparteProgramaAsync(Guid coordinadorId, CancellationToken ct) => Task.FromResult(false);
     }
 
-    private sealed class FakeReportesAsistenciaRepository : IReportesAsistenciaRepository
+    private sealed class FakeReportesAsistenciaRepository : IReportesAsistenciaRepository, IRepositorioAsistenciaAnalitica
     {
         public FiltroReporteAsistencia? UltimoFiltro { get; private set; }
         public Task<bool> ExisteProgramaAsync(Guid programaId, CancellationToken ct) => Task.FromResult(true);
+        public Task<ReportesAsistenciaResultado> ObtenerReportesAsync(FiltroReporteAsistencia filtro, CancellationToken ct)
+        {
+            UltimoFiltro = filtro;
+            return Task.FromResult(new ReportesAsistenciaResultado([], [], [], []));
+        }
         public Task<IReadOnlyList<CeldaAsistenciaReporte>> ObtenerCeldasAsync(FiltroReporteAsistencia filtro, CancellationToken ct)
         { UltimoFiltro = filtro; return Task.FromResult<IReadOnlyList<CeldaAsistenciaReporte>>([]); }
         public Task<IReadOnlyList<GrupoSolicitanteCelda>> CompararSolicitantesAsync(FiltroReporteAsistencia filtro, CancellationToken ct)

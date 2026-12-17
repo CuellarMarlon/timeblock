@@ -47,11 +47,11 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RF35 | Horarios generados | Implementado en la interfaz y API con filtro de programa obligatorio, filtros y ordenación. Falta el recorrido integral M6. |
 | RF36 | Bloques más impartidos | Implementado; se adapta la respuesta de lista y se requieren filtros del reporte. Falta el recorrido integral M6. |
 | RF37 | Horarios validados | Implementado con coordinador obligatorio, filtros de fecha/programa y ordenación. Falta el recorrido integral M6. |
-| RF38 | Desempeño por horario | Implementado en interfaz con filtros; pruebas frontend y endpoint existentes. Falta cierre integral. |
+| RF38 | Desempeño por horario | Agregado por horario/complejidad en ClickHouse y presentado en interfaz con filtros; probado end-to-end con PostgreSQL/ClickHouse. Falta demostración integral por perfil. |
 | RF39 | Comparación de programas | Implementado con lista de programas repetida, validación de dos IDs distintos y respuesta de lista adaptada. Falta el recorrido integral M6. |
-| RF40 | Correlación | Implementado en interfaz; `null` se muestra como falta de datos. Falta cierre integral. |
-| RF41 | Mayor inasistencia | Implementado en interfaz con programa, creador y tasa. Falta cierre integral. |
-| RF42 | Solicitantes y grupos | Implementado en interfaz. Usa el grupo actual según acuerdo documentado; falta cierre integral. |
+| RF40 | Correlación | Pearson agregado en ClickHouse; `null` se muestra como falta de datos y la prueba real valida el resultado filtrado. Falta demostración integral. |
+| RF41 | Mayor inasistencia | Top diez agregado en ClickHouse con programa, creador y tasa; probado con consulta real. Falta demostración integral. |
+| RF42 | Solicitantes y grupos | Implementado en interfaz sobre PostgreSQL; usa el grupo actual según acuerdo documentado. Falta demostración integral. |
 | RF43 | Tablas y gráficos | Implementado para reportes de horarios, bloques y asistencia; pendiente comprobación en el recorrido integral. |
 | RF44 | Ordenación | Implementado para tablas principales, distribuciones anidadas y tablas de asistencia; pendiente comprobación en el recorrido integral. |
 | RF45 | Exportación PDF | Implementado: página `/exportaciones` por perfil, PDF de asistencia y filtros/alcance; verificado con pruebas de aplicación, API y sesión/PostgreSQL. Falta recorrido integral M6. |
@@ -69,7 +69,7 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RI32–RI40 | Reportes, gráficos y exportación | Parcial: completar integración de RF35–RF45. |
 | RI41 | Almacén histórico | Pendiente de verificar con datos reales. |
 | RNF01 | Disponibilidad < 1 segundo | Medición HTTP real de 100 solicitudes concurrentes en entorno controlado bajo 1 s; pendiente repetir con carga productiva y varias instancias. |
-| RNF02 | Almacenamiento y análisis ClickHouse | ETL real y modelo agregable verificados; falta acordar/medir el uso de ClickHouse para consultas analíticas de la aplicación. |
+| RNF02 | Almacenamiento y análisis ClickHouse | RF38/RF40/RF41 agregan/correlacionan/top-N en ClickHouse; PostgreSQL aporta nombres y RF42 usa solicitudes/grupos actuales. E2E real verificado; falta medir carga con volumen representativo. |
 | RNF03 | Arquitectura y facilidad de prueba | Backend y frontend pasan sus suites completas; falta registrar la demostración integral por perfil. |
 | RII01–RII04 | Autorizaciones, compatibilidad y solapes | Pruebas de concurrencia en la suite de backend completa; revisar matriz final de evidencia. |
 | RII05–RII08 | Asistencia, solicitudes y asignaciones | Pruebas PostgreSQL/API de la suite completa; revisar matriz final de evidencia. |

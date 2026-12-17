@@ -60,6 +60,10 @@ builder.Services.AddScoped<IValidacionHorarioRepository, ValidacionHorarioReposi
 builder.Services.AddScoped<IRevisionRepository, RevisionRepository>();
 builder.Services.AddScoped<IReportesRepository, ReportesRepository>();
 builder.Services.AddScoped<IReportesAsistenciaRepository, ReportesAsistenciaRepository>();
+builder.Services.AddHttpClient<ReportesAsistenciaClickHouseRepository>(client =>
+    client.Timeout = TimeSpan.FromMinutes(2));
+builder.Services.AddScoped<IRepositorioAsistenciaAnalitica>(servicios =>
+    servicios.GetRequiredService<ReportesAsistenciaClickHouseRepository>());
 builder.Services.AddScoped<ReportesAsistenciaService>();
 builder.Services.AddScoped<AccesoReportes>();
 builder.Services.AddSingleton<IGeneradorPdf, GeneradorPdfBasico>();
