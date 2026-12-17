@@ -2,9 +2,9 @@
 
 Este documento contiene las convenciones que comparten los grupos de endpoints; cada módulo tiene su propio documento en `endpoints/`.
 
-**Estado:** borrador para revisión conjunta de backend y frontend. Las decisiones de IDs, perfiles, normalización de bloques, autorización para horarios y autenticación ya fueron acordadas. Las convenciones HTTP, paginación y formas exactas de los DTO deben mantenerse sincronizadas con OpenAPI durante la implementación.
+Las convenciones HTTP, paginación y formas de los DTO deben mantenerse sincronizadas con OpenAPI y los contratos de cada módulo.
 
-Los endpoints de [sesión](endpoints/sesion.md) y [cuentas](endpoints/cuentas.md) implementan la autenticación de #83. Los módulos existentes comprueban identidad y permisos según #85; las [reglas de horarios de M6](../reglas/reglas-negocio-m6.md), las asignaciones y las consultas de horarios del estudiante siguen pendientes de implementación.
+Los endpoints de [sesión](endpoints/sesion.md) y [cuentas](endpoints/cuentas.md) gestionan la autenticación. Los módulos comprueban identidad y permisos; las [reglas de horarios](../reglas/reglas-negocio-m6.md) describen los criterios de negocio.
 
 ## Convenciones
 
@@ -17,7 +17,7 @@ Los endpoints de [sesión](endpoints/sesion.md) y [cuentas](endpoints/cuentas.md
 - En los listados se propone usar `page` (por defecto `1`) y `pageSize` (por defecto `20`, máximo `100`).
 - Las operaciones de creación responden `201 Created`, con el recurso creado y su URI en `Location`.
 - Consultas y actualizaciones correctas responden `200 OK`; las asociaciones `PUT` idempotentes pueden responder `204 No Content`.
-- Las bajas y eliminaciones de M4 se detallan en [los acuerdos de la issue #66](../revisiones/bajas-y-eliminacion-m4.md) y en los documentos de cada módulo.
+- Las bajas y eliminaciones se detallan en los documentos de cada módulo.
 
 ## Estado de registros
 

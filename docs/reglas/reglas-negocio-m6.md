@@ -1,6 +1,6 @@
 # Reglas de horarios para M6
 
-Este documento recoge los acuerdos de la [issue #71](https://github.com/CuellarMarlon/timeblock/issues/71), revisados con la descripción del problema y el [diseño de la base de datos](../Diseño%20de%20la%20Base%20de%20Datos.pdf). Son reglas para implementar; no describen funcionalidades ya terminadas. Las opciones anteriores de P1–P14 quedan sustituidas por estos acuerdos.
+Este documento recoge los acuerdos de la [issue #71](https://github.com/CuellarMarlon/timeblock/issues/71), revisados con la descripción del problema y el [diseño de la base de datos](../Diseño%20de%20la%20Base%20de%20Datos.pdf). Para los contratos implementados, consulta también la documentación de cada endpoint.
 
 El PDF define qué información y restricciones debe conservar el sistema, pero no especifica todas las decisiones del generador. Este documento concreta esas decisiones para Timeblock. Los permisos se detallan en [Identidad y permisos para M6](identidad-y-permisos-m6.md).
 

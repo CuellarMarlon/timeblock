@@ -1,6 +1,6 @@
 # ESQUEMA_LLAVE y referencias restantes (M6-21)
 
-**Issue:** #102. **Diseño:** §6.6, §6.9 y §7.2.21 del [diseño de la base de datos](../Diseño%20de%20la%20Base%20de%20Datos.pdf). **Antecedentes:** discrepancia D6 de la [cobertura del diseño en M5](cobertura-diseno-m5.md#discrepancias-y-riesgos) y punto 5 del [plan de M6](../planificacion/plan-m6.md).
+**Issue:** #102. **Diseño:** §6.6, §6.9 y §7.2.21 del [diseño de la base de datos](../Diseño%20de%20la%20Base%20de%20Datos.pdf).
 
 Este documento analiza qué significa una fila de `ESQUEMA_LLAVE` y cómo podría alimentarse, antes de crear operaciones o datos, como pide la issue. También revisa las referencias que faltaban en el esquema.
 

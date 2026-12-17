@@ -1,6 +1,6 @@
 # Arquitectura de Timeblock
 
-Timeblock será una aplicación web para gestionar la generación y programación
+Timeblock es una aplicación web para gestionar la generación y programación
 de horarios docentes. Está compuesta por una interfaz web, una API y almacenes
 de datos para las operaciones del sistema y el análisis histórico.
 
@@ -13,7 +13,7 @@ de datos para las operaciones del sistema y el análisis histórico.
 - **API:** aplicación ASP.NET Core en .NET 10. Expone las operaciones del
   sistema mediante HTTP y JSON, y documenta sus endpoints con OpenAPI.
 - **PostgreSQL:** almacén relacional operacional para la información y las
-  transacciones del sistema. La persistencia se implementará con Entity
+  transacciones del sistema. La persistencia se implementa con Entity
   Framework Core y Npgsql.
 - **ClickHouse:** almacén analítico separado para el histórico de ocupación y
   asistencia.

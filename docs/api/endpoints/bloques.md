@@ -55,7 +55,7 @@ Respuesta `201 Created`:
 - Para asociar un bloque a un programa, la asignatura del bloque debe pertenecer al programa (RII03).
 - El creador se guarda para atribución funcional y el `coordinadorId` recibido debe coincidir con la persona autenticada.
 - Bloques creados por otro coordinador se pueden utilizar si están asociados al programa (RF15).
-- Un bloque incluido en algún horario conserva su asignatura, tipo de actividad y complejidad; solo puede corregirse su descripción. Para otra clasificación se crea un bloque nuevo y, si procede, se inactiva el anterior. Véase [bloques utilizados](../../revisiones/bloques-utilizados-m6.md).
+- Un bloque incluido en algún horario conserva su asignatura, tipo de actividad y complejidad; solo puede corregirse su descripción. Para otra clasificación se crea un bloque nuevo y, si procede, se inactiva el anterior.
 
 ## Duplicidad técnica
 

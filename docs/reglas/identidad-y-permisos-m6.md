@@ -2,7 +2,7 @@
 
 Este documento recoge los acuerdos de la [issue #67](https://github.com/CuellarMarlon/timeblock/issues/67). Se basan en el [diseño de la base de datos](../Diseño%20de%20la%20Base%20de%20Datos.pdf), especialmente en RF21, RF25–RF34, RF45 y RII01–RII08.
 
-La autenticación de #83 y los permisos de los módulos existentes de #85 se describen en el [contrato de la API](../api/contrato-api.md). Las funciones de M6 que todavía no existen, como asistencia y solicitudes, deberán implementar estos mismos acuerdos al desarrollarse.
+La autenticación y los permisos de cada módulo se describen también en el [contrato de la API](../api/contrato-api.md) y sus documentos de endpoints.
 
 ## Cuentas e inicio de sesión
 
