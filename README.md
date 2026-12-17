@@ -176,7 +176,7 @@ frontend usa otro origen, agregarlo a esa lista. Fuera de desarrollo no se
 autoriza ningún origen externo hasta configurarlo, por ejemplo con la variable
 de entorno `Cors__AllowedOrigins__0`.
 
-REVISAR ESTO Con el perfil `https`, la API redirige el tráfico HTTP a HTTPS, lo que impide
+Con el perfil `https`, la API redirige el tráfico HTTP a HTTPS, lo que impide
 las solicitudes CORS al puerto HTTP. Para el frontend local usa el perfil
 `http` o la URL `https://localhost:7161`.
 
