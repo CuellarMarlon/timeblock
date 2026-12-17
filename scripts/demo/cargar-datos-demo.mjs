@@ -674,16 +674,18 @@ async function comprobarReportesYExportaciones(ids) {
   } else {
     console.log(`  = asistencia en ClickHouse: ${asistencia.datos.desempenoHorarios.length} filas; establece TIMEBLOCK_DEMO_ESPERAR_SINCRONIZACION=1 para esperarla.`);
   }
-  const pdf = await fetch(`${API}/api/exportaciones/reportes/horarios-generados?programaId=${programaId}`, {
-    headers: { Cookie: cookie, Accept: "application/pdf" },
-  });
-  if (pdf.status !== 200 || pdf.headers.get("content-type")?.split(";")[0] !== "application/pdf")
-    throw new Error(`La exportación PDF del coordinador respondió ${pdf.status}.`);
-  const pdfAsistencia = await fetch(`${API}/api/exportaciones/reportes/asistencia-desempeno?programaId=${programaId}`, {
-    headers: { Cookie: cookie, Accept: "application/pdf" },
-  });
-  if (pdfAsistencia.status !== 200 || pdfAsistencia.headers.get("content-type")?.split(";")[0] !== "application/pdf")
-    throw new Error(`La exportación PDF de asistencia respondió ${pdfAsistencia.status}.`);
+  for (const ruta of [...rutas, `/api/reportes/asistencia-desempeno?programaId=${programaId}`]) {
+    const rutaPdf = ruta.replace("/api/reportes/", "/api/exportaciones/reportes/");
+    for (const sesion of [cookie, sesiones.jefe]) {
+      const pdf = await fetch(`${API}${rutaPdf}`, { headers: { Cookie: sesion, Accept: "application/pdf" } });
+      if (pdf.status !== 200 || pdf.headers.get("content-type")?.split(";")[0] !== "application/pdf")
+        throw new Error(`La exportación ${rutaPdf} respondió ${pdf.status}.`);
+    }
+    const denegado = await fetch(`${API}${rutaPdf}`, {
+      headers: { Cookie: sesiones.estudiantes[ESTUDIANTES[0].nombre], Accept: "application/pdf" },
+    });
+    if (denegado.status !== 403) throw new Error(`El estudiante recibió ${denegado.status} para ${rutaPdf}; se esperaba 403.`);
+  }
   for (const [ruta, cookie, etiqueta] of [
     ["/api/exportaciones/mis-datos", sesiones.estudiantes[ESTUDIANTES[0].nombre], "personal"],
     ["/api/exportaciones/listados/cuentas", sesiones.admin, "administrativa de cuentas"],

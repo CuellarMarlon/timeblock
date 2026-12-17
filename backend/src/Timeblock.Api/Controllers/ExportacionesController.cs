@@ -2,15 +2,20 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Timeblock.Api.Authentication;
+using Timeblock.Application.Asignaciones;
+using Timeblock.Application.Asistencias;
 using Timeblock.Application.Aulas;
 using Timeblock.Application.Catalogo;
 using Timeblock.Application.Common.Exceptions;
 using Timeblock.Application.Cuentas;
 using Timeblock.Application.Exportaciones;
+using Timeblock.Application.Horarios;
 using Timeblock.Application.Matriculas;
 using Timeblock.Application.Personas;
 using Timeblock.Application.Reportes;
+using Timeblock.Application.Solicitudes;
 using Timeblock.Domain.Bloques;
+using Timeblock.Domain.Common;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Personas;
 
@@ -35,6 +40,10 @@ public sealed class ExportacionesController(
     PanelCuentasService panelCuentas,
     AulasService aulas,
     SesionesService sesiones,
+    AsignacionesService asignaciones,
+    HorariosService horarios,
+    AsistenciaService asistencias,
+    SolicitudesCambioService solicitudes,
     TimeProvider reloj) : ControllerBase
 {
     private const string TipoPdf = "application/pdf";
@@ -189,6 +198,7 @@ public sealed class ExportacionesController(
                 foreach (var matricula in propias)
                     filas.Add([await NombreProgramaAsync(matricula.ProgramaId, nombres, ct)]);
                 secciones.Add(new TablaPdf("Mis matrículas", [new("Programa", 1)], filas));
+                await AgregarDatosEstudianteAsync(personaId, secciones, ct);
             }
             else if (persona.Perfil is PerfilCoordinador)
             {
@@ -225,6 +235,55 @@ public sealed class ExportacionesController(
     }
 
     // ---- Listados ---------------------------------------------------------------------------
+
+    private async Task AgregarDatosEstudianteAsync(Guid estudianteId, List<SeccionPdf> secciones, CancellationToken ct)
+    {
+        var propias = await ExportacionesService.RecolectarAsync(
+            (p, t, token) => asignaciones.ListarPorEstudianteAsync(estudianteId, null, p, t, token), null, null, ct);
+        var clases = new List<IReadOnlyList<string>>();
+        var nombresAsignaturas = new Dictionary<Guid, string>();
+        var edificios = new Dictionary<Guid, string>();
+        foreach (var asignacion in propias.DistinctBy(a => a.Asignacion.HorarioId))
+        {
+            HorarioDetalle detalle = await horarios.ObtenerAsync(asignacion.Asignacion.HorarioId, ct);
+            foreach (var bloque in detalle.Bloques)
+            {
+                Guid asignaturaId = bloque.Bloque.AsignaturaId;
+                if (!nombresAsignaturas.TryGetValue(asignaturaId, out string? nombre))
+                    nombresAsignaturas[asignaturaId] = nombre = (await catalogo.ObtenerAsignaturaAsync(asignaturaId, ct)).Nombre;
+                string edificio = "—";
+                if (bloque.Asociacion.AulaId is { } aulaId)
+                {
+                    if (!edificios.TryGetValue(aulaId, out string? valor))
+                        edificios[aulaId] = valor = (await aulas.ObtenerAsync(aulaId, ct)).Edificio;
+                    edificio = valor;
+                }
+                clases.Add([asignacion.ProgramaNombre ?? asignacion.ProgramaId.ToString(), asignacion.PeriodoAcademico,
+                    bloque.Bloque.Descripcion, nombre, Fecha(bloque.Asociacion.Fecha),
+                    bloque.Asociacion.HoraInicio?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "—",
+                    bloque.Asociacion.HoraFin?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "—", edificio]);
+                if (clases.Count > ExportacionLimites.MaxFilas)
+                    throw new ValidacionCamposException(new Dictionary<string, string[]>
+                    {
+                        ["filtros"] = [$"Los horarios superan el máximo de {ExportacionLimites.MaxFilas} filas de un PDF."]
+                    });
+            }
+        }
+        secciones.Add(new TablaPdf("Mis horarios", [new("Programa", 2), new("Periodo", 2), new("Bloque", 2),
+            new("Asignatura", 2), new("Fecha", 1), new("Inicio", 1), new("Fin", 1), new("Edificio", 1)], clases));
+
+        var registros = await ExportacionesService.RecolectarAsync(
+            (p, t, token) => asistencias.ListarAsync(new AsistenciaFilter(estudianteId, null, null, null, null, null, null, null, actor.FechaUtc), p, t, token), null, null, ct);
+        secciones.Add(new TablaPdf("Mis asistencias", [new("Horario", 2), new("Bloque", 2), new("Fecha", 1), new("Estado", 1)],
+            registros.Select(a => (IReadOnlyList<string>)[a.HorarioId.ToString(), a.BloqueId.ToString(), Fecha(a.Fecha), a.Estado.ToString()]).ToList()));
+
+        var cambios = await ExportacionesService.RecolectarAsync(
+            (p, t, token) => solicitudes.ListarPorEstudianteAsync(estudianteId, null, null, p, t, token), null, null, ct);
+        secciones.Add(new TablaPdf("Mis solicitudes de cambio", [new("Horario original", 2), new("Fecha", 1), new("Estado", 1),
+            new("Motivo", 3), new("Resultado", 3)], cambios.Select(d => (IReadOnlyList<string>)[
+                d.Solicitud.HorarioOriginalId.ToString(), d.Solicitud.FechaSolicitud.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                d.Solicitud.Estado.ToString(), d.Solicitud.Motivo, d.Solicitud.Resultado ?? "—"]).ToList()));
+    }
 
     /// <summary>
     /// Exporta un listado que el usuario ya puede consultar, con las mismas reglas
