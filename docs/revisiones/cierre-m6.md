@@ -54,7 +54,7 @@ resultado y limitaciones conforme se ejecuten las fases de
 | RF42 | Solicitantes y grupos | Implementado en interfaz. Usa el grupo actual según acuerdo documentado; falta cierre integral. |
 | RF43 | Tablas y gráficos | Implementado para reportes de horarios, bloques y asistencia; pendiente comprobación en el recorrido integral. |
 | RF44 | Ordenación | Implementado para tablas principales, distribuciones anidadas y tablas de asistencia; pendiente comprobación en el recorrido integral. |
-| RF45 | Exportación PDF | Implementado: panel separado por perfil, PDF de asistencia y filtros/alcance del reporte. Falta evidencia del recorrido integral M6. |
+| RF45 | Exportación PDF | Implementado: página `/exportaciones` por perfil, PDF de asistencia y filtros/alcance; verificado con pruebas de aplicación, API y sesión/PostgreSQL. Falta recorrido integral M6. |
 | RF46 | Sincronización histórica | Pendiente de verificar: recorrido integral y fallos reales. |
 
 ## Requerimientos informacionales y restricciones
