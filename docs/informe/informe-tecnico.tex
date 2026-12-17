@@ -1,0 +1,1477 @@
+\documentclass[11pt,a4paper]{article}
+\PassOptionsToPackage{obeyspaces,spaces}{url}
+
+\usepackage{amssymb}
+\usepackage{fontspec}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{array,tabularx,longtable,multirow}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{skip=6pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
+
+\setlist[itemize]{label=\scriptsize$\blacksquare$}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4pt}
+\newcommand{\tbb}[2]{\tb{#1}\allowbreak\tb{#2}}
+\DeclareUrlCommand\tb{\urlstyle{tt}}
+\makeatletter\g@addto@macro\UrlBreaks{\do\_\do\.\do\-\do\=\do\;\do\,}\makeatother
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,frame=single,breaklines=true,
+  showstringspaces=false,literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1}
+
+\begin{document}
+
+% ---------------------------------------------------------------- Portada
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\LARGE Documento Técnico\\[2pt] Informe Técnico de Software\par}
+\vspace{3cm}
+\begin{tabular}{@{}p{4cm}l@{}}
+\textbf{Proyecto:} & Timeblock v1.0 \\
+\textbf{Organización:} & Equipo LA ESCALONETA \\
+& Ingeniería de Software y Bases de Datos II \\
+& Facultad de Matemática y Computación, Universidad de La Habana \\
+\textbf{Fecha:} & 17 de diciembre de 2026 \\
+\textbf{Clasificación:} & Interno (académico) \\
+\end{tabular}
+\vfill
+\begin{tabular}{@{}ll@{}}
+\multicolumn{2}{@{}l}{\textbf{Integrantes}}\\
+Ramón Hernández Camacho & C311 \\
+Raciel Pupo Santos & C312 \\
+Leandro Márquez Blanco & C311 \\
+Charly Blanco Sánchez & C311 \\
+Marlon R. Cuellar García & C312 \\
+\end{tabular}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% ---------------------------------------------------------------- Versiones
+\section*{Control de Versiones}
+\addcontentsline{toc}{section}{Control de Versiones}
+
+Las versiones del documento siguen la numeración semántica (MAJOR.MINOR.PATCH). El
+código fuente del informe está en \tb{docs/informe/} del repositorio y sus cambios se
+integran, como el resto del proyecto, mediante pull requests hacia \tb{develop} y,
+para la entrega, hacia \tb{main}.
+
+\begin{table}[H]
+\centering
+\caption{Historial de cambios del documento}
+\begin{tabularx}{\textwidth}{|l|l|l|L|}
+\hline
+\textbf{Versión} & \textbf{Fecha} & \textbf{Autor} & \textbf{Descripción del cambio} \\ \hline
+0.1.0 & 16/12/2026 & Raciel Pupo Santos & Primera versión: se llenan todos los epígrafes con el estado del repositorio en \tb{develop} tras la integración de M6-21 (\#102) y M6-16 (\#97). \\ \hline
+0.2.0 & 16/12/2026 & Raciel Pupo Santos & Se actualiza con la integración de M6-22 (\#103) y M6-30 (\#111): pantallas de solicitudes de cambio y sincronización hacia ClickHouse. Se vuelven a ejecutar las pruebas sobre \tb{develop} en 5436bd7. \\ \hline
+0.3.0 & 17/12/2026 & Raciel Pupo Santos & Se actualiza con el cierre de M6 (M6-26, \#107): reportes RF38, RF40 y RF41 calculados en ClickHouse, horarios propios del estudiante, exportaciones por perfil y nuevo script de demostración. Se vuelven a ejecutar las pruebas. \\ \hline
+0.4.0 & 17/12/2026 & Raciel Pupo Santos & Se actualiza con el rediseño de la interfaz (d7b0f54) y la depuración de la documentación del repositorio (dc6b2c5): referencias a documentos retirados, dependencia de iconos, estructura de \tb{docs/} y nuevas pruebas del frontend sobre dc6b2c5. Se incorporan los señalamientos de revisión del equipo: origen de los identificadores RF, tabla de criterios de aceptación, justificación de la sesión por cookie y alcance de la defensa CSRF. \\ \hline
+\end{tabularx}
+\end{table}
+
+\clearpage
+
+% ---------------------------------------------------------------- 1
+\section{Resumen Ejecutivo}
+
+Timeblock es una aplicación web para gestionar la generación automática de horarios
+docentes de una facultad. Sustituye la confección manual de horarios por un proceso
+trazable: los coordinadores académicos definen bloques de contenido y criterios de
+generación, el sistema construye la programación del semestre respetando aulas,
+proporciones por tipo de actividad, cobertura de asignaturas y complejidad, y el horario
+pasa por validación del coordinador y revisión del jefe de departamento antes de
+asignarse a los estudiantes. Sobre los horarios aprobados se registra la asistencia, se
+gestionan las solicitudes de cambio de los estudiantes y se obtienen reportes con tablas,
+gráficos y exportación a PDF.
+
+El sistema se construyó con una API en ASP.NET Core (.NET 10) organizada en Arquitectura
+Limpia (Domain, Application, Infrastructure y Api), una interfaz de página única en React
+19 con TypeScript y Vite, PostgreSQL 18 como base de datos operacional y ClickHouse como
+almacén analítico separado. Las reglas de integridad del diseño de la base de datos se
+protegen tanto en el dominio como en PostgreSQL mediante claves, restricciones de
+exclusión y triggers.
+
+\textbf{Estado.} El proyecto está en la etapa final de desarrollo (hito M6). Están
+integrados en \tb{develop} la autenticación y los permisos por perfil, la gestión de
+datos maestros, la generación semestral, la validación, la revisión, la asignación, la
+asistencia, las solicitudes de cambio con sus pantallas, los reportes y la exportación
+a PDF, y el almacén analítico en ClickHouse con su sincronización periódica, del que
+leen los reportes históricos. El hito M6 está cerrado (M6-26). Pendiente al cierre de este informe: ningún requisito
+funcional. Las limitaciones conocidas se recogen en la §15. Las 1147 pruebas automáticas del backend pasan y el frontend tiene 479 casos en 59
+archivos (§11.3).
+
+\textbf{Público y beneficios.} Está dirigido a administradores académicos, coordinadores,
+jefes de departamento y estudiantes. Reduce el trabajo manual de programación, impide por
+construcción conflictos como el solapamiento de aulas o de asignaciones, y conserva la
+trazabilidad de quién generó, validó, revisó o modificó cada horario.
+
+% ---------------------------------------------------------------- 2
+\section{Alcance y Objetivos}
+
+\subsection{Propósito del sistema}
+
+La planificación de horarios docentes combina muchas restricciones: qué contenidos se
+imparten, en qué proporción por tipo de actividad, en qué aulas y franjas, qué
+coordinadores están autorizados a generar o validar en cada programa y cuándo. Hacerlo a
+mano produce solapamientos, horarios que no cubren todas las asignaturas y poca
+trazabilidad de las decisiones.
+
+Timeblock nace como proyecto conjunto de Ingeniería de Software y Bases de Datos II. El
+punto de partida es el informe \emph{Diseño de la Base de Datos} del equipo
+(\tb{docs/Diseño de la Base de Datos.pdf}), que define 46 requisitos funcionales (RF01--RF46),
+41 informacionales, 3 no funcionales, el modelo entidad-relación extendido, la
+normalización en 21 relaciones y las restricciones de integridad RII01--RII08.
+
+La solución es una aplicación web con perfiles diferenciados. El coordinador genera el
+horario de un programa a partir de bloques de contenido y criterios. El sistema verifica
+su autorización y produce una programación válida. El horario sigue un ciclo de estados
+controlado (generado, pendiente de validación, validado, en revisión, aprobado,
+requiere regeneración, rechazado o cancelado) y, una vez aprobado, se asigna a los
+estudiantes matriculados, que pueden consultar su horario y su asistencia y pedir
+cambios.
+
+\subsection{Alcance del proyecto}
+
+\textbf{Alcance incluido.}
+\begin{itemize}
+\item Cuentas propias con usuario y contraseña, sesión por cookie y cuatro perfiles:
+administrador, estudiante, coordinador y jefe de departamento.
+\item Gestión de personas y perfiles, programas, asignaturas, matrículas, aulas y
+autorizaciones de coordinadores con vigencia y permisos de generar o validar.
+\item Bloques de contenido clasificados por asignatura, tipo de actividad y complejidad,
+con control de duplicados y asociación a programas.
+\item Generación automática semestral, corrección y regeneración de horarios, con
+detección de solapamientos de aulas.
+\item Validación por coordinador, revisión del jefe de departamento y regeneración
+vinculada a la revisión.
+\item Asignación de horarios aprobados a estudiantes, desmatriculación y consulta de
+horarios propios.
+\item Registro y consulta de asistencia por impartición.
+\item Solicitudes de cambio de horario: creación, apoyo de un coordinador adicional,
+revisión, aprobación, rechazo y cancelación.
+\item Disponibilidad y ocupación de horarios y aulas.
+\item Reportes RF35--RF42 con tablas ordenables, datos para gráficos y exportación a PDF.
+\item Modelo del almacén analítico en ClickHouse.
+\end{itemize}
+
+\textbf{Alcance excluido.}
+\begin{itemize}
+\item Inicio de sesión con proveedores externos, correo electrónico o recuperación de
+contraseña por autoservicio: las contraseñas las restablece el administrador.
+\item Aplicación móvil nativa e idiomas distintos del español.
+\item Despliegue en producción, alta disponibilidad y varias instancias de la API: la
+sesión se guarda en memoria de una sola instancia.
+\item Relación de los jefes de departamento con departamentos concretos: su acceso es
+global porque el diseño no modela esa relación.
+\end{itemize}
+
+\textbf{Supuestos.}
+\begin{itemize}
+\item Las fechas se manejan en UTC y las vigencias de autorizaciones son inclusivas en
+sus extremos.
+\item Un horario se genera para un programa y un semestre con una plantilla semanal de
+franjas. El generador trabaja sobre los bloques asociados al programa.
+\item Las dependencias funcionales del diseño (por ejemplo, que
+\tb{(idAsignatura, tipoActividad, descripcion)} identifica un bloque)
+reflejan reglas reales del negocio.
+\end{itemize}
+
+\textbf{Restricciones.}
+\begin{itemize}
+\item Temporales: entrega final el 17 de diciembre de 2026. El trabajo se organizó en
+hitos (M4, M5 y M6).
+\item Técnicas: stack fijado por el equipo (.NET 10, React, PostgreSQL y ClickHouse) y
+cumplimiento del diseño de la base de datos aprobado en Bases de Datos II.
+\item De equipo: cinco integrantes a tiempo parcial, sin presupuesto ni infraestructura
+de despliegue.
+\end{itemize}
+
+% ---------------------------------------------------------------- 3
+\section{Requisitos del Sistema}
+
+\subsection{Requisitos funcionales}
+
+Los requisitos funcionales son los del diseño de la base de datos. Los identificadores
+RFxx son los del informe de diseño de la base de datos y se conservan para mantener la
+trazabilidad con ese documento (la plantilla sugiere el formato RF-XXX). RF-A01
+identifica el requisito añadido por el equipo. La prioridad refleja
+el orden en que el plan de M6 (issue \#69) los abordó: Crítica para
+el flujo principal de horarios y la identidad, Alta para lo que depende directamente de
+él y Media para reportes y analítica. La columna Estado resume la situación en
+\tb{develop} el 17/12/2026: \emph{Hecho} (backend e interfaz), \emph{Backend} (API
+implementada y probada, interfaz pendiente) o \emph{Pendiente}. Los criterios de
+aceptación completos están en las issues de GitHub M6-01 a M6-30. Los de los requisitos
+clave se reproducen en la Tabla~\ref{tab:criterios-aceptacion}.
+
+{\small
+\begin{longtable}{|p{1.2cm}|p{10.3cm}|p{1.75cm}|p{1.6cm}|}
+\caption{Requisitos funcionales}\\ \hline
+\textbf{ID} & \textbf{Requisito} & \textbf{Prioridad} & \textbf{Estado} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Requisito} & \textbf{Prioridad} & \textbf{Estado} \\ \hline
+\endhead
+RF01 & Registrar y actualizar las personas: estudiantes, coordinadores y jefes de departamento. & Crítica & Hecho \\ \hline
+RF02 & Registrar edad y grupo de estudiantes y especialidad de coordinadores. & Alta & Hecho \\ \hline
+RF03 & Asignar un coordinador a cada estudiante y consultar la asignación. & Alta & Hecho \\ \hline
+RF04 & Gestionar autorizaciones de coordinadores por programa, con vigencia y permisos de generar y validar. & Crítica & Hecho \\ \hline
+RF05 & Registrar y actualizar programas académicos y planes de estudio. & Crítica & Hecho \\ \hline
+RF06 & Registrar asignaturas y asociarlas a programas. & Crítica & Hecho \\ \hline
+RF07 & Registrar y consultar la matrícula de estudiantes en programas. & Alta & Hecho \\ \hline
+RF08 & Registrar bloques de contenido con su descripción y creador. & Crítica & Hecho \\ \hline
+RF09 & Clasificar bloques por asignatura, tipo de actividad y complejidad (solo el creador). & Crítica & Hecho \\ \hline
+RF10 & Asociar bloques a los programas donde se usan. & Crítica & Hecho \\ \hline
+RF11 & Impedir bloques duplicados según el criterio de duplicidad. & Alta & Hecho \\ \hline
+RF12 & Seleccionar bloques y criterios de generación: complejidad, proporciones, cobertura y cantidad. & Crítica & Hecho \\ \hline
+RF13 & Generar automáticamente horarios verificando la autorización del coordinador. & Crítica & Hecho \\ \hline
+RF14 & Almacenar creador, programa, fecha, período, estado y parámetros del horario. & Crítica & Hecho \\ \hline
+RF15 & Usar bloques de otros coordinadores asociados al programa. & Alta & Hecho \\ \hline
+RF16 & Programar cada impartición con fecha, horas y aula. & Crítica & Hecho \\ \hline
+RF17 & Detectar e impedir solapamientos en una misma aula. & Crítica & Hecho \\ \hline
+RF18 & Revisión del jefe con fecha, observaciones y decisión. & Alta & Hecho \\ \hline
+RF19 & Aprobar o solicitar otra generación con nuevos criterios. & Alta & Hecho \\ \hline
+RF20 & Vincular el horario regenerado con la revisión que lo originó. & Alta & Hecho \\ \hline
+RF21 & Validación por coordinadores autorizados, conservando la autorización usada. & Alta & Hecho \\ \hline
+RF22 & Actualizar el estado del horario según validación y revisión. & Alta & Hecho \\ \hline
+RF23 & Asignar horarios aprobados a estudiantes matriculados. & Alta & Hecho \\ \hline
+RF24 & Impedir asignaciones vigentes solapadas del mismo programa y período. & Alta & Hecho \\ \hline
+RF25 & Consulta de horarios asignados por el estudiante. & Alta & Hecho \\ \hline
+RF26 & Consulta de horarios de los programas que atiende el coordinador. & Alta & Hecho \\ \hline
+RF27 & Consultar disponibilidad y ocupación de horarios y aulas. & Alta & Hecho \\ \hline
+RF28 & Registrar asistencia por impartición con estado y fecha de registro. & Alta & Hecho \\ \hline
+RF29 & Consultar asistencia por estudiante, horario y bloque según permisos. & Alta & Hecho \\ \hline
+RF30 & Crear solicitudes de cambio con fecha, motivo y horario original. & Alta & Hecho \\ \hline
+RF31 & Solicitar el apoyo de un coordinador adicional. & Media & Hecho \\ \hline
+RF32 & Gestionar y resolver solicitudes, registrando resolutor, estado, fecha y resultado. & Alta & Hecho \\ \hline
+RF33 & Guardar el horario resultante y actualizar asignaciones sin conflictos. & Alta & Hecho \\ \hline
+RF34 & Consultar el estado y resultado de las solicitudes propias. & Alta & Hecho \\ \hline
+RF35 & Listado de horarios generados de un programa con creador, fecha y parámetros. & Media & Hecho \\ \hline
+RF36 & Bloques más impartidos en horarios finales por complejidad y asignatura. & Media & Hecho \\ \hline
+RF37 & Horarios validados por un coordinador con fecha y observaciones. & Media & Hecho \\ \hline
+RF38 & Desempeño de estudiantes en un horario por complejidad y asistencia. & Media & Hecho \\ \hline
+RF39 & Comparación de horarios entre programas y criterios de equilibrio. & Media & Hecho \\ \hline
+RF40 & Correlación entre complejidad y rendimiento por programa. & Media & Hecho \\ \hline
+RF41 & Diez bloques con mayor inasistencia, con programa y creador. & Media & Hecho \\ \hline
+RF42 & Desempeño de quienes pidieron cambios frente al promedio de su grupo. & Media & Hecho \\ \hline
+RF43 & Presentar resultados mediante tablas y gráficos. & Media & Hecho \\ \hline
+RF44 & Ordenar cada columna de las tablas de resultados. & Media & Hecho \\ \hline
+RF45 & Exportar a PDF la información que cada usuario puede consultar. & Media & Hecho \\ \hline
+RF46 & Sincronizar periódicamente asistencia y ocupación hacia el almacén histórico. & Media & Hecho \\ \hline
+\end{longtable}
+}
+
+\textbf{Requisito añadido por el equipo.} RF-A01 (Crítica, Hecho): autenticación con
+usuario y contraseña, cierre de sesión, cambio de contraseña y administración de cuentas.
+El diseño no lo incluía, pero es necesario para aplicar los permisos de cada perfil
+(\tb{docs/reglas/identidad-y-permisos-m6.md}).
+
+{\small
+\begin{longtable}{|p{1.9cm}|p{1.9cm}|p{11.2cm}|}
+\caption{Criterios de aceptación de los requisitos clave}\label{tab:criterios-aceptacion}\\ \hline
+\textbf{Requisito} & \textbf{Issue} & \textbf{Criterios de aceptación} \\ \hline
+\endfirsthead
+\hline
+\textbf{Requisito} & \textbf{Issue} & \textbf{Criterios de aceptación} \\ \hline
+\endhead
+RF-A01 & M6-02 (\#83) & Nombre de cuenta único, contraseña con hash seguro y como máximo una cuenta académica por persona. Inicio y cierre de sesión, caducidad por inactividad y cambio de contraseña. Desactivar, reactivar o restablecer una cuenta invalida sus sesiones desde la siguiente petición. \\ \hline
+RF-A01 & M6-04 (\#85) & El actor se obtiene de la sesión. Listados y totales se filtran antes de paginar y se cubren 401, 403, suplantación e identificadores ajenos. \\ \hline
+RF12, RF13 & M6-09 (\#90) & El horario cumple cantidad, proporciones, cobertura, complejidad, orden, claves y disponibilidad. Se distingue la imposibilidad comprobada de la búsqueda interrumpida y no se guardan resultados parciales. \\ \hline
+RF16, RF17 & M6-07 (\#88) & Cada impartición guarda fecha, horas de inicio y fin, período y aula. No hay solapamientos en una misma aula ni dentro de un mismo horario, incluso con dos conexiones concurrentes, y se permiten los intervalos contiguos. \\ \hline
+RF18--RF20 & M6-14 (\#95) & La revisión registra jefe, decisión, observaciones y criterios. Cada revisión tiene un único horario sustituto y el original pasa a RECHAZADO solo cuando el sustituto se genera correctamente. \\ \hline
+RF21, RF22 & M6-13 (\#94) & Solo valida un coordinador con autorización vigente para el programa y \tb{puedeValidar} en la fecha de validación (UTC, extremos inclusivos). Se registra la autorización usada y la comprobación resiste cambios concurrentes de la autorización. \\ \hline
+RF23, RF24 & M6-15 (\#96) & Asignación individual o múltiple de horarios aprobados a estudiantes matriculados. RII08 se cumple con peticiones concurrentes, no se desmatricula a quien tiene asignaciones activas y el resultado se informa por estudiante. \\ \hline
+RF28, RF29 & M6-17 (\#98) & Cuatro estados de asistencia. RII05 exige impartición existente y asignación vigente, y la falta de registro se distingue de la ausencia confirmada. \\ \hline
+RF32, RF33 & M6-20 (\#101) & Resuelve el coordinador asignado o el apoyo solicitado y se registra el resolutor. Al aprobar, el cierre y las nuevas asignaciones se hacen en una transacción que comprueba RII07 y RII08. \\ \hline
+RF43--RF45 & M6-24 (\#105) & Tablas y gráficos con ordenación por cada columna. Cada perfil exporta a PDF solo la información que puede consultar. \\ \hline
+RF46 & M6-30 (\#111) & Sincronización periódica hacia ClickHouse con correspondencia al origen, última actualización y registro de errores. El reprocesamiento es idempotente. \\ \hline
+\end{longtable}
+}
+
+\subsection{Requisitos no funcionales}
+
+RNF01--RNF03 provienen del diseño de la base de datos. RNF04--RNF07 recogen decisiones
+del equipo aplicadas en la implementación.
+
+\begin{table}[H]
+\centering
+\caption{Requisitos no funcionales}
+{\small
+\begin{tabularx}{\textwidth}{|l|p{2.2cm}|L|p{4.3cm}|}
+\hline
+\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} \\ \hline
+RNF01 & Rendimiento & Consultas concurrentes de disponibilidad de horarios y aulas durante la matrícula. & Menos de 1 s por consulta. Medido: p95 de 250 ms sin caché y 107 ms con caché (§12). \\ \hline
+RNF02 & Escalabilidad & Datos analíticos históricos desacoplados en un almacén columnar. & El modelo y el escritor de snapshots hacia ClickHouse están implementados. Los reportes RF38, RF40 y RF41 se calculan sobre el almacén analítico y el resto de RF35--RF42 sobre PostgreSQL. \\ \hline
+RNF03 & Mantenibilidad & Arquitectura Limpia que aísla dominio e infraestructura y facilita pruebas. & Domain sin dependencias de otras capas y pruebas unitarias en backend y frontend. \\ \hline
+RNF04 & Seguridad & Contraseñas guardadas como hash, nunca en texto plano. & PBKDF2 con 210\,000 iteraciones (formato Identity v3). \\ \hline
+RNF05 & Seguridad & Sesiones con caducidad e invalidación al cambiar credenciales. & 30 min de inactividad. Cuenta desactivada o contraseña cambiada se rechazan en la siguiente petición. \\ \hline
+RNF06 & Fiabilidad & Operaciones atómicas y protegidas ante concurrencia. & Generación, regeneración y aprobación de cambios en una transacción y RII protegidas en PostgreSQL. \\ \hline
+RNF07 & Rendimiento & Generación automática de un semestre. & Mediana menor de 100 ms para 500 imparticiones y límite técnico de 10 s. \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+\subsection{Requisitos de entorno}
+
+El proyecto solo dispone de entorno de desarrollo y de pruebas automatizadas. No existe un
+entorno de producción ni de staging.
+
+\begin{table}[H]
+\centering
+\caption{Requisitos de entorno}
+{\small
+\begin{tabularx}{\textwidth}{|p{2.6cm}|L|L|L|}
+\hline
+\textbf{Componente} & \textbf{Desarrollo} & \textbf{Pruebas} & \textbf{Producción} \\ \hline
+Servidor & API con \tb{dotnet run} (perfil \tb{http}, puerto 5131) y frontend con Vite (puerto 5173). & API en memoria con \tb{WebApplicationFactory} y \tb{TestServer}. & No desplegado. \\ \hline
+Base de datos & PostgreSQL 18.6 y ClickHouse 26.8.1 en Docker Compose. & PostgreSQL independiente indicado por \tb{TIMEBLOCK_TEST_CONNECTION}. & No desplegada. \\ \hline
+Red & \tb{localhost}, con puertos de Docker publicados solo en 127.0.0.1. & Sin red: transporte HTTP en memoria. & HTTPS obligatorio para la cookie \tb{Secure} (previsto). \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+\subsection{Matriz de trazabilidad de requisitos}
+
+Cada grupo de requisitos se vincula con su caso de uso (§4.4), el servicio de
+Application que lo implementa y las clases de prueba que lo verifican. Los nombres
+corresponden a clases del repositorio.
+
+{\small
+\footnotesize
+\begin{longtable}{|p{1.6cm}|p{2.1cm}|p{1.2cm}|p{4.4cm}|p{5.6cm}|}
+\caption{Matriz de trazabilidad}\\ \hline
+\textbf{ID Req} & \textbf{Descripción} & \textbf{CU} & \textbf{Componente} & \textbf{Casos de prueba} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID Req} & \textbf{Descripción} & \textbf{CU} & \textbf{Componente} & \textbf{Casos de prueba} \\ \hline
+\endhead
+RF-A01 & Sesión y cuentas & CU-01, CU-02 & \tb{SesionesService}, \tb{CuentasService} & \tb{SesionesEndpointsTests}, \tb{SesionesPostgreSqlTests}, \tb{ContrasenasTests} \\ \hline
+RF01--RF03 & Personas y perfiles & CU-02 & \tb{PersonasService} & \tb{PersonasServiceTests}, \tbb{PersonaRepository}{IntegrationTests} \\ \hline
+RF04 & Autorizaciones & CU-03 & \tb{PersonasService} & \tb{AutorizacionCoordinadorTests}, \tbb{CambioAutorizacion}{IntegrationTests} \\ \hline
+RF05--RF07 & Catálogo y matrícula & CU-03 & \tb{CatalogoService}, \tb{MatriculasService} & \tb{CatalogoServiceTests}, \tb{MatriculasEndpointsTests} \\ \hline
+RF08--RF11 & Bloques & CU-04 & \tb{BloquesService} & \tb{BloquesServiceTests}, \tb{ClaveDuplicidadTests}, \tbb{Rii03Concurrencia}{IntegrationTests} \\ \hline
+RF12--RF17 & Generación y programación & CU-05 & \tb{HorariosService}, \tb{GeneradorSemestral} & \tb{GeneradorSemestralTests}, \tbb{ImparticionesAula}{IntegrationTests}, \tb{HorariosEndpointsTests} \\ \hline
+RF18--RF22 & Validación y revisión & CU-06, CU-07 & \tbb{ValidacionHorario}{Service}, \tb{RevisionesService} & \tb{RevisionesServiceTests}, \tbb{RevisionRepository}{IntegrationTests}, \tb{EstadoEndpointsTests} \\ \hline
+RF23--RF26 & Asignación y consulta & CU-08 & \tb{AsignacionesService} & \tb{AsignacionesServiceTests}, \tb{AsignacionesIntegrationTests} \\ \hline
+RF27 & Disponibilidad & CU-12 & \tb{DisponibilidadService} & \tb{DisponibilidadEndpointsTests}, \tb{PermisosPostgreSqlTests} \\ \hline
+RF28--RF29 & Asistencia & CU-09 & \tb{AsistenciaService} & \tb{AsistenciaTests}, \tb{AsistenciaPostgreSqlTests} \\ \hline
+RF30--RF34 & Solicitudes de cambio & CU-10, CU-11 & \tbb{SolicitudesCambio}{Service}, \tbb{GestionSolicitudesCambio}{Service} & \tb{SolicitudCambioTests}, \tbb{GestionSolicitudesCambio}{ServiceTests}, \tbb{SolicitudesCambio}{IntegrationTests} \\ \hline
+RF35--RF42 & Reportes & CU-13 & \tb{ReportesService}, \tbb{ReportesAsistencia}{Service}, \tbb{ReportesAsistencia}{ClickHouseRepository} & \tb{ReportesServiceTests}, \tbb{ReportesRepository}{IntegrationTests}, \tb{scripts/clickhouse/test-sync.sh} \\ \hline
+RF43--RF45 & Tablas, gráficos y PDF & CU-13 & \tb{ExportacionesService}, \tb{GeneradorPdfBasico} & \tbb{ReportesOrdenGraficosExportacion}{EndpointsTests}, \tb{GeneradorPdfBasicoTests} \\ \hline
+RF46 & Sincronización analítica & CU-14 & \tbb{SincronizacionAnalitica}{Service}, \tbb{AlmacenAnalitico}{ClickHouse} & \tbb{SincronizacionAnalitica}{ServiceTests}, \tbb{AlmacenAnaliticoClickHouse}{Tests}, \tbb{SincronizacionAnaliticaEstado}{IntegrationTests}, \tb{scripts/clickhouse/test-sync.sh} \\ \hline
+\end{longtable}
+}
+
+% ---------------------------------------------------------------- 4
+\section{Contexto y Casos de Uso}
+
+\subsection{Descripción del sistema}
+
+\begin{itemize}
+\item \textbf{Nombre:} Timeblock, sistema de gestión para la generación automática de
+horarios docentes. Versión 1.0 (entrega final del hito M6).
+\item \textbf{Tipo de aplicación:} web, con una aplicación de página única (SPA) que
+consume una API REST.
+\item \textbf{Plataformas:} navegadores de escritorio actuales (Chrome, Firefox, Edge y
+Safari). El servidor se ejecuta en Linux, macOS o Windows con .NET 10 y Docker.
+\item \textbf{Modelo de uso:} sistema interno de una institución académica, instalado en
+sus propios servidores (on-premise).
+\end{itemize}
+
+\subsection{Usuarios objetivo}
+
+\begin{table}[H]
+\centering
+\caption{Perfiles de usuario}
+{\small
+\begin{tabularx}{\textwidth}{|p{3cm}|L|}
+\hline
+\textbf{Perfil} & \textbf{Necesidades y funciones} \\ \hline
+Administrador & Cuenta única independiente. Gestiona personas, cuentas, programas, asignaturas, matrículas, aulas y autorizaciones. No realiza operaciones académicas. \\ \hline
+Coordinador académico & Crea sus bloques de contenido. Con autorización vigente genera, corrige y valida horarios de los programas que atiende. Asigna horarios, registra asistencia, resuelve solicitudes de cambio y consulta reportes de sus programas. \\ \hline
+Jefe de departamento & Revisa los horarios de todos los programas: los aprueba o pide otra generación con nuevos criterios. Consulta asistencia y reportes globales, sin modificarlos. \\ \hline
+Estudiante & Consulta sus horarios asignados, su asistencia y la disponibilidad de aulas. Crea solicitudes de cambio y sigue su estado. \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+\subsection{Diagrama de casos de uso}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  uc/.style={ellipse,draw,minimum width=4.2cm,minimum height=0.75cm,font=\footnotesize,inner sep=1pt},
+  actor/.style={font=\small\bfseries,align=center},
+  every edge/.style={draw,thin}]
+\node[draw,rounded corners,minimum width=9.6cm,minimum height=15.3cm] (sys) at (0,-6.9) {};
+\node[font=\small\bfseries] at (0,0.55) {Timeblock};
+\foreach \i/\t in {1/CU-01 Iniciar sesión,2/CU-02 Gestionar personas y cuentas,3/CU-03 Gestionar catálogo y autorizaciones,4/CU-04 Gestionar bloques,5/CU-05 Generar horario,6/CU-06 Validar horario,7/CU-07 Revisar horario,8/CU-08 Asignar horario,9/CU-09 Registrar asistencia,10/CU-10 Solicitar cambio,11/CU-11 Resolver solicitud,12/CU-12 Consultar disponibilidad,13/CU-13 Reportes y PDF,14/CU-14 Sincronizar histórico}
+  \node[uc] (u\i) at (0,-\i*1.02+0.55) {\t};
+\node[actor] (adm) at (-6.6,-1.5) {Administrador};
+\node[actor] (coo) at (-6.6,-7.5) {Coordinador};
+\node[actor] (est) at (6.6,-9.5) {Estudiante};
+\node[actor] (jef) at (6.6,-4.5) {Jefe de\\departamento};
+\node[actor] (tmp) at (6.6,-13.8) {Planificador\\(sistema)};
+\foreach \u in {1,2,3} \draw (adm) -- (u\u.west);
+\foreach \u in {1,4,5,6,8,9,11,12,13} \draw (coo) -- (u\u.west);
+\foreach \u in {1,7,13} \draw (jef) -- (u\u.east);
+\foreach \u in {1,8,9,10,12,13} \draw (est) -- (u\u.east);
+\draw[dashed] (tmp) -- (u14.east);
+\end{tikzpicture}
+\caption{Casos de uso por actor. El estudiante en CU-08 y CU-09 solo consulta lo propio. CU-14 lo ejecuta la API de forma periódica.}
+\end{figure}
+
+\subsection{Especificación de casos de uso principales}
+
+\paragraph{CU-01 Iniciar sesión}
+\begin{itemize}
+\item \textbf{Actores:} cualquier usuario con cuenta.
+\item \textbf{Precondiciones:} la cuenta existe y está activa. Si pertenece a una persona
+académica, la persona está activa.
+\item \textbf{Flujo normal:}
+\begin{enumerate}
+\item El usuario introduce usuario y contraseña en la pantalla de acceso.
+\item El frontend envía \tb{POST /api/sesion}.
+\item La API verifica el hash de la contraseña y el estado de la cuenta.
+\item La API crea la cookie \tb{timeblock.sesion} y devuelve rol, persona y nombre.
+\item El frontend muestra el menú del perfil.
+\end{enumerate}
+\item \textbf{Flujos alternativos:} credenciales incorrectas o cuenta inactiva: 401 con un
+mensaje genérico que no indica la causa. Ya existe una sesión válida: 409.
+\item \textbf{Postcondiciones:} sesión activa con caducidad de 30 minutos de inactividad.
+\end{itemize}
+
+\paragraph{CU-05 Generar horario}
+\begin{itemize}
+\item \textbf{Actores:} coordinador académico.
+\item \textbf{Precondiciones:} autorización vigente para el programa con
+\tb{puedeGenerar} en la fecha de generación (RII01). Hay bloques asociados al programa,
+aulas y una plantilla semanal de franjas.
+\item \textbf{Flujo normal:}
+\begin{enumerate}
+\item El coordinador elige programa y semestre, la plantilla semanal, los bloques
+candidatos y los criterios: cantidad total, proporciones por tipo, cobertura por
+asignatura y nivel de complejidad.
+\item La API verifica la autorización. Además, un trigger de PostgreSQL la vuelve a
+comprobar con \tb{FOR SHARE}, para evitar carreras con cambios simultáneos de la
+autorización.
+\item \tb{GeneradorSemestral} busca una programación que cumpla todas las condiciones y
+\tb{ValidadorProgramacion} la verifica.
+\item El horario se guarda en estado \tb{GENERADO} con sus parámetros e imparticiones en
+una sola transacción.
+\end{enumerate}
+\item \textbf{Flujos alternativos:} sin solución demostrada: 409 con los campos
+implicados. Búsqueda interrumpida por el límite técnico: 503. Sin autorización: 403.
+En ningún caso se guarda un resultado parcial.
+\item \textbf{Postcondiciones:} horario \tb{GENERADO} que el creador puede corregir,
+enviar a validación o cancelar.
+\end{itemize}
+
+\paragraph{CU-07 Revisar horario}
+\begin{itemize}
+\item \textbf{Actores:} jefe de departamento y coordinador con \tb{puedeGenerar}
+(secundario).
+\item \textbf{Precondiciones:} el horario está \tb{EN_REVISION}, al que llega
+automáticamente tras su validación.
+\item \textbf{Flujo normal:} el jefe registra fecha, observaciones y decisión \emph{Aprobado}.
+El horario pasa a \tb{APROBADO} y puede asignarse.
+\item \textbf{Flujo alternativo:} el jefe pide otra generación y registra los criterios.
+El horario pasa a \tb{REQUIERE_REGENERACION}. Un coordinador autorizado genera el
+sustituto vinculado a la revisión. Si tiene éxito, el original pasa a \tb{RECHAZADO}. Si
+falla, se conserva el estado anterior.
+\item \textbf{Postcondiciones:} la revisión queda registrada y es inmutable.
+\end{itemize}
+
+\paragraph{CU-11 Resolver solicitud de cambio}
+\begin{itemize}
+\item \textbf{Actores:} coordinador asignado al estudiante o coordinador de apoyo que
+atiende el programa del horario original.
+\item \textbf{Precondiciones:} la solicitud está pendiente o en revisión.
+\item \textbf{Flujo normal:}
+\begin{enumerate}
+\item El coordinador abre la solicitud desde su bandeja y la pone en revisión.
+\item Elige un horario aprobado del mismo programa y aprueba.
+\item En una transacción se cierra la asignación anterior, se crea la nueva y se
+registran el resolutor, la fecha y el resultado (RII07 y RII08).
+\end{enumerate}
+\item \textbf{Flujos alternativos:} rechazo con un resultado obligatorio, y cancelación por
+el coordinador con motivo obligatorio. Una solicitud ya cancelada no puede aprobarse,
+porque la fila se bloquea durante la operación.
+\item \textbf{Postcondiciones:} el estudiante ve el estado y el resultado de su solicitud.
+\end{itemize}
+
+% ---------------------------------------------------------------- 5
+\section{Arquitectura del Sistema}
+
+\subsection{Vista arquitectónica general}
+
+\begin{itemize}
+\item \textbf{Vista lógica:} el backend sigue la Arquitectura Limpia en cuatro proyectos
+(Figura~\ref{fig:arq}). Domain contiene entidades y reglas (horarios, bloques,
+solicitudes, el generador semestral) sin dependencias técnicas. Application contiene los casos
+de uso y las interfaces que necesita. Infrastructure implementa la persistencia, la
+seguridad y el PDF. Api expone HTTP y compone las dependencias.
+\item \textbf{Vista de procesos:} la API atiende cada petición de forma independiente y
+sin estado propio, salvo los tickets de sesión en memoria. La concurrencia se resuelve
+en PostgreSQL con transacciones, \tb{SELECT ... FOR UPDATE}, restricciones de
+exclusión y triggers.
+\item \textbf{Vista de desarrollo:} solución \tb{backend/Timeblock.sln} con cuatro
+proyectos de código y cuatro de pruebas, y el frontend en \tb{frontend/} con pnpm (§7).
+\item \textbf{Vista física:} navegador, API y dos contenedores de bases de datos en la
+misma máquina (§5.5).
+\item \textbf{Vista de escenarios:} los casos de uso CU-01, CU-05, CU-07 y CU-11 (§4.4)
+recorren todas las capas.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners,align=center,minimum width=3.2cm,minimum height=1cm,font=\small},
+  dep/.style={-{Stealth},thick}]
+\node[box,fill=blue!6] (fe) at (0,3.4) {Frontend SPA\\React + TypeScript};
+\node[box,fill=orange!10] (api) at (0,1.6) {\textbf{Timeblock.Api}\\Controladores, sesión, OpenAPI};
+\node[box,fill=green!8] (app) at (0,-0.4) {\textbf{Timeblock.Application}\\Casos de uso, interfaces};
+\node[box,fill=green!18] (dom) at (0,-2.4) {\textbf{Timeblock.Domain}\\Entidades y reglas};
+\node[box,fill=orange!10] (inf) at (5,0.6) {\textbf{Timeblock.Infrastructure}\\EF Core, Npgsql,\\contraseñas, PDF};
+\node[box,cylinder,shape border rotate=90,draw,aspect=0.2,fill=gray!10] (pg) at (5,-2.2) {PostgreSQL 18};
+\node[box,cylinder,shape border rotate=90,draw,aspect=0.2,fill=gray!10] (ch) at (5,-4.6) {ClickHouse\\(analítico)};
+\draw[dep] (fe) -- node[right,font=\footnotesize]{HTTP/JSON + cookie} (api);
+\draw[dep] (api) -- (app);
+\draw[dep] (app) -- (dom);
+\draw[dep] (api) -- (inf);
+\draw[dep] (inf) -- (app);
+\draw[dep] (inf.south west) -- (dom.east);
+\draw[dep] (inf) -- (pg);
+\draw[dep,dashed] (pg) -- node[left,font=\footnotesize,align=right]{sincronización\\periódica} (ch);
+\end{tikzpicture}
+\caption{Vista arquitectónica general. Las flechas indican dependencias de compilación o comunicación.}
+\label{fig:arq}
+\end{figure}
+
+\subsection{Componentes principales}
+
+{\small
+\begin{longtable}{|p{2.9cm}|p{5.4cm}|p{3.3cm}|p{3.2cm}|}
+\caption{Componentes principales}\\ \hline
+\textbf{Componente} & \textbf{Responsabilidad} & \textbf{Tecnología} & \textbf{Dependencias} \\ \hline
+\endfirsthead
+\hline
+\textbf{Componente} & \textbf{Responsabilidad} & \textbf{Tecnología} & \textbf{Dependencias} \\ \hline
+\endhead
+Frontend & Pantallas por perfil con un sistema visual común (estilos base compartidos e iconos), rutas, formularios, tablas ordenables, gráficos y descarga de PDF. & React 19, React Router 7, Vite 8, TypeScript 6, Lucide & API REST \\ \hline
+Timeblock.Api & 19 controladores REST, autenticación por cookie, autorización por rol, errores Problem Details, CORS y OpenAPI. & ASP.NET Core 10 & Application, Infrastructure \\ \hline
+\mbox{Timeblock.}\-Application & 21 servicios de aplicación. Los casos de uso (\tb{ICasoDeUso}) se registran automáticamente. Comprobación de permisos por persona autenticada. & .NET 10 & Domain \\ \hline
+Timeblock.Domain & Entidades, invariantes, ciclo de estados del horario y de las solicitudes, \tb{GeneradorSemestral} y \tb{ValidadorProgramacion}. & .NET 10 & Ninguna \\ \hline
+\mbox{Timeblock.}\-Infrastructure & Repositorios, \tb{TimeblockDbContext}, 22 migraciones con triggers y restricciones, hash de contraseñas, generador de PDF propio y cliente HTTP de ClickHouse. & EF Core 10, Npgsql 10 & Application, Domain, PostgreSQL \\ \hline
+PostgreSQL & Base operacional: 23 tablas, integridad referencial y reglas RII01--RII08. & PostgreSQL 18.6 & --- \\ \hline
+ClickHouse & Almacén analítico con una tabla de hechos agregada por impartición. Calcula los reportes RF38, RF40 y RF41. & ClickHouse 26.8.1 & Carga periódica desde PostgreSQL \\ \hline
+\end{longtable}
+}
+
+\subsection{Patrones de diseño aplicados}
+
+{\small
+\begin{longtable}{|p{2.6cm}|p{2.5cm}|p{4.5cm}|p{5cm}|}
+\caption{Patrones aplicados}\\ \hline
+\textbf{Patrón} & \textbf{Categoría} & \textbf{Aplicación en el sistema} & \textbf{Justificación} \\ \hline
+\endfirsthead
+\hline
+\textbf{Patrón} & \textbf{Categoría} & \textbf{Aplicación en el sistema} & \textbf{Justificación} \\ \hline
+\endhead
+Arquitectura Limpia & Arquitectónico & Cuatro proyectos con dependencias hacia el dominio. & Exigido por RNF03. Las reglas no dependen de EF Core ni de HTTP. \\ \hline
+Repository & Estructural & Interfaces en Application (\tb{IHorarioRepository}, \tbb{ISolicitudCambio}{Repository}, \dots) implementadas en Infrastructure. & Desacopla los casos de uso de la persistencia y permite probarlos con dobles. \\ \hline
+Unit of Work & Comportamiento & \tb{DbContext} de EF Core y transacciones explícitas en generación, aprobación de cambios y asignaciones. & Cambios atómicos sobre varias tablas. \\ \hline
+Inyección de dependencias & Creacional & Contenedor de ASP.NET Core con registro automático de las clases \tb{ICasoDeUso}. & Añadir un caso de uso no requiere tocar la composición. \\ \hline
+Agregado (DDD) & Dominio & \tb{Horario} con sus imparticiones y \tb{SolicitudCambio} con sus transiciones. & Las invariantes se comprueban en un único punto. \\ \hline
+Máquina de estados & Comportamiento & Estados del horario y de la solicitud con transiciones permitidas en el dominio y protegidas por triggers. & Evita transiciones inválidas aunque se escriba directamente en la base. \\ \hline
+Estrategia y búsqueda con poda & Algorítmico & \tb{GeneradorSemestral}: búsqueda en profundidad con cotas y búsqueda local. \tb{ValidadorProgramacion} verifica el resultado. & Separa la búsqueda de su verificación y acota el tiempo de generación. \\ \hline
+Problem Details & Integración & Errores HTTP en \tb{application/problem+json} a partir del tipo de \tb{DomainException}. & Contrato de errores uniforme para el frontend. \\ \hline
+\end{longtable}
+}
+
+\subsection{Comunicación entre componentes}
+
+La comunicación es síncrona. El frontend llama a la API REST por HTTP con JSON mediante
+un cliente común (\tb{frontend/src/api/client.ts}) que envía la cookie de sesión
+(\tb{credentials: "include"}) y traduce los Problem Details a mensajes. Las propiedades
+JSON usan camelCase, las enumeraciones viajan como cadenas, las fechas como
+\tb{YYYY-MM-DD} y las marcas de tiempo en UTC. Los listados se paginan con \tb{page} y
+\tb{pageSize}.
+
+Dentro del backend, los controladores invocan servicios de Application por inyección de
+dependencias y estos usan repositorios. La API accede a PostgreSQL con EF Core y
+Npgsql. No hay colas de mensajes. Un servicio en segundo plano de la API
+(\tb{SincronizacionAnaliticaHostedService}) copia a ClickHouse por HTTP la asistencia y
+la ocupación de los horarios aprobados: escribe lotes en una tabla de staging con una versión
+de snapshot y publica la foto completa con un intercambio atómico de tablas. Se activa por
+configuración y se repite con el intervalo indicado (24 horas por defecto). Los reportes
+RF38, RF40 y RF41 consultan ese almacén por HTTP
+(\tbb{ReportesAsistencia}{ClickHouseRepository}): ClickHouse calcula los agregados, la
+correlación de Pearson y el ranking, y PostgreSQL solo aporta los nombres que se muestran.
+
+\subsection{Diagrama de despliegue}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node/.style={draw,thick,minimum width=4cm,minimum height=1cm,align=center,font=\small},
+  art/.style={draw,rounded corners,fill=white,align=center,font=\footnotesize,minimum width=3.2cm}]
+\node[node,minimum height=1.8cm] (cli) at (-5,-0.55) {};
+\node[font=\footnotesize\bfseries,anchor=north] at (cli.north) {Equipo del usuario};
+\node[art] at (-5,-0.8) {Navegador web\\SPA de Timeblock};
+\node[node,minimum width=8.6cm,minimum height=5.6cm] (srv) at (3.2,-1.75) {};
+\node[font=\footnotesize\bfseries,anchor=north] at (srv.north) {Servidor de la institución};
+\node[art] (vite) at (1,-0.55) {Servidor estático\\(Vite en desarrollo)\\:5173};
+\node[art] (api) at (5.3,-0.55) {Timeblock.Api\\Kestrel :5131};
+\node[draw,dashed,minimum width=7.8cm,minimum height=1.9cm] (dk) at (3.2,-3.15) {};
+\node[font=\scriptsize,anchor=north west] at (dk.north west) {Docker Compose};
+\node[art] (pg) at (1.2,-3.35) {postgres:18.6-alpine\\:5432 (127.0.0.1)};
+\node[art] (ch) at (5.3,-3.35) {clickhouse-server:26.8.1\\:8123 / :9000};
+\draw[-{Stealth}] (cli.east) -- (vite.west) node[midway,above,font=\scriptsize]{HTTP};
+\draw[-{Stealth}] (cli.south east) to[bend right=12] node[midway,below,font=\scriptsize]{REST + cookie} (api.south west);
+\draw[-{Stealth}] (api) -- (pg) node[midway,right,font=\scriptsize]{Npgsql};
+\draw[-{Stealth},dashed] (pg) -- (ch);
+\end{tikzpicture}
+\caption{Despliegue local utilizado. La línea discontinua es la sincronización periódica hacia ClickHouse.}
+\end{figure}
+
+% ---------------------------------------------------------------- 6
+\section{Tecnologías y Dependencias}
+
+\subsection{Stack tecnológico}
+
+\begin{table}[H]
+\centering
+\caption{Stack tecnológico completo}
+{\small
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{Capa} & \textbf{Tecnología} & \textbf{Versión} & \textbf{Licencia} \\ \hline
+Frontend & React + TypeScript + Vite & 19.2 / 6.0 / 8.3 & MIT / Apache-2.0 / MIT \\ \hline
+Enrutado frontend & React Router & 7.18 & MIT \\ \hline
+Entorno frontend & Node.js + pnpm & 24.21.0 / 12.10.1 & MIT \\ \hline
+Backend & .NET + ASP.NET Core & SDK 10.0.403 & MIT \\ \hline
+ORM & Entity Framework Core + Npgsql & 10.0.14 / 10.0.3 & MIT / PostgreSQL \\ \hline
+Base operacional & PostgreSQL (extensión \tb{btree_gist}) & 18.6 & PostgreSQL \\ \hline
+Almacén analítico & ClickHouse & 26.8.1 & Apache-2.0 \\ \hline
+Contenedores & Docker Engine + Compose v2 & --- & Apache-2.0 \\ \hline
+\end{tabular}
+}
+\end{table}
+
+\subsection{Dependencias externas}
+
+\begin{table}[H]
+\centering
+\caption{Dependencias principales}
+{\small
+\begin{tabularx}{\textwidth}{|l|l|L|l|}
+\hline
+\textbf{Paquete} & \textbf{Versión} & \textbf{Propósito} & \textbf{Licencia} \\ \hline
+Microsoft.EntityFrameworkCore & 10.0.14 & ORM y migraciones & MIT \\ \hline
+Npgsql.EntityFrameworkCore.PostgreSQL & 10.0.3 & Proveedor de PostgreSQL & PostgreSQL \\ \hline
+Microsoft.AspNetCore.OpenApi & 10.0.12 & Documento OpenAPI & MIT \\ \hline
+xunit / Microsoft.AspNetCore.Mvc.Testing & 2.9.3 / 10.0.12 & Pruebas unitarias y de API en memoria & Apache-2.0 / MIT \\ \hline
+coverlet.collector & 6.0.4 & Recolección de cobertura & MIT \\ \hline
+react, react-dom, react-router-dom & \^{}19.2.8, \^{}7.18.4 & Interfaz y navegación & MIT \\ \hline
+lucide-react & \^{}1.93.0 & Iconos de la interfaz & ISC \\ \hline
+vitest, @testing-library/react, jsdom & \^{}5.0.3, \^{}16.3.3, \^{}30.1.2 & Pruebas del frontend & MIT \\ \hline
+eslint, prettier, typescript-eslint & \^{}10.12, \^{}3.9, \^{}8.71 & Análisis estático y formato & MIT \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+El hash de contraseñas usa \tb{PasswordHasher} incluido en ASP.NET Core y el PDF lo
+genera una clase propia (\tb{GeneradorPdfBasico}), sin bibliotecas de terceros.
+
+\subsection{Justificación técnica}
+
+\begin{itemize}
+\item \textbf{PostgreSQL frente a otros motores.} Las reglas del diseño necesitan
+integridad referencial con claves compuestas, transacciones ACID, restricciones de
+exclusión sobre intervalos (\tb{btree_gist}) para impedir solapamientos de aulas y
+triggers para RII01--RII08. Un almacén documental no garantiza estas reglas en la base.
+\item \textbf{ClickHouse como almacén separado.} RNF02 exige consultas agregadas masivas
+sin cargar la base operacional. Un motor columnar es adecuado para los hechos de
+asistencia y ocupación.
+\item \textbf{.NET y Arquitectura Limpia.} Tipado estático, EF Core maduro para
+PostgreSQL y facilidad para probar el dominio de forma aislada (RNF03).
+\item \textbf{Sesión por cookie en lugar de JWT.} Con una SPA servida desde el mismo
+sitio que la API, el atributo \tb{HttpOnly} impide que JavaScript lea la cookie
+(dificulta el robo de la sesión mediante XSS) y \tb{SameSite=Strict} evita que el
+navegador la envíe en peticiones originadas en otros sitios. Además, la sesión se puede
+invalidar de inmediato al desactivar la cuenta o cambiar la contraseña, algo que un JWT
+sin estado no permite sin listas de revocación.
+\item \textbf{React con Vite.} Desarrollo rápido, ecosistema amplio de pruebas (Vitest y
+Testing Library) y tipado con TypeScript compartido con el contrato de la API.
+\end{itemize}
+
+% ---------------------------------------------------------------- 7
+\section{Estructura del Código Fuente}
+
+\subsection{Organización de directorios}
+
+\begin{lstlisting}
+timeblock/
+  backend/
+    Timeblock.sln
+    src/
+      Timeblock.Api/            controladores, sesión, configuración
+      Timeblock.Application/    casos de uso por módulo (Horarios, Bloques, ...)
+      Timeblock.Domain/         entidades, reglas, generador semestral
+      Timeblock.Infrastructure/ Persistence/ (EF Core, migraciones), Seguridad/, Pdf/
+    tests/
+      Timeblock.Domain.Tests/  Timeblock.Application.Tests/
+      Timeblock.Infrastructure.Tests/  Timeblock.Api.Tests/
+  frontend/
+    src/
+      api/        cliente HTTP y funciones por recurso
+      app/        rutas, layouts, componentes y páginas
+      features/   funcionalidades con lógica propia (asistencia)
+      test/       configuración de pruebas
+  docs/           diseño, arquitectura, API, reglas, analítica, rendimiento,
+                  demostración, evaluaciones y este informe
+  scripts/        datos de demostración, ClickHouse, limpieza
+  compose.yaml    PostgreSQL y ClickHouse para desarrollo
+\end{lstlisting}
+
+\subsection{Convenciones de código}
+
+\begin{itemize}
+\item \textbf{Nomenclatura:} PascalCase para clases, métodos y propiedades de C\#,
+camelCase para variables y para TypeScript, y nombres del dominio en español, iguales a los
+del diseño (por ejemplo, \tb{SolicitudCambio} o \tb{BLOQUE_EN_HORARIO}).
+\item \textbf{Formato y análisis:} ESLint y Prettier en el frontend (\tb{pnpm run lint},
+\tb{format:check}) y tipos de referencia que admiten nulos habilitados
+(\tb{Nullable}) en todos los proyectos de C\#.
+\item \textbf{Documentación:} comentarios XML (\tb{///}) en las clases principales del
+backend y contratos de cada endpoint en \tb{docs/api/endpoints/}.
+\item \textbf{Control de calidad:} cada PR debe pasar las pruebas de backend y frontend.
+No hay hooks de pre-commit ni integración continua configurada.
+\end{itemize}
+
+\subsection{Gestión de repositorio}
+
+\begin{itemize}
+\item \textbf{Repositorio:} \url{https://github.com/CuellarMarlon/timeblock}.
+\item \textbf{Ramas:} flujo basado en GitFlow. \tb{main} contiene las entregas,
+\tb{develop} integra el trabajo y cada tarea se desarrolla en una rama
+\tb{feature/...} creada desde \tb{develop}.
+\item \textbf{Planificación:} issues de GitHub por tarea (M6-01 a M6-30) con criterios de
+aceptación y dependencias, y un tablero GitHub Projects con los estados Backlog, In
+Progress, Testing y Done.
+\item \textbf{Commits:} Conventional Commits en español con referencia a la issue, por
+ejemplo \tb{feat: completar las referencias de ESQUEMA_LLAVE (#102)}.
+\item \textbf{Política de integración:} cada tarea entra por pull request hacia
+\tb{develop} y el responsable del repositorio revisa y fusiona.
+\end{itemize}
+
+% ---------------------------------------------------------------- 8
+\section{Configuración y Entorno}
+
+\subsection{Requisitos de hardware}
+
+No se hicieron pruebas para fijar requisitos mínimos. La tabla recoge la máquina en la
+que se midió el rendimiento (§12) y una estimación para un servidor de la institución.
+
+\begin{table}[H]
+\centering
+\caption{Requisitos de hardware}
+{\small
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Recurso} & \textbf{Desarrollo (máquina medida)} & \textbf{Servidor (estimado)} \\ \hline
+CPU & Intel Core i7-4510U, 2 núcleos / 4 hilos & 4 núcleos \\ \hline
+RAM & 7,2 GiB & 8 GB \\ \hline
+Almacenamiento & 10 GB libres para Docker y SDK & 50 GB SSD \\ \hline
+Red & Local & 100 Mbps en la red institucional \\ \hline
+\end{tabular}
+}
+\end{table}
+
+\subsection{Variables de entorno}
+
+Los secretos no se guardan en el repositorio. \tb{.env.example} contiene valores solo
+para desarrollo local, y la cadena de conexión de la API se configura con User Secrets o
+variables de entorno.
+
+{\small
+\begin{longtable}{|p{5.6cm}|p{6cm}|p{3.4cm}|}
+\caption{Variables de entorno}\\ \hline
+\textbf{Variable} & \textbf{Descripción} & \textbf{Ejemplo} \\ \hline
+\endfirsthead
+\hline
+\textbf{Variable} & \textbf{Descripción} & \textbf{Ejemplo} \\ \hline
+\endhead
+\tb{POSTGRES_DB}, \tb{POSTGRES_USER}, \tb{POSTGRES_PASSWORD}, \tb{POSTGRES_PORT} & Base y credenciales del contenedor PostgreSQL (\tb{.env}). & \tb{timeblock}, \tb{5432} \\ \hline
+\tb{CLICKHOUSE_DB}, \tb{CLICKHOUSE_USER}, \tb{CLICKHOUSE_PASSWORD}, \tb{CLICKHOUSE_HTTP_PORT}, \tb{CLICKHOUSE_NATIVE_PORT} & Base y credenciales de ClickHouse. & \tb{timeblock_analytics}, \tb{8123} \\ \hline
+\tb{ConnectionStrings__Timeblock} & Cadena de conexión de la API a PostgreSQL (o User Secret \tb{ConnectionStrings:Timeblock}). & \tb{Host=localhost;...} \\ \hline
+\tb{Cors__AllowedOrigins__0} & Orígenes autorizados fuera de desarrollo. & \tb{https://horarios.uh.cu} \\ \hline
+\tb{TIMEBLOCK_ADMIN_USUARIO}, \tb{TIMEBLOCK_ADMIN_CONTRASENA} & Credenciales de la cuenta administrativa inicial, solo para los comandos \tb{admin-inicializar} y \tb{admin-recuperar}. & \tb{admin} \\ \hline
+\tb{TIMEBLOCK_TEST_CONNECTION} & Base PostgreSQL de pruebas de integración. Sin ella, esas pruebas se omiten. & \tb{Host=localhost;Port=55432;...} \\ \hline
+\end{longtable}
+}
+
+\subsection{Automatización de tareas}
+
+\begin{table}[H]
+\centering
+\caption{Comandos disponibles}
+{\small
+\begin{tabularx}{\textwidth}{|p{6.8cm}|L|}
+\hline
+\textbf{Comando} & \textbf{Uso} \\ \hline
+\tb{docker compose up -d} & Arranca PostgreSQL y ClickHouse. \\ \hline
+\tb{dotnet build backend/Timeblock.sln} & Compila el backend. \\ \hline
+\tb{dotnet test backend/Timeblock.sln} & Ejecuta las pruebas del backend. \\ \hline
+\tb{dotnet ef database update ...} & Aplica las migraciones. \\ \hline
+\tb{dotnet run ... -- admin-inicializar} & Crea la cuenta administrativa inicial. \\ \hline
+\tb{pnpm run dev}, \tb{build}, \tb{lint}, \tb{format:check}, \tb{test:run} & Servidor de desarrollo, compilación, análisis, formato y pruebas del frontend. \\ \hline
+\tb{node scripts/demo/cargar-datos-demo.mjs} & Recorrido de demostración por la API: crea datos y cuentas, aprueba y asigna horarios, registra asistencia, resuelve una solicitud y comprueba reportes y PDF. Pide las credenciales de la administradora por variables de entorno. \\ \hline
+\tb{scripts/clickhouse/apply-model.sh}, \tb{test-model.sh} & Crea y comprueba el modelo analítico en ClickHouse. \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+% ---------------------------------------------------------------- 9
+\section{Modelo de Datos y Persistencia}
+
+\subsection{Diagrama entidad-relación}
+
+El modelo entidad-relación extendido completo (MERX) está en el §5 del informe
+\emph{Diseño de la Base de Datos}, que se adjunta en \tb{docs/}. Las figuras siguientes
+lo reproducen.
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=14,width=\textwidth,trim=70 482 70 130,clip]{../Diseño de la Base de Datos.pdf}
+\caption{MERX, Parte 1: personas, perfiles, programas y asignaturas.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=14,width=\textwidth,trim=70 230 70 402,clip]{../Diseño de la Base de Datos.pdf}
+\caption{MERX, Parte 2: bloques de contenido y asociaciones.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=15,width=\textwidth,trim=70 512 65 75,clip]{../Diseño de la Base de Datos.pdf}
+\caption{MERX, Parte 3: horarios, fechas, aulas, asignaciones y asistencia.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=15,width=\textwidth,trim=70 297 65 377,clip]{../Diseño de la Base de Datos.pdf}
+\caption{MERX, Parte 4: generación de horarios y autorización de coordinadores.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=15,width=\textwidth,trim=65 105 65 595,clip]{../Diseño de la Base de Datos.pdf}
+\caption{MERX, Parte 5: revisión y validación de horarios.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[page=16,width=\textwidth,trim=65 352 65 325,clip]{../Diseño de la Base de Datos.pdf}
+\caption{MERX, Parte 6: solicitudes de cambio de horario.}
+\end{figure}
+
+\subsection{Esquema de base de datos}
+
+La normalización del diseño produce 21 relaciones (R1--R21). La implementación añade
+\tb{CUENTA} para la autenticación y \tb{SINCRONIZACION_ANALITICA} para el estado de la
+carga hacia ClickHouse. El esquema se crea con 22 migraciones de EF Core, que incluyen las
+restricciones y triggers de integridad.
+
+{\small
+\begin{longtable}{|p{4.2cm}|p{4.6cm}|p{6.2cm}|}
+\caption{Tablas de PostgreSQL}\\ \hline
+\textbf{Tabla} & \textbf{Clave primaria} & \textbf{Contenido} \\ \hline
+\endfirsthead
+\hline
+\textbf{Tabla} & \textbf{Clave primaria} & \textbf{Contenido} \\ \hline
+\endhead
+\tb{PERSONA} (R1) & idPersona & Nombre y estado activo. \\ \hline
+\tb{ESTUDIANTE} (R2) & idEstudiante & Edad, grupo y coordinador asignado. \\ \hline
+\tb{COORDINADOR} (R3) & idCoordinador & Especialidad. \\ \hline
+\tb{JEFE_DEPTO} (R21) & idJefeDepto & Perfil de jefe de departamento. \\ \hline
+\tb{CUENTA} & idCuenta & Usuario único, hash, rol, estado y versión de seguridad. \\ \hline
+\tb{PROGRAMA_ACADEMICO} (R4) & idPrograma & Nombre y plan de estudio. \\ \hline
+\tb{ASIGNATURA} (R5) & idAsignatura & Nombre. \\ \hline
+\tb{PROGRAMA_ASIGNATURA} (R17) & (idPrograma, idAsignatura) & Asignaturas de cada programa. \\ \hline
+\tb{MATRICULA} (R18) & (idEstudiante, idPrograma) & Matrícula. \\ \hline
+\tb{COORDINADOR_EN_PROGRAMA} (R7) & (idCoordinador, idPrograma, fechaInicio) & Autorización con fin, \tb{puedeGenerar} y \tb{puedeValidar}. \\ \hline
+\tb{BLOQUE_CONTENIDO} (R6) & idBloque, única (idAsignatura, tipoActividad, descripcion) & Bloque, tipo, complejidad y creador. \\ \hline
+\tb{BLOQUE_PROGRAMA} (R19) & (idBloque, idPrograma) & Programas donde se usa el bloque. \\ \hline
+\tb{AULA} (R8) & idAula & Edificio y capacidad. \\ \hline
+\tb{FECHA} (R20) & fecha & Fechas referenciadas. \\ \hline
+\tb{HORARIO} (R9) & idHorario & Período, estado, parámetros de generación, generador y revisión de origen. \\ \hline
+\tb{BLOQUE_EN_HORARIO} (R10) & (idHorario, idBloque, fecha) & Impartición con horas, período y aula, sin solapamientos por aula. \\ \hline
+\tb{VALIDACION} (R13) & idValidacion & Validación con la autorización usada. \\ \hline
+\tb{REVISION} (R14) & idRevision & Decisión del jefe y criterios de regeneración. \\ \hline
+\tb{HORARIO_ESTUDIANTE} (R11) & (idEstudiante, idHorario, fechaAsignacion) & Historial de asignaciones con vigencia semiabierta. \\ \hline
+\tb{ASISTENCIA} (R12) & (idEstudiante, idHorario, idBloque, fecha) & Estado y fecha de registro. \\ \hline
+\tb{SOLICITUD_CAMBIO} (R15) & idSolicitud & Estado, motivo, resultado, horarios original y nuevo, coordinadores de apoyo y resolutor. \\ \hline
+\tb{ESQUEMA_LLAVE} (R16) & Las nueve columnas de la clave del esquema universal & Se conserva para la pérdida nula de unión del diseño. Ningún caso de uso la alimenta. \\ \hline
+\tb{SINCRONIZACION_ANALITICA} & id (fila única) & Estado, último intento, última carga correcta, versión, filas y error de la sincronización. \\ \hline
+\end{longtable}
+}
+
+\begin{table}[H]
+\centering
+\caption{Tabla \texttt{HORARIO} (detalle)}
+{\small
+\begin{tabularx}{\textwidth}{|p{4.3cm}|p{2.4cm}|p{3.4cm}|L|}
+\hline
+\textbf{Campo} & \textbf{Tipo} & \textbf{Restricciones} & \textbf{Descripción} \\ \hline
+idHorario & uuid & PK & Identificador. \\ \hline
+fechaCreacion & timestamptz & NOT NULL & Momento de generación (UTC). \\ \hline
+periodoAcademico & text & NOT NULL & Semestre del horario. \\ \hline
+estadoHorario & text & NOT NULL, CHECK & Uno de los ocho estados del ciclo. \\ \hline
+nivelComplejidadHorario, cantTotalBloques, propTeorica, propPractica, propLaboratorio, coberturaAsignatura & text, integer, numeric & CHECK de rangos & Parámetros de generación (RF14). \\ \hline
+idPrograma & uuid & FK & Programa del horario. \\ \hline
+idCoordinadorGen, fechaInicioGen & uuid, date & FK compuesta a \tb{COORDINADOR_EN_PROGRAMA} & Autorización con la que se generó (RII01). \\ \hline
+idRevisionOrigen & uuid & FK a \tb{REVISION}, nulo & Revisión que originó la regeneración (RF20). \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+\textbf{Integridad.} Además de claves primarias, foráneas y CHECK, PostgreSQL protege:
+
+\begin{itemize}
+\item el no solapamiento de imparticiones en un aula (RII04), con restricciones de
+exclusión
+\item la autorización vigente al generar y validar (RII01 y RII02)
+\item la asociación de bloques a programas que incluyen su asignatura (RII03)
+\item la asistencia solo para asignaciones vigentes (RII05)
+\item las solicitudes solo sobre asignaciones vigentes (RII06)
+\item el cambio atómico de asignación al aprobar (RII07)
+\item la no superposición de asignaciones (RII08)
+\item el ciclo de estados del horario.
+\end{itemize}
+
+Estas protecciones usan triggers que se activan también ante operaciones simultáneas.
+
+\subsection{Estrategia de respaldo}
+
+No se implementó una política de respaldo automatizada, porque el sistema no está
+desplegado. Los datos de desarrollo viven en volúmenes de Docker. La propuesta para un
+despliegue institucional es la siguiente:
+
+\begin{table}[H]
+\centering
+\caption{Plan de respaldo propuesto}
+{\small
+\begin{tabular}{|l|l|l|l|l|}
+\hline
+\textbf{Tipo} & \textbf{Frecuencia} & \textbf{Retención} & \textbf{Ubicación} & \textbf{RTO} \\ \hline
+Completo (\tb{pg_dump}) & Diario (02:00) & 30 días & Servidor de respaldo institucional & 4 horas \\ \hline
+WAL continuo (PITR) & Continuo & 7 días & Servidor de respaldo & 1 hora \\ \hline
+ClickHouse & No se respalda & --- & Reconstruible desde PostgreSQL & 8 horas \\ \hline
+\end{tabular}
+}
+\end{table}
+
+% ---------------------------------------------------------------- 10
+\section{API e Integraciones}
+
+\subsection{Diseño de API}
+
+La API es REST sobre HTTP con JSON y está documentada con OpenAPI 3. En desarrollo, el
+documento se publica en \tb{/openapi/v1.json}. Los errores siguen RFC 9457 (Problem
+Details) con este mapeo: validación 400, sin sesión 401, sin permiso 403, no encontrado
+404 y conflicto 409. Para la generación interrumpida se devuelve 503. Las convenciones
+comunes están en \tb{docs/api/contrato-api.md} y cada módulo tiene su contrato en
+\tb{docs/api/endpoints/}.
+
+\subsection{Documentación de endpoints}
+
+\begin{table}[H]
+\centering
+\caption{Recursos de la API}
+{\small
+\begin{tabularx}{\textwidth}{|p{5.6cm}|L|p{2.8cm}|}
+\hline
+\textbf{Ruta base} & \textbf{Operaciones} & \textbf{Perfiles} \\ \hline
+\tb{/api/sesion} & Iniciar, consultar y cerrar sesión y cambiar contraseña. & Todos \\ \hline
+\tb{/api/cuentas}, \tb{/api/personas} & Cuentas, personas, perfiles, restablecimiento de contraseña y estado. & Administrador \\ \hline
+\tb{/api/programas}, \tb{/api/asignaturas}, \tb{/matriculas} & Catálogo, asociaciones y matrícula. & Administrador (escritura) \\ \hline
+\tb{/api/coordinadores/{id}/autorizaciones} & Autorizaciones con vigencia. & Administrador \\ \hline
+\tb{/api/aulas} & Aulas. & Administrador \\ \hline
+\tb{/api/bloques} & Bloques y su asociación a programas. & Coordinador \\ \hline
+\tb{/api/horarios}, \tb{/generar}, \tb{/regenerar}, \tb{/imparticiones} & Generación, consulta, corrección y regeneración. & Coordinador, jefe \\ \hline
+\tb{/api/horarios/{id}/enviar-validacion}, \tb{/validar}, \tb{/devolver-correccion}, \tb{/cancelar} & Ciclo de validación. & Coordinador \\ \hline
+\tb{/api/horarios/{id}/revision}, \tb{/api/revisiones} & Revisión y regeneración vinculada. & Jefe, coordinador \\ \hline
+\tb{/api/horarios/{id}/asignaciones}, \tb{/api/estudiantes/{id}/asignaciones} & Asignar, cerrar y consultar asignaciones. & Coordinador, estudiante \\ \hline
+\tb{/api/horarios/{id}/imparticiones/{bloque}/{fecha}/asistencias}, \tb{/api/asistencias} & Registrar y consultar asistencia. & Coordinador, estudiante, jefe \\ \hline
+\tb{/api/solicitudes-cambio} & Crear, consultar, apoyo, bandeja, revisión, aprobación, rechazo y cancelación. & Estudiante, coordinador \\ \hline
+\tb{/api/disponibilidad/horarios}, \tb{/aulas} & Disponibilidad y ocupación. & Estudiante, coordinador \\ \hline
+\tb{/api/reportes/{reporte}}, \tb{/graficos} & Reportes RF35--RF42 y datos de gráficos. & Coordinador, jefe \\ \hline
+\tb{/api/exportaciones/\dots} & PDF de reportes, listados y datos propios. & Según el recurso \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+\noindent Ejemplo: \tb{POST /api/sesion}
+
+\begin{lstlisting}
+Descripción: inicia sesión y crea la cookie timeblock.sesion
+Headers:     Content-Type: application/json
+Body:        { "usuario": "ana", "contrasena": "..." }
+
+Respuesta 200 OK:
+{ "cuentaId": "uuid", "usuario": "ana", "rol": "estudiante",
+  "personaId": "uuid", "nombre": "Ana Pérez" }
+Set-Cookie:  timeblock.sesion=...; HttpOnly; SameSite=Strict
+
+Respuesta 400: usuario o contraseña ausentes
+Respuesta 401: credenciales incorrectas o cuenta inactiva (sin indicar la causa)
+Respuesta 409: ya existe una sesión válida en el navegador
+\end{lstlisting}
+
+\subsection{Integraciones externas}
+
+El sistema no depende de servicios de terceros: la autenticación, el hash de contraseñas
+y la generación de PDF son propios. La única integración entre sistemas es interna.
+
+\begin{table}[H]
+\centering
+\caption{Integraciones}
+{\small
+\begin{tabularx}{\textwidth}{|l|l|l|L|l|}
+\hline
+\textbf{Servicio} & \textbf{Tipo} & \textbf{Protocolo} & \textbf{Datos intercambiados} & \textbf{Estado} \\ \hline
+ClickHouse & Almacén analítico & HTTP / nativo & Carga de hechos agregados de ocupación y asistencia por impartición, con versión de snapshot, y consultas de los reportes RF38, RF40 y RF41. & Integrado \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+% ---------------------------------------------------------------- 11
+\section{Pruebas y Calidad}
+
+\subsection{Estrategia de pruebas}
+
+\begin{table}[H]
+\centering
+\caption{Estrategia de pruebas}
+{\small
+\begin{tabularx}{\textwidth}{|p{3.1cm}|p{3.9cm}|L|p{2.6cm}|}
+\hline
+\textbf{Tipo} & \textbf{Herramienta} & \textbf{Alcance} & \textbf{Automatizado} \\ \hline
+Unitarias de dominio & xUnit & Entidades, ciclo de estados, generador semestral y validador. & Sí (local) \\ \hline
+Unitarias de aplicación & xUnit con dobles & Casos de uso y permisos por perfil. & Sí (local) \\ \hline
+Integración con PostgreSQL & xUnit + base real & Repositorios, migraciones, triggers, RII y concurrencia (dos contextos simultáneos). & Sí, con base de pruebas \\ \hline
+API & \tb{WebApplicationFactory} & Rutas, códigos HTTP, sesión, permisos, OpenAPI y CORS. & Sí (local) \\ \hline
+Frontend & Vitest + Testing Library + jsdom & Páginas, formularios, cliente HTTP y manejo de errores. & Sí (local) \\ \hline
+Recorrido completo & Manual & Flujo por perfiles con datos de demostración (\tb{docs/demos/}). & No \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+\subsection{Cobertura de código}
+
+El proyecto incluye \tb{coverlet.collector} en las pruebas del backend, pero no se ha
+fijado un objetivo de cobertura ni se publica un informe por módulo. La verificación se
+hizo por requisito: cada RII y cada transición de estado tiene al menos una prueba que
+comprueba tanto el caso permitido como el rechazado, también directamente contra
+PostgreSQL. La cobertura de líneas se puede obtener con:
+
+\begin{lstlisting}
+dotnet test backend/Timeblock.sln --collect:"XPlat Code Coverage"
+\end{lstlisting}
+
+\subsection{Resultados y métricas}
+
+\begin{table}[H]
+\centering
+\caption{Resultados de la batería automática (\texttt{develop}, 17/12/2026, dc6b2c5)}
+{\small
+\begin{tabular}{|l|r|l|}
+\hline
+\textbf{Proyecto de pruebas} & \textbf{Pruebas} & \textbf{Resultado} \\ \hline
+Timeblock.Domain.Tests & 288 & Todas correctas \\ \hline
+Timeblock.Application.Tests & 378 & Todas correctas \\ \hline
+Timeblock.Infrastructure.Tests (PostgreSQL) & 170 & Todas correctas \\ \hline
+Timeblock.Api.Tests & 311 & Todas correctas \\ \hline
+\textbf{Total backend} & \textbf{1147} & \textbf{Todas correctas} \\ \hline
+Frontend (59 archivos) & 479 & 475 correctas con Node.js 23.11 (ver texto) \\ \hline
+\end{tabular}
+}
+\end{table}
+
+Entre c9a88a6 y dc6b2c5 solo cambiaron el frontend y la documentación, por lo que los resultados del backend, obtenidos en c9a88a6, siguen siendo válidos. La batería del backend se ejecutó proyecto a proyecto sobre una base PostgreSQL 18.6
+recién migrada, con el comando \tb{has-pending-model-changes} de EF Core sin
+diferencias. Las pruebas de Infrastructure y Api comparten la base de
+\tb{TIMEBLOCK_TEST_CONNECTION}, por lo que no deben ejecutarse a la vez. Además,
+\tb{scripts/clickhouse/test-sync.sh} recorre de extremo a extremo la carga hacia
+ClickHouse y la consulta de un reporte histórico con bases temporales.
+
+El frontend se ejecutó en este equipo con Node.js 23.11, en lugar de la versión 24.21.0
+fijada en \tb{.nvmrc}. Con esa versión fallan las cuatro pruebas de
+\tb{exportaciones.test.ts}, porque el \tb{Blob} de jsdom no tiene \tb{stream()}. Es el
+mismo fallo que en la versión anterior de este informe, cuyas pruebas pasaron todas en el
+entorno del proyecto. Con el rediseño de la interfaz se añadieron 17 casos. ESLint, Prettier
+y la compilación de producción (\tb{tsc -b} y \tb{vite build}) terminan sin errores. No se usan
+herramientas de análisis como SonarQube. El análisis estático se limita a los avisos
+del compilador de C\# y a ESLint.
+
+% ---------------------------------------------------------------- 12
+\section{Rendimiento y Escalabilidad}
+
+\subsection{Métricas de rendimiento}
+
+Mediciones del repositorio (\tb{docs/rendimiento/}), realizadas el 4 de diciembre de 2026
+en la máquina de la §8.1 con PostgreSQL real y la API en memoria:
+
+\begin{table}[H]
+\centering
+\caption{Disponibilidad de aulas: 100 peticiones en lotes de 10 concurrentes}
+{\small
+\begin{tabular}{|l|r|r|r|}
+\hline
+\textbf{Escenario} & \textbf{Mediana} & \textbf{Percentil 95} & \textbf{Máximo} \\ \hline
+Sin coincidencia en caché & 94,8 ms & 250,0 ms & 265,6 ms \\ \hline
+Con coincidencia en caché & 53,1 ms & 107,2 ms & 112,9 ms \\ \hline
+Objetivo RNF01 & \multicolumn{3}{c|}{menos de 1 s} \\ \hline
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Generación semestral (5 ejecuciones por escenario, todas resueltas)}
+{\small
+\begin{tabular}{|r|r|r|r|r|r|}
+\hline
+\textbf{Asignaturas} & \textbf{Candidatos} & \textbf{Franjas} & \textbf{Imparticiones} & \textbf{Mediana} & \textbf{Máximo} \\ \hline
+3 & 45 & 6 & 60 & 12 ms & 77 ms \\ \hline
+6 & 198 & 12 & 150 & 13 ms & 32 ms \\ \hline
+10 & 200 & 20 & 300 & 50 ms & 71 ms \\ \hline
+12 & 204 & 30 & 500 & 71 ms & 99 ms \\ \hline
+10 & 200 & 25 & 500 & 99 ms & 148 ms \\ \hline
+\end{tabular}
+}
+\end{table}
+
+Estas cifras no garantizan el comportamiento en producción: el conjunto de disponibilidad
+es pequeño y no incluye red real ni varias instancias.
+
+\subsection{Estrategia de escalabilidad}
+
+\begin{itemize}
+\item \textbf{Lectura:} caché en memoria (\tb{IMemoryCache}) en el repositorio de
+disponibilidad (RNF01) e índices en PostgreSQL sobre aulas, fechas e imparticiones.
+\item \textbf{Analítica:} el almacén de ClickHouse recibe snapshots de asistencia y
+ocupación (M6-30) y absorbe las consultas agregadas masivas sin cargar la base
+operacional (RNF02). Hoy los reportes RF38, RF40 y RF41 lo consultan, y el resto de
+RF35--RF42 se calcula sobre PostgreSQL. Falta medirlo con un volumen de datos
+representativo.
+\item \textbf{Horizontal:} la API no tiene estado salvo las sesiones en memoria. Para
+varias instancias habría que mover los tickets de sesión a un almacén compartido (por
+ejemplo, Redis) o a PostgreSQL.
+\item \textbf{Generación:} el generador tiene límites de 2\,000\,000 de nodos y 10 s, que
+acotan el consumo de CPU por petición.
+\end{itemize}
+
+\subsection{Pruebas de carga}
+
+No se hicieron pruebas de carga con herramientas como k6 o JMeter. Las únicas mediciones
+de concurrencia son las de disponibilidad (10 peticiones simultáneas) y las pruebas de
+integración que lanzan operaciones en paralelo para comprobar la integridad, no el
+rendimiento.
+
+% ---------------------------------------------------------------- 13
+\section{Seguridad}
+
+\subsection{Autenticación y autorización}
+
+La autenticación usa cuentas propias y una cookie de sesión. La autorización se comprueba
+en el servidor en dos niveles:
+
+\begin{itemize}
+\item \textbf{Rol}, en los controladores.
+\item \textbf{Alcance}, en los casos de uso: programas que atiende el coordinador,
+autorización vigente con \tb{puedeGenerar} o \tb{puedeValidar}, y datos propios del
+estudiante. Los filtros se aplican antes de paginar, contar o agregar.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Matriz de permisos (RBAC)}
+{\small
+\begin{tabularx}{\textwidth}{|L|c|c|c|c|}
+\hline
+\textbf{Recurso / acción} & \textbf{Admin.} & \textbf{Coord.} & \textbf{Jefe} & \textbf{Estud.} \\ \hline
+Personas, cuentas, catálogo, aulas, autorizaciones & Sí & No & No & No \\ \hline
+Bloques: crear y editar los propios & No & Sí & No & No \\ \hline
+Generar y corregir horarios & No & Con \tb{puedeGenerar} & No & No \\ \hline
+Validar horarios & No & Con \tb{puedeValidar} & No & No \\ \hline
+Revisar y aprobar horarios & No & No & Sí & No \\ \hline
+Consultar horarios & No & Programas que atiende & Todos & Asignados \\ \hline
+Asignar horarios & No & Programas que atiende & No & No \\ \hline
+Registrar asistencia & No & Programas que atiende & No & No \\ \hline
+Consultar asistencia & No & Programas que atiende & Todos & Propia \\ \hline
+Crear solicitudes de cambio & No & No & No & Sí \\ \hline
+Resolver solicitudes & No & Asignado o de apoyo & No & No \\ \hline
+Disponibilidad & No & Sí & No & Sí \\ \hline
+Reportes & No & Programas que atiende & Todos & No \\ \hline
+Exportar PDF & Lo que consulta & Lo que consulta & Lo que consulta & Lo que consulta \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+\subsection{Protección de datos}
+
+\begin{itemize}
+\item \textbf{Contraseñas:} PBKDF2 con 210\,000 iteraciones y sal, mediante
+\tb{PasswordHasher} (formato Identity v3). Nunca se devuelven ni se registran en el log.
+\item \textbf{Sesión:} la cookie \tb{timeblock.sesion} es \tb{HttpOnly} y
+\tb{SameSite=Strict}, y fuera de desarrollo exige \tb{Secure}. Caduca a los 30 minutos
+de inactividad y se invalida al desactivar la cuenta o cambiar la contraseña, gracias a
+una versión de seguridad.
+\item \textbf{En tránsito:} redirección a HTTPS en la API. En desarrollo se usa HTTP
+local.
+\item \textbf{Minimización:} el almacén analítico no guarda identificadores de
+estudiantes. La disponibilidad no muestra listas de estudiantes y el estudiante no ve
+datos ajenos.
+\item \textbf{En reposo:} no se cifran columnas de la base. Se confía en el control de
+acceso al servidor.
+\end{itemize}
+
+\subsection{Prevención de vulnerabilidades}
+
+Medidas frente a OWASP Top 10:
+\begin{itemize}
+\item \textbf{Control de acceso roto:} permisos comprobados en el servidor por identidad
+de sesión, nunca por identificadores enviados por el cliente. Hay pruebas que cambian
+identificadores, filtros y direcciones para acceder a datos ajenos.
+\item \textbf{Inyección:} consultas parametrizadas con EF Core e interpolación segura en
+SQL directo.
+\item \textbf{Fallos criptográficos y de autenticación:} hash robusto, mensajes de error
+que no revelan la causa del fallo de inicio de sesión e invalidación de sesiones.
+\item \textbf{Configuración insegura:} CORS restringido a orígenes configurados, errores
+500 sin detalles internos y puertos de las bases publicados solo en 127.0.0.1.
+\item \textbf{CSRF:} la cookie usa \tb{SameSite=Strict}, por lo que el navegador no
+la adjunta a peticiones originadas en otros sitios. No hay token antifalsificación ni
+verificación explícita del encabezado \tb{Origin}. La defensa se considera suficiente
+mientras el frontend y la API se sirvan desde el mismo sitio.
+\end{itemize}
+
+No hay limitación de intentos de inicio de sesión ni segundo factor. Se recogen como
+limitaciones (§15).
+
+\subsection{Gestión de secretos}
+
+No hay secretos en el repositorio. Las credenciales de las bases locales están en
+\tb{.env}, que no se versiona, y \tb{.env.example} solo trae valores de desarrollo. La API
+lee la cadena de conexión de User Secrets o de variables de entorno. La contraseña
+inicial del administrador se pide de forma interactiva y se pasa por variable de entorno
+solo al ejecutar el comando, y la recuperación se hace con un comando local en el
+servidor.
+
+% ---------------------------------------------------------------- 14
+\section{Gestión de Riesgos}
+
+\subsection{Identificación de riesgos}
+
+\begin{itemize}
+\item \textbf{R001 -- Plazo:} paso de \tb{develop} a \tb{main} el mismo día de la
+entrega.
+\item \textbf{R002 -- Integración:} trabajo en ramas paralelas con conflictos al fusionar
+y una rama \tb{main} muy atrasada respecto a \tb{develop}.
+\item \textbf{R003 -- Concurrencia:} operaciones simultáneas que violen reglas de
+integridad (autorizaciones, aulas, asignaciones, solicitudes).
+\item \textbf{R004 -- Conocimiento concentrado:} partes del sistema conocidas en detalle
+por un solo integrante.
+\item \textbf{R005 -- Interpretación del diseño:} requisitos del PDF ambiguos o
+inconsistentes con la implementación (por ejemplo, la alimentación de
+\tb{ESQUEMA_LLAVE}).
+\item \textbf{R006 -- Sesiones en memoria:} reiniciar la API cierra todas las sesiones e
+impide escalar horizontalmente.
+\end{itemize}
+
+\subsection{Planes de mitigación}
+
+\begin{table}[H]
+\centering
+\caption{Mitigación de riesgos}
+{\small
+\begin{tabularx}{\textwidth}{|l|L|}
+\hline
+\textbf{Riesgo} & \textbf{Mitigación} \\ \hline
+R001 & Plan de M6 con dependencias explícitas. Las tareas no se empiezan antes de que terminen aquellas de las que dependen. \\ \hline
+R002 & Ramas cortas desde \tb{develop}, fusión frecuente de \tb{develop} en las ramas y fusión de \tb{develop} en \tb{main} antes de la entrega. \\ \hline
+R003 & Reglas en PostgreSQL con triggers, bloqueos de fila y restricciones de exclusión, con pruebas de concurrencia reales. \\ \hline
+R004 & Contratos de API, reglas y revisiones documentados en \tb{docs/} y PRs revisados por otro integrante. \\ \hline
+R005 & Discrepancias con el PDF analizadas en las issues y recogidas en \tb{docs/reglas/} y \tb{docs/revisiones/esquema-llave-m6.md}, con la decisión adoptada. \\ \hline
+R006 & Limitación documentada. Mover las sesiones a un almacén compartido antes de desplegar varias instancias. \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+% ---------------------------------------------------------------- 15
+\section{Limitaciones y Trabajo Futuro}
+
+\subsection{Limitaciones conocidas}
+
+\begin{table}[H]
+\centering
+\caption{Limitaciones del sistema}
+{\small
+\begin{tabularx}{\textwidth}{|l|L|l|l|}
+\hline
+\textbf{ID} & \textbf{Limitación} & \textbf{Categoría} & \textbf{Impacto} \\ \hline
+L001 & La sincronización hacia ClickHouse relee todo el origen en cada ciclo, porque las tablas de imparticiones y asignaciones no tienen marca de modificación. & Rendimiento & Medio \\ \hline
+L002 & Los reportes RF38, RF40 y RF41 reflejan la última sincronización con ClickHouse, no la asistencia registrada después. & Funcional & Bajo \\ \hline
+L003 & Sesiones en memoria de una sola instancia. & Arquitectura & Medio \\ \hline
+L004 & Sin límite de intentos de inicio de sesión ni segundo factor. & Seguridad & Medio \\ \hline
+L005 & El jefe de departamento tiene acceso global, porque el diseño no lo relaciona con departamentos. & Negocio & Medio \\ \hline
+L006 & \tb{ESQUEMA_LLAVE} existe con su clave y referencias, pero no se alimenta. & Datos & Bajo \\ \hline
+L007 & Sin integración continua, despliegue ni respaldos automatizados. & Operación & Medio \\ \hline
+L008 & Solo en español y para navegadores de escritorio. & Negocio & Bajo \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+\subsection{Roadmap de mejoras}
+
+\begin{table}[H]
+\centering
+\caption{Backlog de mejoras}
+{\small
+\begin{tabularx}{\textwidth}{|l|L|l|l|}
+\hline
+\textbf{ID} & \textbf{Mejora} & \textbf{Prioridad} & \textbf{Versión} \\ \hline
+M001 & Medir RNF02 con un volumen de datos representativo y varias instancias. & Alta & v1.1 \\ \hline
+M002 & Sincronización incremental con marcas de modificación en el origen. & Media & v1.1 \\ \hline
+M003 & Integración continua con GitHub Actions (pruebas de backend, PostgreSQL y frontend). & Alta & v1.1 \\ \hline
+M004 & Sesiones en un almacén compartido y despliegue con HTTPS. & Media & v1.2 \\ \hline
+M005 & Límite de intentos de inicio de sesión y registro de auditoría. & Media & v1.2 \\ \hline
+M006 & Relación entre jefes y departamentos para limitar su alcance. & Baja & v2.0 \\ \hline
+\end{tabularx}
+}
+\end{table}
+
+% ---------------------------------------------------------------- A
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\section{Manual de Instalación para Evaluadores}
+
+\textbf{Requisitos previos:} .NET SDK 10, Node.js 24.21.0, pnpm 12.10.1, Docker Engine con
+Compose v2 y Git. Funciona en Linux, macOS y Windows (PowerShell y Docker Desktop con
+WSL 2). El \tb{README.md} de la raíz indica la variante de PowerShell.
+
+\begin{lstlisting}
+# 1. Obtener el proyecto y preparar las bases de datos
+git clone https://github.com/CuellarMarlon/timeblock.git && cd timeblock
+cp .env.example .env
+docker compose up -d && docker compose ps     # ambos servicios "healthy"
+
+# 2. Backend: cadena de conexión, migraciones y cuenta administrativa
+dotnet tool restore
+dotnet user-secrets set "ConnectionStrings:Timeblock" \
+  "Host=localhost;Port=5432;Database=timeblock;Username=timeblock_dev;Password=local_only_postgres" \
+  --project backend/src/Timeblock.Api/Timeblock.Api.csproj
+dotnet ef database update --project backend/src/Timeblock.Infrastructure \
+  --startup-project backend/src/Timeblock.Api
+export TIMEBLOCK_ADMIN_USUARIO=admin
+read -r -s -p "Contraseña inicial: " TIMEBLOCK_ADMIN_CONTRASENA; export TIMEBLOCK_ADMIN_CONTRASENA
+dotnet run --project backend/src/Timeblock.Api --launch-profile http -- admin-inicializar
+dotnet run --project backend/src/Timeblock.Api --launch-profile http   # API en :5131
+
+# 3. Frontend (otra terminal)
+cd frontend && pnpm install --frozen-lockfile && pnpm run dev   # http://localhost:5173
+
+# 4. Datos de demostración (otra terminal, con la API en marcha; ver docs/demos/demo-m6.md)
+export TIMEBLOCK_DEMO_ADMIN_USUARIO="admin"
+read -r -s -p "Contraseña de la administradora: " TIMEBLOCK_DEMO_ADMIN_CONTRASENA
+read -r -s -p "Contraseña de las cuentas demo: " TIMEBLOCK_DEMO_CONTRASENA
+export TIMEBLOCK_DEMO_ADMIN_CONTRASENA TIMEBLOCK_DEMO_CONTRASENA
+node scripts/demo/cargar-datos-demo.mjs --api http://localhost:5131
+\end{lstlisting}
+
+\textbf{Verificación.}
+\begin{lstlisting}
+curl http://localhost:5131/openapi/v1.json   # Esperado: documento OpenAPI (JSON)
+curl -i http://localhost:5131/api/sesion     # Esperado: 401 sin sesión
+dotnet test backend/Timeblock.sln            # Esperado: todas las pruebas correctas
+\end{lstlisting}
+
+\textbf{Solución de problemas.}
+\begin{itemize}
+\item \emph{La sesión no se mantiene en el navegador:} usar el mismo host para frontend y
+API (\tb{localhost} en ambos). Mezclar \tb{localhost} y \tb{127.0.0.1} impide enviar la
+cookie \tb{SameSite=Strict}.
+\item \emph{Error de CORS:} añadir el origen del frontend a \tb{Cors:AllowedOrigins} y
+usar el perfil \tb{http}.
+\item \emph{Las pruebas de Infrastructure se omiten:} definir
+\tb{TIMEBLOCK_TEST_CONNECTION} con una base de pruebas independiente.
+\item \emph{Contraseña del administrador perdida:} comando \tb{admin-recuperar} (ver
+\tb{README.md}).
+\end{itemize}
+
+% ---------------------------------------------------------------- B
+\section{Glosario de Términos Técnicos}
+
+{\small
+\begin{longtable}{|p{3.6cm}|p{11.6cm}|}
+\caption{Glosario}\\ \hline
+\textbf{Término} & \textbf{Definición} \\ \hline
+\endfirsthead
+\hline
+\textbf{Término} & \textbf{Definición} \\ \hline
+\endhead
+Bloque de contenido & Unidad de contenido de una asignatura con tipo de actividad (teoría, práctica o laboratorio) y complejidad. \\ \hline
+Impartición & Programación de un bloque en un horario en una fecha, con horas y aula. \\ \hline
+Autorización & Período en que un coordinador atiende un programa, con permisos de generar o validar. \\ \hline
+RII & Restricción de integridad entre relaciones del diseño (RII01--RII08). \\ \hline
+MERX & Modelo entidad-relación extendido. \\ \hline
+PLJ & Propiedad de pérdida nula de unión (\emph{lossless join}) de una descomposición. \\ \hline
+OLTP / OLAP & Procesamiento transaccional (PostgreSQL) y analítico (ClickHouse). \\ \hline
+ORM & Mapeo objeto-relacional. Aquí, Entity Framework Core. \\ \hline
+Migración & Cambio versionado del esquema de la base generado por EF Core. \\ \hline
+Problem Details & Formato estándar de errores HTTP (RFC 9457). \\ \hline
+SPA & Aplicación de página única que se ejecuta en el navegador. \\ \hline
+CORS & Mecanismo del navegador que controla qué orígenes pueden llamar a la API. \\ \hline
+PBKDF2 & Función de derivación de claves usada para el hash de contraseñas. \\ \hline
+CI/CD & Integración y despliegue continuos. \\ \hline
+\end{longtable}
+}
+
+% ---------------------------------------------------------------- C
+\section{Referencias Bibliográficas y Normativas}
+
+\begin{enumerate}
+\item Equipo LA ESCALONETA. (2026). \emph{Informe: Diseño de la base de datos. Gestión
+para la generación automática de horarios docentes}. Bases de Datos II, Universidad de
+La Habana. \tb{docs/Diseño de la Base de Datos.pdf}.
+\item Martin, R. C. (2017). \emph{Clean Architecture: A Craftsman's Guide to Software
+Structure and Design}. Prentice Hall.
+\item Evans, E. (2003). \emph{Domain-Driven Design}. Addison-Wesley.
+\item Fowler, M. (2002). \emph{Patterns of Enterprise Application Architecture}.
+Addison-Wesley.
+\item Fielding, R. (2000). \emph{Architectural Styles and the Design of Network-based
+Software Architectures}. Tesis doctoral, University of California, Irvine.
+\item OWASP Foundation. (2021). \emph{OWASP Top 10:2021}. \url{https://owasp.org/Top10/}
+\item IETF. (2023). \emph{RFC 9457: Problem Details for HTTP APIs}.
+\item ISO/IEC 25010:2011. \emph{Systems and software Quality Requirements and Evaluation
+(SQuaRE)}.
+\item Microsoft. \emph{Documentación de ASP.NET Core y Entity Framework Core}.
+\url{https://learn.microsoft.com/aspnet/core}
+\item PostgreSQL Global Development Group. \emph{PostgreSQL 18 Documentation}.
+\url{https://www.postgresql.org/docs/18/}
+\end{enumerate}
+
+\end{document}

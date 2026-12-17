@@ -2,6 +2,7 @@
 
 ## Diseño y arquitectura
 
+- [Informe técnico](informe-tecnico.pdf) ([fuente LaTeX](informe/informe-tecnico.tex))
 - [Diseño de la base de datos](Diseño%20de%20la%20Base%20de%20Datos.pdf)
 - [Arquitectura](arquitectura.md)
 - [Evaluaciones del proyecto](evaluaciones/)
