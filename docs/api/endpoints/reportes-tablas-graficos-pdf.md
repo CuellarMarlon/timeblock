@@ -262,12 +262,12 @@ Sin parámetros. Siempre exporta los datos de **quien hace la petición**; no ex
 
 | Rol | Contenido |
 |---|---|
-| `estudiante` | Nombre, perfil, usuario y sus matrículas (programas). |
+| `estudiante` | Nombre, perfil, usuario, matrículas, clases de los horarios asignados (incluido el histórico), registros propios de asistencia y solicitudes de cambio. |
 | `coordinador` | Nombre, perfil, usuario y sus autorizaciones por programa (vigencia, `puedeGenerar`, `puedeValidar`). |
 | `jefeDepartamento` | Nombre, perfil y usuario. |
 | `administrador` | Datos de la cuenta administrativa (usuario y rol); no tiene persona académica. |
 
-Cuando se implementen asignaciones, asistencia y solicitudes (M6-15, M6-17 y M6-19), la vista del estudiante incorporará esas secciones sin cambiar la ruta.
+Las secciones académicas se consultan usando la identidad de la sesión. La asistencia incluye registros existentes; no convierte la ausencia de registro en una falta. Los listados y clases mantienen el límite de 1000 filas y rechazan explícitamente resultados que lo superan.
 
 ## Permisos
 
@@ -334,7 +334,7 @@ Resueltas en la implementación:
 Siguen siendo propuestas del equipo:
 
 1. **Acentos al ordenar texto.** PostgreSQL y la ordenación en memoria pueden tratar `Álgebra` de forma distinta. Si hace falta uniformarlo, habría que fijar una intercalación.
-2. **Vista personal.** El contenido de `mis-datos` por perfil es una propuesta; cuando existan asignaciones, asistencia y solicitudes (M6-15, M6-17 y M6-19) se añadirán secciones sin cambiar la ruta.
+2. **Vista personal.** `mis-datos` incluye las secciones académicas propias del estudiante sin cambiar la ruta.
 3. **Matrículas en PDF.** Muestran nombres de estudiante y programa (la respuesta JSON solo trae identificadores); el cruce se hace con los mismos servicios y el mismo alcance que el listado, pero cuesta una consulta por estudiante o programa distinto (hasta 1000).
 4. **Fórmulas de equilibrio y reportes de asistencia (RF38, RF40–RF42, M6-29):** se incorporarán a este mismo contrato cuando existan.
 
