@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { BarChart3, Download, SlidersHorizontal, X } from "lucide-react";
 import {
   listarReporte,
   obtenerGraficosReporte,
@@ -290,7 +291,10 @@ export function ReportesPage() {
 
   return (
     <section className="module reportes-page">
-      <header className="page-header">
+      <header className="page-header reportes-header">
+        <span className="reportes-header-icon">
+          <BarChart3 size={24} aria-hidden="true" />
+        </span>
         <div>
           <p className="reportes-eyebrow">ANÁLISIS ACADÉMICO</p>
           <h1>Reportes</h1>
@@ -351,8 +355,10 @@ export function ReportesPage() {
         >
           <div className="reportes-filtros-heading">
             <div>
-              <h3>Filtros de consulta</h3>
-              <p>Acota los resultados sin perder la visión general.</p>
+              <h3>
+                <SlidersHorizontal size={18} aria-hidden="true" /> Filtros de consulta
+              </h3>
+              <p>Los cambios se reflejan al aplicar los filtros.</p>
             </div>
             <button className="btn btn-primary" type="submit">
               Aplicar filtros
@@ -411,7 +417,7 @@ export function ReportesPage() {
                             )
                           }
                         >
-                          ×
+                          <X size={16} aria-hidden="true" />
                         </button>
                       </li>
                     ))}
@@ -559,33 +565,41 @@ export function ReportesPage() {
                 </p>
               </div>
             </div>
-            {resultadoGraficos.status === "loading" && (
-              <p className="reportes-graficos-estado">Calculando gráficos…</p>
-            )}
-            {resultadoGraficos.status === "error" && (
-              <div className="reportes-graficos-error" role="alert">
-                <p>No fue posible cargar los gráficos.</p>
-                <button
-                  className="btn btn-secondary"
-                  type="button"
-                  onClick={resultadoGraficos.reload}
-                >
-                  Reintentar gráficos
-                </button>
-              </div>
-            )}
-            {resultadoGraficos.status === "success" &&
-              (resultadoGraficos.data.graficos.length > 0 ? (
-                <div className="reportes-graficos-grid">
-                  {resultadoGraficos.data.graficos.map((grafico) => (
-                    <GraficoCard key={grafico.id} grafico={grafico} />
+            {!aplicado ? (
+              <p className="reportes-graficos-estado">
+                Aplica los filtros para consultar los indicadores gráficos.
+              </p>
+            ) : (
+              <>
+                {resultadoGraficos.status === "loading" && (
+                  <p className="reportes-graficos-estado">Calculando gráficos…</p>
+                )}
+                {resultadoGraficos.status === "error" && (
+                  <div className="reportes-graficos-error" role="alert">
+                    <p>No fue posible cargar los gráficos.</p>
+                    <button
+                      className="btn btn-secondary"
+                      type="button"
+                      onClick={resultadoGraficos.reload}
+                    >
+                      Reintentar gráficos
+                    </button>
+                  </div>
+                )}
+                {resultadoGraficos.status === "success" &&
+                  (resultadoGraficos.data.graficos.length > 0 ? (
+                    <div className="reportes-graficos-grid">
+                      {resultadoGraficos.data.graficos.map((grafico) => (
+                        <GraficoCard key={grafico.id} grafico={grafico} />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="reportes-graficos-estado">
+                      No hay indicadores gráficos para este reporte.
+                    </p>
                   ))}
-                </div>
-              ) : (
-                <p className="reportes-graficos-estado">
-                  No hay indicadores gráficos para este reporte.
-                </p>
-              ))}
+              </>
+            )}
           </section>
         )}
 
@@ -605,6 +619,7 @@ export function ReportesPage() {
               disabled={exportando || !aplicado}
               onClick={() => void descargarReporte(false)}
             >
+              <Download size={16} aria-hidden="true" />{" "}
               {exportando ? "Preparando PDF…" : "Exportar todos los resultados"}
             </button>
             <button
@@ -628,7 +643,11 @@ export function ReportesPage() {
           )}
         </section>
 
-        {reporte === "asistencia-desempeno" ? (
+        {!aplicado ? (
+          <p className="reportes-graficos-estado">
+            Aplica los filtros para consultar los resultados.
+          </p>
+        ) : reporte === "asistencia-desempeno" ? (
           <QueryContent
             query={resultadoAsistencia}
             onRetry={resultadoAsistencia.reload}
@@ -644,7 +663,7 @@ export function ReportesPage() {
                 <h2>Resultados</h2>
                 <p>Datos obtenidos del conjunto filtrado.</p>
               </div>
-              {resultado.status === "success" && (
+              {aplicado && resultado.status === "success" && (
                 <span className="reportes-count">
                   {resultado.data.totalItems.toLocaleString("es-ES")} registros
                 </span>
@@ -876,7 +895,7 @@ function SelectorHorarioReporte({
   );
 }
 
-function GraficoCard({ grafico }: { grafico: GraficoReporte }) {
+function GraficoCard({ grafico, aviso }: { grafico: GraficoReporte; aviso?: string }) {
   const puntos = grafico.series.flatMap((serie) => serie.puntos);
   const valores = puntos
     .map((punto) => punto.valor)
@@ -897,6 +916,7 @@ function GraficoCard({ grafico }: { grafico: GraficoReporte }) {
         </div>
         <span className="reportes-grafico-tipo">{etiquetaTipoGrafico(grafico.tipo)}</span>
       </header>
+      {aviso && <p className="reportes-grafico-aviso">{aviso}</p>}
       {valores.length === 0 ? (
         <p className="reportes-graficos-estado">Sin datos para representar.</p>
       ) : grafico.tipo === "lineas" ? (
@@ -1070,7 +1090,15 @@ function ReportesAsistenciaView({ datos }: { datos: ReporteAsistencia }) {
       <section className="reportes-graficos" aria-label="Gráficos de asistencia y desempeño">
         <div className="reportes-graficos-grid">
           {graficosAsistencia(datos).map((grafico) => (
-            <GraficoCard key={grafico.id} grafico={grafico} />
+            <GraficoCard
+              key={grafico.id}
+              grafico={grafico}
+              aviso={
+                grafico.id === "asistenciaComplejidad" && desempeno.length > 20
+                  ? `Se muestran los primeros 20 de ${desempeno.length} puntos; la tabla incluye todos los resultados.`
+                  : undefined
+              }
+            />
           ))}
         </div>
       </section>

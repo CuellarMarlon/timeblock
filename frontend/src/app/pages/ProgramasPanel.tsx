@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   cambiarEstadoPrograma,
   eliminarPrograma,
@@ -61,12 +62,13 @@ export function ProgramasPanel() {
         <button
           type="button"
           className="btn btn-primary"
+          aria-label="+ Nuevo programa"
           onClick={() => {
             setNotice(null);
             setEditor({});
           }}
         >
-          + Nuevo programa
+          <Plus size={18} aria-hidden="true" /> Nuevo programa
         </button>
       </div>
 
@@ -85,58 +87,75 @@ export function ProgramasPanel() {
         {(data) => {
           const totalPages = Math.max(1, Math.ceil(data.totalItems / data.pageSize));
           return (
-            <div className="card">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">Nombre</th>
-                    <th scope="col">Plan de estudios</th>
-                    <th scope="col">
-                      <span className="visually-hidden">Acciones</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((programa) => (
-                    <tr key={programa.id}>
-                      <td>{programa.nombre}</td>
-                      <td>{programa.planEstudio}</td>
-                      <td className="cell-actions">
-                        <EstadoEntidad
-                          id={programa.id}
-                          nombre={programa.nombre}
-                          activo={programa.activo !== false}
-                          cambiar={cambiarEstadoPrograma}
-                          onSaved={programas.reload}
-                        />
-                        <button
-                          type="button"
-                          className="btn-icon"
-                          aria-label={`Editar ${programa.nombre}`}
-                          onClick={() => {
-                            setNotice(null);
-                            setEditor({ programa });
-                          }}
-                        >
-                          ✎
-                        </button>
-                        <button
-                          type="button"
-                          className="btn"
-                          aria-label={`Eliminar ${programa.nombre}`}
-                          onClick={() => {
-                            setNotice(null);
-                            eliminar.reset();
-                            setPendiente(programa);
-                          }}
-                        >
-                          Eliminar
-                        </button>
-                      </td>
+            <div className="card admin-table-card">
+              <div className="admin-table-heading">
+                <div>
+                  <h2>Listado de programas</h2>
+                  <p>Programas académicos y planes de estudios.</p>
+                </div>
+                <span>{data.totalItems} programas</span>
+              </div>
+              <div
+                className="admin-table-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Listado de programas"
+              >
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Nombre</th>
+                      <th scope="col">Plan de estudios</th>
+                      <th scope="col">
+                        <span className="visually-hidden">Acciones</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.items.map((programa) => (
+                      <tr key={programa.id}>
+                        <td>{programa.nombre}</td>
+                        <td>{programa.planEstudio}</td>
+                        <td className="cell-actions">
+                          <EstadoEntidad
+                            id={programa.id}
+                            nombre={programa.nombre}
+                            activo={programa.activo !== false}
+                            cambiar={cambiarEstadoPrograma}
+                            onSaved={programas.reload}
+                            accionEnTabla
+                          />
+                          <button
+                            type="button"
+                            className="btn-icon table-action"
+                            aria-label={`Editar ${programa.nombre}`}
+                            title={`Editar ${programa.nombre}`}
+                            onClick={() => {
+                              setNotice(null);
+                              setEditor({ programa });
+                            }}
+                          >
+                            <Pencil aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-icon table-action"
+                            aria-label={`Eliminar ${programa.nombre}`}
+                            title={`Eliminar ${programa.nombre}`}
+                            onClick={() => {
+                              setNotice(null);
+                              eliminar.reset();
+                              setPendiente(programa);
+                            }}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
               <nav className="card-footer" aria-label="Paginación de programas">
                 <button
@@ -194,7 +213,7 @@ export function ProgramasPanel() {
             </button>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-danger"
               onClick={confirmarEliminacion}
               disabled={eliminando}
             >

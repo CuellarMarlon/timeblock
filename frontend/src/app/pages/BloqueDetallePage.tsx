@@ -22,6 +22,7 @@ import { SuccessMessage } from "../components/SuccessMessage";
 import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 // Muestra un bloque y deja asociarlo a más programas
 export function BloqueDetallePage() {
@@ -102,7 +103,7 @@ export function BloqueDetallePage() {
   }
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module coord-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>Detalle del bloque</h1>

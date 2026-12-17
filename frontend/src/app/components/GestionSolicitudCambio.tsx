@@ -1,7 +1,9 @@
 import { useCallback, useState, type FormEvent } from "react";
 import {
   aprobarSolicitudCambio,
+  cambiarApoyoSolicitud,
   cancelarSolicitudCambio,
+  listarCoordinadoresApoyo,
   ponerSolicitudEnRevision,
   rechazarSolicitudCambio,
   type SolicitudCambioResponse,
@@ -15,6 +17,83 @@ import "./GestionSolicitudCambio.css";
 
 type ModoGestion = "coordinador" | "estudiante";
 type AccionCoordinador = "aprobar" | "rechazar" | "cancelar";
+
+function FormularioApoyo({
+  solicitud,
+  onCancel,
+  onUpdated,
+}: {
+  solicitud: SolicitudCambioResponse;
+  onCancel: () => void;
+  onUpdated: () => void;
+}) {
+  const cargar = useCallback(
+    (signal: AbortSignal) => listarCoordinadoresApoyo(solicitud.horarioOriginalId, signal),
+    [solicitud.horarioOriginalId],
+  );
+  const coordinadores = useApiQuery(cargar);
+  const [seleccion, setSeleccion] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function enviar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!seleccion || guardando) return;
+    setGuardando(true);
+    setError(null);
+    try {
+      await cambiarApoyoSolicitud(solicitud.id, { coordinadorApoyoId: seleccion });
+      onUpdated();
+    } catch (fallo) {
+      setError(fallo);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form
+      className="solicitud-accion-form"
+      onSubmit={enviar}
+      aria-label="Gestionar coordinador de apoyo"
+    >
+      <h4>Coordinador de apoyo</h4>
+      {coordinadores.status === "loading" && <p>Cargando coordinadores habilitados…</p>}
+      {coordinadores.status === "error" && (
+        <ErrorMessage error={coordinadores.error} onRetry={coordinadores.reload} />
+      )}
+      {coordinadores.status === "success" &&
+        (coordinadores.data.length ? (
+          <label>
+            Selecciona un coordinador
+            <select
+              value={seleccion}
+              onChange={(event) => setSeleccion(event.target.value)}
+              required
+            >
+              <option value="">Selecciona un coordinador</option>
+              {coordinadores.data.map((coordinador) => (
+                <option key={coordinador.id} value={coordinador.id}>
+                  {coordinador.nombre} · {coordinador.especialidad}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p>No hay coordinadores de apoyo disponibles para este horario.</p>
+        ))}
+      {error !== null && <ErrorMessage error={error} />}
+      <div className="solicitud-accion-form__botones">
+        <button className="btn btn-primary" type="submit" disabled={!seleccion || guardando}>
+          {guardando ? "Guardando…" : "Guardar apoyo"}
+        </button>
+        <button className="btn" type="button" onClick={onCancel} disabled={guardando}>
+          Volver
+        </button>
+      </div>
+    </form>
+  );
+}
 
 interface Props {
   solicitud: SolicitudCambioResponse;
@@ -196,6 +275,7 @@ function FormularioTexto({
 export function GestionSolicitudCambio({ solicitud, modo, onUpdated }: Props) {
   const [accion, setAccion] = useState<AccionCoordinador | "">("");
   const [confirmarCancelacion, setConfirmarCancelacion] = useState(false);
+  const [editarApoyo, setEditarApoyo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const activa = solicitud.estado === "pendiente" || solicitud.estado === "enRevision";
@@ -232,6 +312,19 @@ export function GestionSolicitudCambio({ solicitud, modo, onUpdated }: Props) {
     return (
       <div className="solicitud-acciones" aria-label="Acciones de la solicitud">
         {error !== null && <ErrorMessage error={error} />}
+        {editarApoyo ? (
+          <FormularioApoyo
+            solicitud={solicitud}
+            onCancel={() => setEditarApoyo(false)}
+            onUpdated={onUpdated}
+          />
+        ) : (
+          <button type="button" className="btn" onClick={() => setEditarApoyo(true)}>
+            {solicitud.coordinadorApoyo
+              ? "Cambiar coordinador de apoyo"
+              : "Elegir coordinador de apoyo"}
+          </button>
+        )}
         {!confirmarCancelacion ? (
           <button
             type="button"

@@ -7,6 +7,7 @@ import { RequierePermisoAulas } from "../components/RequierePermisoAulas";
 import { AulaForm } from "./AulaForm";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./AdministracionRedesign.css";
 
 function AulaEditarContenido({ aulaId }: { aulaId: string }) {
   const load = useCallback((signal: AbortSignal) => obtenerAula(aulaId, signal), [aulaId]);
@@ -29,7 +30,7 @@ export function AulaEditarPage() {
   const { aulaId = "" } = useParams();
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module admin-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>Editar aula</h1>

@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import {
   eliminarAutorizacion,
   listarAutorizaciones,
@@ -181,26 +182,28 @@ export function AutorizacionesModal({ coordinador, onClose }: AutorizacionesModa
                         <td className="cell-actions">
                           <button
                             type="button"
-                            className="btn-icon"
+                            className="btn-icon table-action"
                             aria-label={`Editar autorización de ${nombrePrograma(a.programaId)} desde ${a.fechaInicio}`}
+                            title={`Editar autorización de ${nombrePrograma(a.programaId)} desde ${a.fechaInicio}`}
                             onClick={() => {
                               setNotice(null);
                               setEditor({ autorizacion: a });
                             }}
                           >
-                            ✎
+                            <Pencil aria-hidden="true" />
                           </button>
                           <button
                             type="button"
-                            className="btn"
+                            className="btn-icon table-action"
                             aria-label={`Eliminar autorización de ${nombrePrograma(a.programaId)} desde ${a.fechaInicio}`}
+                            title={`Eliminar autorización de ${nombrePrograma(a.programaId)} desde ${a.fechaInicio}`}
                             onClick={() => {
                               setNotice(null);
                               eliminar.reset();
                               setPendiente(a);
                             }}
                           >
-                            Eliminar
+                            <Trash2 aria-hidden="true" />
                           </button>
                         </td>
                       </tr>

@@ -8,8 +8,8 @@
 .app-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1rem;
+  gap: 1.25rem;
+  padding: 1.125rem;
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
 }
@@ -22,6 +22,9 @@
 }
 
 .app-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   min-height: 2.5rem;
   padding: 0.4rem 0.75rem;
   border: 1px solid var(--sidebar-text);
@@ -54,23 +57,33 @@
 .app-logo {
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius);
-  background: var(--accent-border);
-  color: var(--sidebar-bg);
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid rgba(220, 244, 229, 0.25);
+  border-radius: 0.75rem;
+  background: rgba(221, 243, 227, 0.12);
+  color: #d9f0df;
   font-weight: 700;
 }
 
 .app-name {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.15rem;
+  font-weight: 700;
   color: #ffffff;
+  line-height: 1.2;
+}
+
+.app-brand-caption {
+  margin-top: 0.2rem;
+  color: #b9d0c7;
+  font-size: 0.61rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
 }
 
 .app-nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 0.25rem;
   margin: 0;
   padding: 0;
@@ -78,11 +91,20 @@
 }
 
 .app-nav a {
-  display: block;
-  padding: 0.5rem 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
   border-radius: var(--radius);
   color: inherit;
   text-decoration: none;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.app-nav a svg {
+  flex: none;
 }
 
 .app-nav a:hover {
@@ -95,6 +117,7 @@
   background: var(--sidebar-active);
   color: #ffffff;
   font-weight: 500;
+  box-shadow: inset 3px 0 0 #b7d6c4;
 }
 
 .app-nav a:focus-visible {
@@ -112,7 +135,7 @@
   min-width: 0;
   box-sizing: border-box;
   width: 100%;
-  max-width: 64rem;
+  max-width: 80rem;
   margin: 0 auto;
   padding: 1.5rem 1rem;
 }
@@ -121,7 +144,7 @@
 @media (min-width: 48rem) {
   .app-layout {
     display: grid;
-    grid-template-columns: 17.5rem 1fr;
+    grid-template-columns: 16.5rem minmax(0, 1fr);
   }
 
   .app-sidebar {
@@ -129,7 +152,7 @@
     top: 0;
     height: 100svh;
     box-sizing: border-box;
-    padding: 1.5rem 1rem;
+    padding: 1.75rem 1rem 1.25rem;
     gap: 1.5rem;
     overflow-y: auto;
   }
@@ -160,19 +183,55 @@
 .app-session {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.4rem;
   margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(223, 244, 230, 0.15);
+}
+
+.app-user-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  margin-bottom: 0.45rem;
+}
+.app-user-summary > div {
+  flex: 1;
+  min-width: 0;
+}
+.app-user-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: #d3e7d8;
+  color: #214e3d;
+  font-weight: 700;
+}
+.app-user-role {
+  color: #b9d0c7;
+  font-size: 0.75rem;
+  line-height: 1.35;
 }
 
 .app-user {
   color: #ffffff;
   font-weight: 500;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  line-height: 1.3;
 }
 
 .app-session .btn {
-  border-color: #779b91;
+  justify-content: flex-start;
+  border-color: transparent;
   background: transparent;
-  color: white;
+  color: #d9e8df;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.85rem;
 }
 
 .app-session .btn:hover:not(:disabled) {

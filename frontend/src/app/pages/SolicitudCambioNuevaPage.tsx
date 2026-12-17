@@ -1,4 +1,5 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
+import { ArrowRight, FilePlus2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { listarAsignacionesEstudiante } from "../../api/asignaciones";
 import {
@@ -12,6 +13,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { QueryContent } from "../components/QueryContent";
 import { useSesionActual } from "../useSesionActual";
 import "./SolicitudCambioNuevaPage.css";
+import "./EstudianteRedesign.css";
 
 const PAGE_SIZE = 100;
 
@@ -83,8 +85,14 @@ export function SolicitudCambioNuevaPage() {
   }
 
   return (
-    <section className="module solicitud-nueva" aria-labelledby="solicitud-nueva-titulo">
+    <section
+      className="module solicitud-nueva estudiante-redesign"
+      aria-labelledby="solicitud-nueva-titulo"
+    >
       <header className="page-header">
+        <span className="estudiante-header-icon" aria-hidden="true">
+          <FilePlus2 size={24} />
+        </span>
         <div>
           <p className="solicitud-eyebrow">GESTIÓN ACADÉMICA</p>
           <h1 id="solicitud-nueva-titulo">Solicitar cambio de horario</h1>
@@ -98,7 +106,7 @@ export function SolicitudCambioNuevaPage() {
       <div className="solicitud-nueva-grid">
         <aside className="solicitud-info-card">
           <span className="solicitud-info-icon" aria-hidden="true">
-            ↗
+            <FilePlus2 size={22} />
           </span>
           <h2>Antes de enviar</h2>
           <p>
@@ -216,7 +224,7 @@ export function SolicitudCambioNuevaPage() {
                     {mutation.state.status === "loading"
                       ? "Enviando solicitud…"
                       : "Enviar solicitud"}
-                    <span aria-hidden="true"> →</span>
+                    <ArrowRight size={17} aria-hidden="true" />
                   </button>
                 </div>
               </form>

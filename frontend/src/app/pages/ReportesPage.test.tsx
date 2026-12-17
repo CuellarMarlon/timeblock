@@ -187,6 +187,69 @@ function renderPage() {
 }
 
 describe("ReportesPage", () => {
+  it("distingue la preconsulta de un resultado vacío y reinicia el estado al cambiar de reporte", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    mocks.listar.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalItems: 0 });
+    mocks.graficos.mockResolvedValue({ graficos: [] });
+    expect(
+      screen.getByText("Aplica los filtros para consultar los resultados."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("No hay resultados para los filtros seleccionados."),
+    ).not.toBeInTheDocument();
+    await seleccionarPrograma(user, "p-1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(
+      await screen.findByText("No hay resultados para los filtros seleccionados."),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("No hay indicadores gráficos para este reporte."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /Bloques más impartidos/ }));
+    expect(
+      screen.getByText("Aplica los filtros para consultar los resultados."),
+    ).toBeInTheDocument();
+  });
+
+  it("avisa del límite gráfico solo cuando hay más de 20 puntos y conserva todas las filas", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const nivel = {
+      imparticiones: 1,
+      estudiantesEvaluados: 1,
+      presentes: 1,
+      ausentes: 0,
+      tardanzas: 0,
+      justificadas: 0,
+      sinRegistro: 0,
+      tasaAsistencia: 100,
+      tasaInasistencia: 0,
+    };
+    mocks.asistencia.mockResolvedValue({
+      desempenoHorarios: [
+        {
+          horarioId: "h1",
+          programaNombre: "Medicina",
+          periodoAcademico: "2026",
+          porComplejidad: Array.from({ length: 21 }, (_, i) => ({
+            ...nivel,
+            nivel: `nivel ${i + 1}`,
+          })),
+        },
+      ],
+      correlaciones: [],
+      diezBloquesMayorInasistencia: [],
+      comparacionSolicitantes: [],
+    });
+    await user.click(screen.getByRole("tab", { name: /Asistencia y desempeño/ }));
+    await seleccionarPrograma(user, "p1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(await screen.findByText(/primeros 20 de 21 puntos/)).toBeInTheDocument();
+    const tabla = screen.getByRole("table", { name: "Desempeño por horario y complejidad" });
+    expect(within(tabla).getAllByRole("row")).toHaveLength(22);
+    expect(within(tabla).getByText("nivel 21")).toBeInTheDocument();
+  });
   it("espera el programa antes de consultar y presenta el reporte", async () => {
     const user = userEvent.setup();
     mocks.listar.mockClear();
@@ -360,6 +423,7 @@ describe("ReportesPage", () => {
       screen.getByRole("heading", { name: "Asistencia de solicitantes frente a su grupo" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Sin datos").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/primeros 20 de/)).not.toBeInTheDocument();
     expect(obtenerReporteAsistencia).toHaveBeenCalledWith(
       expect.objectContaining({ programaId: "p1", periodoAcademico: "2026-2027", horarioId: "h1" }),
       expect.any(AbortSignal),

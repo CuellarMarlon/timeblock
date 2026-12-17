@@ -4,9 +4,11 @@ import { cargarCatalogos } from "../../api/catalogos";
 import { obtenerHorario } from "../../api/horarios";
 import { useApiQuery } from "../../api/useApiQuery";
 import { QueryContent } from "../components/QueryContent";
+import { ResumenHorario } from "../components/ResumenHorario";
 import { GeneracionForm } from "./GeneracionForm";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 export function HorarioRegenerarPage() {
   const headingId = useId();
@@ -20,7 +22,7 @@ export function HorarioRegenerarPage() {
   const horario = useApiQuery(cargar);
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module coord-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>Regenerar horario</h1>
@@ -53,7 +55,19 @@ export function HorarioRegenerarPage() {
             isEmpty={() => false}
           >
             {(datos) => (
-              <GeneracionForm key={datos.id} catalogos={datosCatalogos} horario={datos} />
+              <>
+                {datos.resumen && (
+                  <details className="coord-filter-panel">
+                    <summary>Consultar resumen del horario actual</summary>
+                    <ResumenHorario
+                      resumen={datos.resumen}
+                      parametros={datos.parametros}
+                      catalogos={datosCatalogos}
+                    />
+                  </details>
+                )}
+                <GeneracionForm key={datos.id} catalogos={datosCatalogos} horario={datos} />
+              </>
             )}
           </QueryContent>
         )}

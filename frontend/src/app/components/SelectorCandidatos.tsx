@@ -1,4 +1,5 @@
 import { useCallback, useId, useState } from "react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 import {
   etiquetaNivelComplejidad,
   etiquetaTipoActividad,
@@ -168,16 +169,18 @@ function ListaCandidatos({
                     <span>{bloque.descripcion}</span>
                     <button
                       type="button"
-                      className="btn"
+                      className="btn-icon table-action"
                       aria-label={`Quitar ${bloque.descripcion}`}
+                      title="Quitar candidato"
                       onClick={() => onElegir(bloque, false)}
                     >
-                      Quitar
+                      <X aria-hidden="true" />
                     </button>{" "}
                     <button
                       type="button"
-                      className="btn"
+                      className="btn-icon table-action"
                       aria-label={`Subir ${bloque.descripcion}`}
+                      title="Subir candidato"
                       disabled={posicion === 0}
                       onClick={() =>
                         onChange(
@@ -190,12 +193,13 @@ function ListaCandidatos({
                         )
                       }
                     >
-                      ↑
+                      <ArrowUp aria-hidden="true" />
                     </button>{" "}
                     <button
                       type="button"
-                      className="btn"
+                      className="btn-icon table-action"
                       aria-label={`Bajar ${bloque.descripcion}`}
+                      title="Bajar candidato"
                       disabled={posicion === lista.length - 1}
                       onClick={() =>
                         onChange(
@@ -208,7 +212,7 @@ function ListaCandidatos({
                         )
                       }
                     >
-                      ↓
+                      <ArrowDown aria-hidden="true" />
                     </button>
                   </li>
                 ))}

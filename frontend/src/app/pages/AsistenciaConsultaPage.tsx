@@ -1,4 +1,5 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
+import { ClipboardCheck, Search } from "lucide-react";
 import {
   listarAsistenciaImparticion,
   listarAsistencias,
@@ -9,6 +10,7 @@ import {
   type FiltrosAsistencia,
 } from "../../api/asistencias";
 import { ApiError } from "../../api/errors";
+import { listarAsignacionesDeEstudiante } from "../../api/asignaciones";
 import type { PagedResult } from "../../api/types";
 import { useApiQuery } from "../../api/useApiQuery";
 import { EstadoAsistenciaBadge } from "../../features/asistencia/EstadoAsistenciaBadge";
@@ -26,6 +28,7 @@ import { useSesionActual } from "../useSesionActual";
 import "./AsistenciaPage.css";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./EstudianteRedesign.css";
 
 const PAGE_SIZE = 100;
 type PerfilConsulta = "estudiante" | "jefeDepartamento";
@@ -70,6 +73,82 @@ function hayFiltros(filtros: FiltrosAsistencia): boolean {
   return Object.values(filtros).some((valor) => valor !== undefined && valor !== "");
 }
 
+function SelectorHorarioEstudiante({
+  estudianteId,
+  value,
+  onChange,
+}: {
+  estudianteId: string;
+  value: string;
+  onChange: (id: string, nombre?: string) => void;
+}) {
+  const [pagina, setPagina] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [seleccionada, setSeleccionada] = useState<{ id: string; nombre: string } | null>(null);
+  const cargar = useCallback(
+    async (signal: AbortSignal) => {
+      const resultado = await listarAsignacionesDeEstudiante(
+        estudianteId,
+        {},
+        { page: pagina, pageSize: 20 },
+        signal,
+      );
+      if (!signal.aborted) setTotal(resultado.totalItems);
+      return resultado;
+    },
+    [estudianteId, pagina],
+  );
+  const asignaciones = useApiQuery(cargar);
+  const opcionesPagina =
+    asignaciones.status === "success"
+      ? asignaciones.data.items.map((item) => ({
+          id: item.horarioId,
+          nombre: `${item.programaNombre || "Programa no disponible"} · ${item.periodoAcademico} · ${item.vigente ? "Vigente" : "Cerrado"}`,
+        }))
+      : [];
+  const opciones = [...new Map(opcionesPagina.map((item) => [item.id, item])).values()];
+  if (seleccionada && seleccionada.id === value && !opciones.some((item) => item.id === value)) {
+    opciones.unshift(seleccionada);
+  }
+  return (
+    <div className="field">
+      <label>
+        Horario
+        <select
+          value={value}
+          disabled={asignaciones.status === "loading"}
+          onChange={(event) => {
+            const id = event.target.value;
+            const opcion = opciones.find((item) => item.id === id) ?? null;
+            setSeleccionada(opcion);
+            onChange(id, opcion?.nombre);
+          }}
+        >
+          <option value="">Todos mis horarios</option>
+          {opciones.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      {asignaciones.status === "loading" && <small>Cargando tus horarios…</small>}
+      {asignaciones.status === "error" && (
+        <ErrorMessage error={asignaciones.error} onRetry={asignaciones.reload} />
+      )}
+      {total > 20 && (
+        <Pagination
+          label="Paginación de horarios para asistencia"
+          page={pagina}
+          pageSize={20}
+          totalItems={total}
+          onPageChange={setPagina}
+        />
+      )}
+    </div>
+  );
+}
+
 function AsistenciaConsultaBase({ perfil }: { perfil: PerfilConsulta }) {
   const headingId = useId();
   const sesion = useSesionActual();
@@ -80,6 +159,7 @@ function AsistenciaConsultaBase({ perfil }: { perfil: PerfilConsulta }) {
   );
   const [page, setPage] = useState(1);
   const [errorFormulario, setErrorFormulario] = useState("");
+  const [nombresHorarios, setNombresHorarios] = useState<Record<string, string>>({});
 
   const load = useCallback(
     async (signal: AbortSignal): Promise<ResultadoConsulta> => {
@@ -90,7 +170,12 @@ function AsistenciaConsultaBase({ perfil }: { perfil: PerfilConsulta }) {
         };
       }
 
-      if (consulta.horarioId && consulta.bloqueId && consulta.fecha) {
+      if (
+        perfil === "jefeDepartamento" &&
+        consulta.horarioId &&
+        consulta.bloqueId &&
+        consulta.fecha
+      ) {
         const imparticion = {
           horarioId: consulta.horarioId,
           bloqueId: consulta.bloqueId,
@@ -148,8 +233,11 @@ function AsistenciaConsultaBase({ perfil }: { perfil: PerfilConsulta }) {
   const esEstudiante = perfil === "estudiante";
 
   return (
-    <section className="module asistencia-page" aria-labelledby={headingId}>
+    <section className="module asistencia-page estudiante-redesign" aria-labelledby={headingId}>
       <header className="page-header">
+        <span className="estudiante-header-icon" aria-hidden="true">
+          <ClipboardCheck size={24} />
+        </span>
         <div>
           <h1 id={headingId}>{esEstudiante ? "Mi asistencia" : "Consulta de asistencia"}</h1>
           <p>
@@ -174,28 +262,58 @@ function AsistenciaConsultaBase({ perfil }: { perfil: PerfilConsulta }) {
             />
           </label>
         )}
-        <label>
-          Horario (identificador)
-          <input
-            aria-label="Identificador del horario"
+        {esEstudiante && sesion.data.personaId ? (
+          <SelectorHorarioEstudiante
+            estudianteId={sesion.data.personaId}
             value={formulario.horarioId}
-            onChange={(event) =>
-              setFormulario((actual) => ({ ...actual, horarioId: event.target.value }))
-            }
-            placeholder="UUID del horario"
+            onChange={(horarioId, nombre) => {
+              setFormulario((actual) => ({ ...actual, horarioId }));
+              if (nombre) setNombresHorarios((actuales) => ({ ...actuales, [horarioId]: nombre }));
+            }}
           />
-        </label>
-        <label>
-          Bloque (identificador)
-          <input
-            aria-label="Identificador del bloque"
-            value={formulario.bloqueId}
-            onChange={(event) =>
-              setFormulario((actual) => ({ ...actual, bloqueId: event.target.value }))
-            }
-            placeholder="UUID del bloque"
-          />
-        </label>
+        ) : !esEstudiante ? (
+          <label>
+            Horario (identificador)
+            <input
+              aria-label="Identificador del horario"
+              value={formulario.horarioId}
+              onChange={(event) =>
+                setFormulario((actual) => ({ ...actual, horarioId: event.target.value }))
+              }
+              placeholder="UUID del horario"
+            />
+          </label>
+        ) : (
+          <p role="status">Tu cuenta no tiene un perfil de estudiante asociado.</p>
+        )}
+        {esEstudiante ? (
+          <details>
+            <summary>Filtro avanzado por bloque</summary>
+            <label>
+              Identificador del bloque
+              <input
+                aria-label="Identificador del bloque"
+                value={formulario.bloqueId}
+                onChange={(event) =>
+                  setFormulario((actual) => ({ ...actual, bloqueId: event.target.value }))
+                }
+                placeholder="UUID del bloque"
+              />
+            </label>
+          </details>
+        ) : (
+          <label>
+            Bloque (identificador)
+            <input
+              aria-label="Identificador del bloque"
+              value={formulario.bloqueId}
+              onChange={(event) =>
+                setFormulario((actual) => ({ ...actual, bloqueId: event.target.value }))
+              }
+              placeholder="UUID del bloque"
+            />
+          </label>
+        )}
         <label>
           Fecha exacta
           <input
@@ -251,6 +369,7 @@ function AsistenciaConsultaBase({ perfil }: { perfil: PerfilConsulta }) {
         </label>
         <div className="asistencia-filtros__acciones">
           <button type="submit" className="btn btn-primary">
+            <Search size={17} aria-hidden="true" />
             Consultar
           </button>
           <button
@@ -275,116 +394,129 @@ function AsistenciaConsultaBase({ perfil }: { perfil: PerfilConsulta }) {
       )}
 
       {consulta ? (
-        <QueryContent
-          query={resultados}
-          onRetry={resultados.reload}
-          loadingLabel="Consultando registros de asistencia…"
-          emptyMessage="No hay registros que coincidan con los criterios indicados."
-          isEmpty={(resultado) =>
-            resultado.tipo !== "estudiante" && resultado.pagina.items.length === 0
-          }
-        >
-          {(resultado) => (
-            <div className="card">
-              {resultado.tipo === "estudiante" ? (
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Estudiante</th>
-                      <th scope="col">Fecha</th>
-                      <th scope="col">Horario</th>
-                      <th scope="col">Bloque</th>
-                      <th scope="col">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>
-                        <code>{resultado.registro.estudianteId}</code>
-                      </td>
-                      <td>{resultado.registro.fecha}</td>
-                      <td>
-                        <code>{resultado.registro.horarioId}</code>
-                      </td>
-                      <td>
-                        <code>{resultado.registro.bloqueId}</code>
-                      </td>
-                      <td>
-                        <EstadoAsistenciaBadge estado={resultado.registro.estado} />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              ) : resultado.tipo === "imparticion" ? (
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Estudiante</th>
-                      <th scope="col">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {resultado.pagina.items.map((item) => (
-                      <tr key={item.estudianteId}>
+        <>
+          <p className="estudiante-applied" role="status">
+            {hayFiltros(consulta)
+              ? `Filtros aplicados: ${Object.entries(consulta)
+                  .filter(([, valor]) => valor)
+                  .map(
+                    ([clave, valor]) =>
+                      `${({ estudianteId: "Estudiante", horarioId: "Horario", bloqueId: "Bloque", fecha: "Fecha", desde: "Desde", hasta: "Hasta", estado: "Estado" } as Record<string, string>)[clave]}: ${clave === "estado" ? ETIQUETAS_ESTADO[valor as EstadoAsistencia] : clave === "horarioId" && typeof valor === "string" ? (nombresHorarios[valor] ?? valor) : valor}`,
+                  )
+                  .join(" · ")}`
+              : "Mostrando todos tus registros."}
+          </p>
+          <QueryContent
+            query={resultados}
+            onRetry={resultados.reload}
+            loadingLabel="Consultando registros de asistencia…"
+            emptyMessage="No hay registros que coincidan con los criterios indicados."
+            isEmpty={(resultado) =>
+              resultado.tipo !== "estudiante" && resultado.pagina.items.length === 0
+            }
+          >
+            {(resultado) => (
+              <div className="card">
+                {resultado.tipo === "estudiante" ? (
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Estudiante</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Horario</th>
+                        <th scope="col">Bloque</th>
+                        <th scope="col">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
                         <td>
-                          <strong>{item.nombreEstudiante}</strong>
-                          <small className="asistencia-id">{item.estudianteId}</small>
+                          <code>{resultado.registro.estudianteId}</code>
+                        </td>
+                        <td>{resultado.registro.fecha}</td>
+                        <td>
+                          <code>{resultado.registro.horarioId}</code>
                         </td>
                         <td>
-                          <EstadoAsistenciaBadge estado={item.estado} />
+                          <code>{resultado.registro.bloqueId}</code>
+                        </td>
+                        <td>
+                          <EstadoAsistenciaBadge estado={resultado.registro.estado} />
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <table className="table">
-                  <thead>
-                    <tr>
-                      {!esEstudiante && <th scope="col">Estudiante</th>}
-                      <th scope="col">Fecha</th>
-                      <th scope="col">Horario</th>
-                      <th scope="col">Bloque</th>
-                      <th scope="col">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {resultado.pagina.items.map((item) => (
-                      <tr
-                        key={`${item.horarioId}-${item.bloqueId}-${item.fecha}-${item.estudianteId}`}
-                      >
-                        {!esEstudiante && (
+                    </tbody>
+                  </table>
+                ) : resultado.tipo === "imparticion" ? (
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Estudiante</th>
+                        <th scope="col">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resultado.pagina.items.map((item) => (
+                        <tr key={item.estudianteId}>
                           <td>
-                            <code>{item.estudianteId}</code>
+                            <strong>{item.nombreEstudiante}</strong>
+                            <small className="asistencia-id">{item.estudianteId}</small>
                           </td>
-                        )}
-                        <td>{item.fecha}</td>
-                        <td>
-                          <code>{item.horarioId}</code>
-                        </td>
-                        <td>
-                          <code>{item.bloqueId}</code>
-                        </td>
-                        <td>
-                          <EstadoAsistenciaBadge estado={item.estado} />
-                        </td>
+                          <td>
+                            <EstadoAsistenciaBadge estado={item.estado} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        {!esEstudiante && <th scope="col">Estudiante</th>}
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Horario</th>
+                        <th scope="col">Bloque</th>
+                        <th scope="col">Estado</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {resultado.tipo !== "estudiante" && (
-                <Pagination
-                  label="Paginación de asistencia"
-                  page={resultado.pagina.page}
-                  pageSize={resultado.pagina.pageSize}
-                  totalItems={resultado.pagina.totalItems}
-                  onPageChange={setPage}
-                />
-              )}
-            </div>
-          )}
-        </QueryContent>
+                    </thead>
+                    <tbody>
+                      {resultado.pagina.items.map((item) => (
+                        <tr
+                          key={`${item.horarioId}-${item.bloqueId}-${item.fecha}-${item.estudianteId}`}
+                        >
+                          {!esEstudiante && (
+                            <td>
+                              <code>{item.estudianteId}</code>
+                            </td>
+                          )}
+                          <td>{item.fecha}</td>
+                          <td>
+                            <code>{item.horarioId}</code>
+                          </td>
+                          <td>
+                            <code>{item.bloqueId}</code>
+                          </td>
+                          <td>
+                            <EstadoAsistenciaBadge estado={item.estado} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {resultado.tipo !== "estudiante" && (
+                  <Pagination
+                    label="Paginación de asistencia"
+                    page={resultado.pagina.page}
+                    pageSize={resultado.pagina.pageSize}
+                    totalItems={resultado.pagina.totalItems}
+                    onPageChange={setPage}
+                  />
+                )}
+              </div>
+            )}
+          </QueryContent>
+        </>
       ) : (
         <p className="feedback feedback--empty" role="status">
           Completa uno o varios filtros para consultar los registros de asistencia.

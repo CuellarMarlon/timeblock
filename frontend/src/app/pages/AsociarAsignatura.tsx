@@ -1,4 +1,5 @@
 import { useCallback, useState, type FormEvent } from "react";
+import { Unlink } from "lucide-react";
 import {
   asociarAsignatura,
   desasociarAsignatura,
@@ -228,8 +229,9 @@ export function AsociarAsignatura({ refreshKey = 0 }: AsociarAsignaturaProps) {
                         <td>
                           <button
                             type="button"
-                            className="btn"
+                            className="btn-icon table-action"
                             aria-label={`Desvincular ${a.nombre} de ${nombrePrograma(programaId)}`}
+                            title={`Desvincular ${a.nombre} de ${nombrePrograma(programaId)}`}
                             onClick={() => {
                               setNotice(null);
                               baja.reset();
@@ -241,7 +243,7 @@ export function AsociarAsignatura({ refreshKey = 0 }: AsociarAsignaturaProps) {
                               });
                             }}
                           >
-                            Desvincular
+                            <Unlink aria-hidden="true" />
                           </button>
                         </td>
                       </tr>

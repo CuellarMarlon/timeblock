@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Download, FileText, UserRound } from "lucide-react";
 import {
   exportarListadoPdf,
   exportarMisDatosPdf,
@@ -55,15 +56,22 @@ export function ExportacionesPanel({ rol }: { rol: Rol }) {
         <div>
           <p className="reportes-eyebrow">DOCUMENTOS</p>
           <h2 id="reportes-listados-titulo">Exportación de listados y datos personales</h2>
-          <p>Descarga listados disponibles para tu perfil o consulta tu propia información.</p>
+          <p>Descarga en PDF la información disponible para tu perfil.</p>
         </div>
       </div>
       <div className="reportes-listados-grid">
         {RECURSOS.filter((item) => puedeExportarListado(rol, item.id)).map((item) => (
           <article className="card reportes-listado-card" key={item.id}>
             <div>
+              <span className="reportes-documento-icon">
+                <FileText size={20} aria-hidden="true" />
+              </span>
               <h3>{item.titulo}</h3>
-              <p>Documento PDF del listado autorizado.</p>
+              <p>
+                {item.id === "personas" && rol === "jefeDepartamento"
+                  ? "Listado de coordinadores."
+                  : "Listado disponible para tu perfil."}
+              </p>
             </div>
             <button
               className="btn btn-secondary"
@@ -71,6 +79,7 @@ export function ExportacionesPanel({ rol }: { rol: Rol }) {
               disabled={Boolean(cargando)}
               onClick={() => void descargar(item.id)}
             >
+              <Download size={16} aria-hidden="true" />{" "}
               {cargando === item.id ? "Generando…" : "Descargar PDF"}
             </button>
           </article>
@@ -78,8 +87,17 @@ export function ExportacionesPanel({ rol }: { rol: Rol }) {
       </div>
       <div className="reportes-mis-datos card">
         <div>
+          <span className="reportes-documento-icon">
+            <UserRound size={20} aria-hidden="true" />
+          </span>
           <h3>Mis datos</h3>
-          <p>Información correspondiente exclusivamente a tu cuenta y perfil.</p>
+          <p>
+            {rol === "estudiante"
+              ? "Datos de tu cuenta y perfil, matrículas, horarios, asistencias y solicitudes de cambio."
+              : rol === "coordinador"
+                ? "Datos de tu cuenta y perfil, y autorizaciones por programa."
+                : "Datos de tu cuenta y perfil, cuando estén disponibles."}
+          </p>
         </div>
         <div className="reportes-exportacion-acciones">
           <button
@@ -88,6 +106,7 @@ export function ExportacionesPanel({ rol }: { rol: Rol }) {
             disabled={Boolean(cargando)}
             onClick={() => void descargarMisDatos()}
           >
+            <Download size={16} aria-hidden="true" />{" "}
             {cargando === "pdf-mis-datos" ? "Generando…" : "Descargar mis datos en PDF"}
           </button>
         </div>

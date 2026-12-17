@@ -1,5 +1,6 @@
 import { useCallback, useId, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { ArrowLeft, CalendarDays } from "lucide-react";
 import { etiquetaNivelComplejidad, etiquetaTipoActividad } from "../../api/bloques";
 import { listarAulas } from "../../api/aulas";
 import {
@@ -24,6 +25,7 @@ import { AsignacionesHorario } from "../components/AsignacionesHorario";
 import { ValidacionRegistrada } from "../components/ValidacionRegistrada";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 // Muestra un horario con sus bloques y la fecha de cada uno
 export function HorarioDetallePage() {
@@ -41,14 +43,20 @@ export function HorarioDetallePage() {
   const horario = useApiQuery(load);
   const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module coord-page" aria-labelledby={headingId}>
       <header className="page-header">
-        <div>
-          <h1 id={headingId}>Detalle del horario</h1>
-          <p>Datos del horario y bloques con la fecha en que se imparte cada uno.</p>
+        <div className="coord-header-content">
+          <span className="coord-header-icon">
+            <CalendarDays aria-hidden="true" />
+          </span>
+          <div>
+            <span className="coord-eyebrow">Planificación académica</span>
+            <h1 id={headingId}>Detalle del horario</h1>
+            <p>Datos del horario y bloques con la fecha en que se imparte cada uno.</p>
+          </div>
         </div>
         <Link className="btn" to="/horarios">
-          ← Volver a los horarios
+          <ArrowLeft size={17} aria-hidden="true" /> Volver a los horarios
         </Link>
       </header>
 
@@ -100,7 +108,9 @@ export function HorarioDetallePage() {
               <dd>{formatearFechaHora(datos.fechaCreacion)}</dd>
               <dt>Estado</dt>
               <dd>
-                <span className="badge badge--generado">{etiquetaEstadoHorario(datos.estado)}</span>
+                <span className={`badge badge--horario-${datos.estado}`}>
+                  {etiquetaEstadoHorario(datos.estado)}
+                </span>
               </dd>
               <dt>Imparticiones</dt>
               <dd>{datos.cantTotalBloques}</dd>

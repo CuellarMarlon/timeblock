@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Settings } from "lucide-react";
 import { listarCuentas } from "../../api/cuentas";
 import { useApiQuery } from "../../api/useApiQuery";
 import { Pagination } from "../components/Pagination";
@@ -29,7 +30,7 @@ export function CuentasLista({ refreshKey, seleccionada, onSeleccionar }: Cuenta
 
   return (
     <section className="module-panel" aria-labelledby="cuentas-lista-titulo">
-      <h2 id="cuentas-lista-titulo">Cuentas</h2>
+      <h2 id="cuentas-lista-titulo">Cuentas registradas</h2>
 
       <QueryContent
         query={cuentas}
@@ -38,45 +39,60 @@ export function CuentasLista({ refreshKey, seleccionada, onSeleccionar }: Cuenta
         emptyMessage="Todavía no hay cuentas registradas."
       >
         {(pagina) => (
-          <div className="card">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Usuario</th>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Acciones</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagina.items.map((cuenta) => (
-                  <tr key={cuenta.id}>
-                    <td>{cuenta.usuario}</td>
-                    <td>{cuenta.esAdministradora ? "Administrativa" : "Académica"}</td>
-                    <td>
-                      <span
-                        className={`badge ${cuenta.activa ? "badge--libre" : "badge--ocupada"}`}
-                      >
-                        {cuenta.activa ? "Activa" : "Desactivada"}
-                      </span>
-                    </td>
-                    <td className="cell-actions">
-                      <button
-                        type="button"
-                        className="btn"
-                        aria-pressed={seleccionada === cuenta.id}
-                        aria-label={`Gestionar la cuenta ${cuenta.usuario}`}
-                        onClick={() => onSeleccionar(cuenta.id)}
-                      >
-                        Gestionar
-                      </button>
-                    </td>
+          <div className="card admin-table-card">
+            <div className="admin-table-heading">
+              <div>
+                <h3>Listado de cuentas</h3>
+                <p>Consulta el estado y gestiona el acceso de cada cuenta.</p>
+              </div>
+              <span>{pagina.totalItems} cuentas</span>
+            </div>
+            <div
+              className="admin-table-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Listado de cuentas"
+            >
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Usuario</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Acciones</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {pagina.items.map((cuenta) => (
+                    <tr key={cuenta.id}>
+                      <td>{cuenta.usuario}</td>
+                      <td>{cuenta.esAdministradora ? "Administrativa" : "Académica"}</td>
+                      <td>
+                        <span
+                          className={`badge ${cuenta.activa ? "badge--libre" : "badge--ocupada"}`}
+                        >
+                          {cuenta.activa ? "Activa" : "Desactivada"}
+                        </span>
+                      </td>
+                      <td className="cell-actions">
+                        <button
+                          type="button"
+                          className="btn-icon table-action"
+                          aria-pressed={seleccionada === cuenta.id}
+                          aria-label={`Gestionar la cuenta ${cuenta.usuario}`}
+                          title={`Gestionar la cuenta ${cuenta.usuario}`}
+                          onClick={() => onSeleccionar(cuenta.id)}
+                        >
+                          <Settings aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               label="Paginación de cuentas"

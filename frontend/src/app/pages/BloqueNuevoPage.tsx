@@ -5,6 +5,7 @@ import { QueryContent } from "../components/QueryContent";
 import { BloqueForm } from "./BloqueForm";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 // Página para crear un bloque de contenido
 export function BloqueNuevoPage() {
@@ -12,7 +13,7 @@ export function BloqueNuevoPage() {
   const catalogos = useApiQuery(cargarCatalogos);
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module coord-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>Nuevo bloque</h1>

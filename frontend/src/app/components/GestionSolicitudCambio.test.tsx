@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   revision: vi.fn(),
   rechazar: vi.fn(),
   get: vi.fn(),
+  listarApoyo: vi.fn(),
+  cambiarApoyo: vi.fn(),
 }));
 
 vi.mock("../../api/solicitudesCambio", async () => {
@@ -21,6 +23,8 @@ vi.mock("../../api/solicitudesCambio", async () => {
     cancelarSolicitudCambio: mocks.cancelar,
     ponerSolicitudEnRevision: mocks.revision,
     rechazarSolicitudCambio: mocks.rechazar,
+    listarCoordinadoresApoyo: mocks.listarApoyo,
+    cambiarApoyoSolicitud: mocks.cambiarApoyo,
   };
 });
 vi.mock("../../api/client", async () => {
@@ -34,6 +38,10 @@ beforeEach(() => {
   mocks.cancelar.mockResolvedValue({});
   mocks.revision.mockResolvedValue({});
   mocks.rechazar.mockResolvedValue({});
+  mocks.listarApoyo.mockResolvedValue([
+    { id: "c2", nombre: "Laura Pérez", especialidad: "Matemáticas" },
+  ]);
+  mocks.cambiarApoyo.mockResolvedValue({});
   mocks.get.mockResolvedValue({
     items: [
       {
@@ -68,6 +76,30 @@ const solicitud = {
 };
 
 describe("acciones de solicitudes de cambio", () => {
+  it.each([null, { id: "c1", nombre: "Ana" }])(
+    "permite elegir o cambiar el apoyo de una solicitud activa",
+    async (apoyo) => {
+      const user = userEvent.setup();
+      const onUpdated = vi.fn();
+      render(
+        <GestionSolicitudCambio
+          solicitud={{ ...solicitud, estado: "enRevision", coordinadorApoyo: apoyo }}
+          modo="estudiante"
+          onUpdated={onUpdated}
+        />,
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: apoyo ? "Cambiar coordinador de apoyo" : "Elegir coordinador de apoyo",
+        }),
+      );
+      await user.selectOptions(await screen.findByLabelText("Selecciona un coordinador"), "c2");
+      await user.click(screen.getByRole("button", { name: "Guardar apoyo" }));
+      expect(mocks.listarApoyo).toHaveBeenCalledWith("h1", expect.any(AbortSignal));
+      expect(mocks.cambiarApoyo).toHaveBeenCalledWith("s1", { coordinadorApoyoId: "c2" });
+      expect(onUpdated).toHaveBeenCalledOnce();
+    },
+  );
   it("permite al coordinador iniciar la revisión", async () => {
     const user = userEvent.setup();
     const onUpdated = vi.fn();

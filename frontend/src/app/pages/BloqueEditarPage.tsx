@@ -7,6 +7,7 @@ import { QueryContent } from "../components/QueryContent";
 import { BloqueForm } from "./BloqueForm";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 // Página para editar un bloque que ya existe
 export function BloqueEditarPage() {
@@ -18,7 +19,7 @@ export function BloqueEditarPage() {
   const bloque = useApiQuery(load);
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module coord-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>Editar bloque</h1>

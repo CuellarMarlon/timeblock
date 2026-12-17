@@ -90,8 +90,17 @@ describe("navegación", () => {
     renderAt("/horarios");
     await user.click(screen.getByRole("link", { name: "Generar horario" }));
     expect(screen.getByRole("heading", { level: 1, name: "Generar horario" })).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "← Volver a los horarios" }));
+    await user.click(screen.getByRole("link", { name: "Volver a los horarios" }));
     expect(screen.getByRole("heading", { level: 1, name: "Horarios" })).toBeInTheDocument();
+  });
+
+  it("abre la corrección de un horario concreto", () => {
+    renderAt("/horarios/h1/corregir", "coordinador");
+    expect(screen.getByRole("heading", { level: 1, name: "Corregir horario" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver al horario" })).toHaveAttribute(
+      "href",
+      "/horarios/h1",
+    );
   });
 
   it("abre la regeneración de un horario concreto y su enlace de vuelta", () => {

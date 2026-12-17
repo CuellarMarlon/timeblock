@@ -187,7 +187,8 @@
 
 .cell-actions .btn + .btn,
 .cell-actions .btn + .btn-icon,
-.cell-actions .btn-icon + .btn {
+.cell-actions .btn-icon + .btn,
+.cell-actions .table-action + .table-action {
   margin-left: 0.35rem;
 }
 
@@ -218,6 +219,50 @@ a.btn-icon {
 
 .btn-icon:hover {
   color: var(--accent);
+}
+
+.table-action {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  vertical-align: middle;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.table-action:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.table-action svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.table-action[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.table-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.table-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .badge {

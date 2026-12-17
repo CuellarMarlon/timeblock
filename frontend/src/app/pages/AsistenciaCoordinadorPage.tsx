@@ -1,4 +1,5 @@
 import { useCallback, useId, useState } from "react";
+import { ClipboardCheck, Save } from "lucide-react";
 import { ApiError } from "../../api/errors";
 import { listarAsistenciaImparticion, registrarAsistencia } from "../../api/asistencias";
 import { listarHorarios } from "../../api/horarios";
@@ -20,6 +21,7 @@ import { useSesionActual } from "../useSesionActual";
 import "./AsistenciaPage.css";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./EstudianteRedesign.css";
 
 const PAGE_SIZE = 100;
 
@@ -114,8 +116,11 @@ export function AsistenciaCoordinadorPage() {
   const resumen = asistencia.status === "success" ? resumirAsistencia(asistencia.data.items) : null;
 
   return (
-    <section className="module asistencia-page" aria-labelledby={headingId}>
+    <section className="module asistencia-page estudiante-redesign" aria-labelledby={headingId}>
       <header className="page-header">
+        <span className="estudiante-header-icon" aria-hidden="true">
+          <ClipboardCheck size={24} />
+        </span>
         <div>
           <h1 id={headingId}>Registrar asistencia</h1>
           <p>Selecciona una impartición para pasar lista y corregir registros.</p>
@@ -199,24 +204,27 @@ export function AsistenciaCoordinadorPage() {
       {consulta && (
         <>
           {resumen && (
-            <div className="asistencia-resumen" aria-label="Resumen de asistencia">
-              <div className="asistencia-resumen__item">
-                <span>Estudiantes</span>
-                <strong>{resumen.total}</strong>
+            <>
+              <p className="estudiante-applied">Resumen de los estudiantes de esta página.</p>
+              <div className="asistencia-resumen" aria-label="Resumen de asistencia">
+                <div className="asistencia-resumen__item">
+                  <span>Estudiantes</span>
+                  <strong>{resumen.total}</strong>
+                </div>
+                <div className="asistencia-resumen__item">
+                  <span>Presentes</span>
+                  <strong>{resumen.porEstado.presente}</strong>
+                </div>
+                <div className="asistencia-resumen__item">
+                  <span>Ausentes</span>
+                  <strong>{resumen.porEstado.ausente}</strong>
+                </div>
+                <div className="asistencia-resumen__item">
+                  <span>Sin registrar</span>
+                  <strong>{resumen.sinRegistro}</strong>
+                </div>
               </div>
-              <div className="asistencia-resumen__item">
-                <span>Presentes</span>
-                <strong>{resumen.porEstado.presente}</strong>
-              </div>
-              <div className="asistencia-resumen__item">
-                <span>Ausentes</span>
-                <strong>{resumen.porEstado.ausente}</strong>
-              </div>
-              <div className="asistencia-resumen__item">
-                <span>Sin registrar</span>
-                <strong>{resumen.sinRegistro}</strong>
-              </div>
-            </div>
+            </>
           )}
 
           {mensajeExito && (
@@ -250,6 +258,11 @@ export function AsistenciaCoordinadorPage() {
                       const estaGuardando = guardando.includes(item.estudianteId);
                       const error = erroresFila[item.estudianteId];
                       const sinCambios = estado === item.estado;
+                      const etiqueta = estaGuardando
+                        ? "Guardando…"
+                        : item.estado
+                          ? "Actualizar"
+                          : "Registrar";
                       return (
                         <tr key={item.estudianteId}>
                           <td>
@@ -289,15 +302,13 @@ export function AsistenciaCoordinadorPage() {
                           <td className="cell-actions">
                             <button
                               type="button"
-                              className="btn btn-primary"
+                              className="btn-icon table-action"
+                              title={etiqueta}
+                              aria-label={etiqueta}
                               disabled={!estado || sinCambios || estaGuardando}
                               onClick={() => void guardar(item)}
                             >
-                              {estaGuardando
-                                ? "Guardando…"
-                                : item.estado
-                                  ? "Actualizar"
-                                  : "Registrar"}
+                              <Save aria-hidden="true" />
                             </button>
                           </td>
                         </tr>

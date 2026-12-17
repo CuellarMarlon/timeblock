@@ -68,7 +68,7 @@ describe("PersonasPanel", () => {
     render(<PersonasPanel />);
     await user.click(await screen.findByRole("button", { name: "Reactivar María Rodríguez" }));
     expect(cambiarEstadoPersona).toHaveBeenCalledWith("j1", true);
-    await waitFor(() => expect(listar).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(listar).toHaveBeenCalledTimes(4));
   });
 
   it("permite cancelar sin eliminar", async () => {
@@ -134,13 +134,20 @@ describe("PersonasPanel", () => {
 
   it("muestra el error de la API y permite reintentar", async () => {
     const user = userEvent.setup();
-    listar.mockRejectedValueOnce(new Error("fallo")).mockResolvedValueOnce(pagina([estudiante]));
+    let fallo = true;
+    listar.mockImplementation(async ({ tipoPerfil }) => {
+      if (!tipoPerfil && fallo) {
+        fallo = false;
+        throw new Error("fallo");
+      }
+      return pagina([estudiante]);
+    });
     render(<PersonasPanel />);
 
     await user.click(await screen.findByRole("button", { name: /reintentar/i }));
 
     expect(await screen.findByText("Ana Pérez")).toBeInTheDocument();
-    expect(listar).toHaveBeenCalledTimes(2);
+    expect(listar).toHaveBeenCalledTimes(3);
   });
 
   it("lista las personas con su perfil y el detalle", async () => {
@@ -154,6 +161,46 @@ describe("PersonasPanel", () => {
     expect(screen.getByText("Jefe de departamento")).toBeInTheDocument();
   });
 
+  it("busca personas posteriores al primer lote y conserva sus coordinadores en el formulario", async () => {
+    const user = userEvent.setup();
+    const primerLote: Persona[] = Array.from({ length: 100 }, (_, i) => ({
+      id: `c${i + 2}`,
+      nombre: `Coordinador ${i}`,
+      perfil: { tipo: "coordinador", especialidad: "Especialidad" },
+    }));
+    const todos = [...primerLote, coordinador];
+    listar.mockImplementation(async ({ page = 1, pageSize = 10, nombre, tipoPerfil }) => {
+      const filtrados = todos.filter(
+        (p) =>
+          (!tipoPerfil || p.perfil.tipo === tipoPerfil) &&
+          (!nombre || p.nombre.toLowerCase().includes(nombre.toLowerCase())),
+      );
+      return {
+        items: filtrados.slice((page - 1) * pageSize, page * pageSize),
+        page,
+        pageSize,
+        totalItems: filtrados.length,
+      };
+    });
+    render(<PersonasPanel />);
+    await user.type(
+      await screen.findByRole("searchbox", { name: "Buscar persona" }),
+      "Luis García",
+    );
+    expect(await screen.findByText("Luis García")).toBeInTheDocument();
+    expect(listar).toHaveBeenCalledWith(
+      { page: 1, pageSize: 10, nombre: "Luis García" },
+      expect.any(AbortSignal),
+    );
+    expect(listar).toHaveBeenCalledWith(
+      { page: 2, pageSize: 100, tipoPerfil: "coordinador" },
+      expect.any(AbortSignal),
+    );
+    await abrirNuevaPersona(user);
+    await user.selectOptions(screen.getByLabelText("Perfil"), "estudiante");
+    expect(screen.getByRole("option", { name: "Luis García" })).toBeInTheDocument();
+  });
+
   it("pagina el listado de 10 en 10", async () => {
     const user = userEvent.setup();
     const muchos: Persona[] = Array.from({ length: 12 }, (_, i) => ({
@@ -161,7 +208,15 @@ describe("PersonasPanel", () => {
       nombre: `Jefe ${i + 1}`,
       perfil: { tipo: "jefeDepartamento" },
     }));
-    listar.mockResolvedValue(pagina(muchos));
+    listar.mockImplementation(async ({ page = 1, pageSize = 10, tipoPerfil }) => {
+      const items = tipoPerfil ? [] : muchos;
+      return {
+        items: items.slice((page - 1) * pageSize, page * pageSize),
+        page,
+        pageSize,
+        totalItems: items.length,
+      };
+    });
     render(<PersonasPanel />);
 
     expect(await screen.findByText("Jefe 1")).toBeInTheDocument();
@@ -170,8 +225,67 @@ describe("PersonasPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Siguiente" }));
 
-    expect(screen.getByText("Jefe 11")).toBeInTheDocument();
+    expect(await screen.findByText("Jefe 11")).toBeInTheDocument();
     expect(screen.getByText("Página 2 de 2")).toBeInTheDocument();
+  });
+
+  it("muestra la primera página aunque falle una página posterior de coordinadores y permite reintentar", async () => {
+    const user = userEvent.setup();
+    let fallo = true;
+    listar.mockImplementation(async ({ tipoPerfil, page = 1, pageSize = 10 }) => {
+      if (!tipoPerfil) return { items: [estudiante], page, pageSize, totalItems: 1 };
+      if (page === 2 && fallo) throw new Error("fallo de coordinadores");
+      return { items: page === 2 ? [coordinador] : [], page, pageSize, totalItems: 101 };
+    });
+    render(<PersonasPanel />);
+    expect(await screen.findByText("Ana Pérez")).toBeInTheDocument();
+    expect(await screen.findByText(/No se pudieron cargar los coordinadores/)).toBeInTheDocument();
+    await abrirNuevaPersona(user);
+    expect(screen.queryByLabelText("Perfil")).not.toBeInTheDocument();
+    fallo = false;
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: /reintentar/i }),
+    );
+    await user.selectOptions(await screen.findByLabelText("Perfil"), "estudiante");
+    expect(screen.getByRole("option", { name: "Luis García" })).toBeInTheDocument();
+    expect(await screen.findByText("20 años · C311 · Luis García")).toBeInTheDocument();
+  });
+
+  it("vuelve a una página válida al editar el último resultado de una búsqueda", async () => {
+    const user = userEvent.setup();
+    let personas: Persona[] = Array.from({ length: 11 }, (_, i) => ({
+      id: `j${i}`,
+      nombre: `Filtro ${i}`,
+      perfil: { tipo: "jefeDepartamento" },
+    }));
+    listar.mockImplementation(async ({ page = 1, pageSize = 10, nombre, tipoPerfil }) => {
+      const filtradas = personas.filter(
+        (p) =>
+          (!tipoPerfil || p.perfil.tipo === tipoPerfil) &&
+          (!nombre || p.nombre.toLowerCase().includes(nombre.toLowerCase())),
+      );
+      return {
+        items: filtradas.slice((page - 1) * pageSize, page * pageSize),
+        page,
+        pageSize,
+        totalItems: filtradas.length,
+      };
+    });
+    actualizarDatos.mockImplementation(async (id, input) => {
+      personas = personas.map((p) => (p.id === id ? { ...p, nombre: input.nombre } : p));
+      return personas.find((p) => p.id === id)!;
+    });
+    render(<PersonasPanel />);
+    await user.type(screen.getByRole("searchbox", { name: "Buscar persona" }), "Filtro");
+    await screen.findByText("Página 1 de 2");
+    await user.click(screen.getByRole("button", { name: "Siguiente" }));
+    await user.click(await screen.findByRole("button", { name: "Editar Filtro 10" }));
+    await user.clear(screen.getByLabelText("Nombre"));
+    await user.type(screen.getByLabelText("Nombre"), "Otro nombre");
+    await guardar(user);
+    expect(await screen.findByText("Página 1 de 1")).toBeInTheDocument();
+    expect(screen.queryByText("Página 2 de 1")).not.toBeInTheDocument();
+    expect(screen.getByText("Filtro 0")).toBeInTheDocument();
   });
 
   it("valida el nombre y el perfil sin llamar a la API", async () => {
@@ -253,7 +367,7 @@ describe("PersonasPanel", () => {
       perfil: { tipo: "estudiante", edad: 20, grupo: "C311", coordinadorId: "c1" },
     });
     expect(screen.queryByLabelText("Nombre")).not.toBeInTheDocument();
-    await waitFor(() => expect(listar).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(listar).toHaveBeenCalledTimes(4));
   });
 
   it("crea un coordinador con su especialidad", async () => {

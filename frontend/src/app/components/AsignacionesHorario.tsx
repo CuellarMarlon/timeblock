@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type SyntheticEvent } from "react";
+import { X } from "lucide-react";
 import {
   asignarHorario,
   cerrarAsignacion,
@@ -238,11 +239,12 @@ export function AsignacionesHorario({ horario, sesion }: AsignacionesHorarioProp
                         ) : (
                           <button
                             type="button"
-                            className="btn"
+                            className="btn-icon table-action"
                             aria-label={`Cerrar la asignación de ${nombreDe(a.estudianteId)}`}
+                            title="Cerrar asignación"
                             onClick={() => setCerrando(a.estudianteId)}
                           >
-                            Cerrar
+                            <X aria-hidden="true" />
                           </button>
                         ))}
                     </td>

@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { ClipboardList, Eye, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   ESTADOS_SOLICITUD_CAMBIO,
@@ -15,6 +16,7 @@ import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { useSesionActual } from "../useSesionActual";
 import "./SolicitudesCambioPage.css";
+import "./EstudianteRedesign.css";
 
 const PAGE_SIZE = 10;
 
@@ -182,15 +184,21 @@ export function SolicitudesCambioPage() {
   }
 
   return (
-    <section className="module solicitudes-page" aria-labelledby="solicitudes-titulo">
+    <section
+      className="module solicitudes-page estudiante-redesign"
+      aria-labelledby="solicitudes-titulo"
+    >
       <header className="page-header">
+        <span className="estudiante-header-icon" aria-hidden="true">
+          <ClipboardList size={24} />
+        </span>
         <div>
           <p className="solicitudes-eyebrow">GESTIÓN ACADÉMICA</p>
           <h1 id="solicitudes-titulo">Mis solicitudes de cambio</h1>
           <p>Consulta el estado de tus solicitudes y revisa las respuestas de los coordinadores.</p>
         </div>
         <Link className="btn btn-primary" to="/solicitudes-cambio/nueva">
-          + Nueva solicitud
+          <Plus size={18} aria-hidden="true" /> Nueva solicitud
         </Link>
       </header>
 
@@ -262,7 +270,17 @@ export function SolicitudesCambioPage() {
                         <td>
                           <button
                             type="button"
-                            className="solicitudes-ver"
+                            className="btn-icon table-action"
+                            title={
+                              solicitudSeleccionada === solicitud.id
+                                ? "Cerrar detalle"
+                                : "Ver detalle →"
+                            }
+                            aria-label={
+                              solicitudSeleccionada === solicitud.id
+                                ? "Cerrar detalle"
+                                : "Ver detalle →"
+                            }
                             aria-expanded={solicitudSeleccionada === solicitud.id}
                             onClick={() =>
                               setSolicitudSeleccionada((actual) =>
@@ -270,9 +288,7 @@ export function SolicitudesCambioPage() {
                               )
                             }
                           >
-                            {solicitudSeleccionada === solicitud.id
-                              ? "Cerrar detalle"
-                              : "Ver detalle →"}
+                            <Eye aria-hidden="true" />
                           </button>
                         </td>
                       </tr>

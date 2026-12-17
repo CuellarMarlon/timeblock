@@ -1,4 +1,5 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
+import { Building2, ListFilter, Pencil, Plus, Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { listarAulas, type FiltrosAulas } from "../../api/aulas";
 import { ApiError } from "../../api/errors";
@@ -10,6 +11,7 @@ import { QueryContent } from "../components/QueryContent";
 import { SuccessMessage } from "../components/SuccessMessage";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./AdministracionRedesign.css";
 
 const PAGE_SIZE = 20;
 
@@ -58,32 +60,47 @@ export function AulasPage() {
   }
 
   return (
-    <section className="module" aria-labelledby={headingId}>
-      <header className="page-header">
-        <div>
-          <h1 id={headingId}>Aulas</h1>
-          <p>Registro y consulta de las aulas disponibles, con su edificio y capacidad.</p>
+    <section className="module admin-page" aria-labelledby={headingId}>
+      <header className="page-header admin-header">
+        <div className="admin-header-content">
+          <span className="admin-header-icon">
+            <Building2 aria-hidden="true" />
+          </span>
+          <div>
+            <span className="admin-eyebrow">Administración académica</span>
+            <h1 id={headingId}>Aulas</h1>
+            <p>Registro y consulta de las aulas disponibles, con su edificio y capacidad.</p>
+          </div>
         </div>
         {permisos.puedeGestionar && (
-          <Link className="btn btn-primary" to="/aulas/nueva">
-            + Nueva aula
+          <Link className="btn btn-primary" to="/aulas/nueva" aria-label="+ Nueva aula">
+            <Plus size={18} aria-hidden="true" /> Nueva aula
           </Link>
         )}
       </header>
 
       {aviso && <SuccessMessage message={aviso} />}
 
-      <form className="filters" aria-label="Filtros de aulas" onSubmit={filtrar}>
-        <input
-          type="text"
-          aria-label="Filtrar por edificio"
-          placeholder="Edificio"
-          value={edificio}
-          onChange={(event) => setEdificio(event.target.value)}
-        />
-        <button type="submit" className="btn">
-          Filtrar
-        </button>
+      <form className="admin-filter-panel" aria-label="Filtros de aulas" onSubmit={filtrar}>
+        <div className="admin-panel-heading">
+          <ListFilter aria-hidden="true" />
+          <div>
+            <h2>Filtros de búsqueda</h2>
+            <p>Encuentra aulas por edificio.</p>
+          </div>
+        </div>
+        <div className="filters">
+          <input
+            type="text"
+            aria-label="Filtrar por edificio"
+            placeholder="Edificio"
+            value={edificio}
+            onChange={(event) => setEdificio(event.target.value)}
+          />
+          <button type="submit" className="btn">
+            <Search size={17} aria-hidden="true" /> Filtrar
+          </button>
+        </div>
       </form>
 
       <QueryContent
@@ -97,39 +114,54 @@ export function AulasPage() {
         }
       >
         {(pagina) => (
-          <div className="card">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Edificio</th>
-                  <th scope="col">Capacidad</th>
-                  {permisos.puedeGestionar && (
-                    <th scope="col">
-                      <span className="visually-hidden">Acciones</span>
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {pagina.items.map((aula) => (
-                  <tr key={aula.id}>
-                    <td>{aula.edificio}</td>
-                    <td>{aula.capacidad}</td>
+          <div className="card admin-table-card">
+            <div className="admin-table-heading">
+              <div>
+                <h2>Listado de aulas</h2>
+                <p>Consulta los espacios registrados y su capacidad.</p>
+              </div>
+              <span>{pagina.totalItems} aulas</span>
+            </div>
+            <div
+              className="admin-table-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Listado de aulas"
+            >
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Edificio</th>
+                    <th scope="col">Capacidad</th>
                     {permisos.puedeGestionar && (
-                      <td className="cell-actions">
-                        <Link
-                          className="btn-icon"
-                          to={`/aulas/${aula.id}/editar`}
-                          aria-label={`Editar aula de ${aula.edificio} con capacidad ${aula.capacidad}`}
-                        >
-                          ✎
-                        </Link>
-                      </td>
+                      <th scope="col">
+                        <span className="visually-hidden">Acciones</span>
+                      </th>
                     )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {pagina.items.map((aula) => (
+                    <tr key={aula.id}>
+                      <td>{aula.edificio}</td>
+                      <td>{aula.capacidad}</td>
+                      {permisos.puedeGestionar && (
+                        <td className="cell-actions">
+                          <Link
+                            className="btn-icon table-action"
+                            to={`/aulas/${aula.id}/editar`}
+                            aria-label={`Editar aula de ${aula.edificio} con capacidad ${aula.capacidad}`}
+                            title={`Editar aula de ${aula.edificio} con capacidad ${aula.capacidad}`}
+                          >
+                            <Pencil aria-hidden="true" />
+                          </Link>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               label="Paginación de aulas"

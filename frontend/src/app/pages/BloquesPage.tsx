@@ -1,4 +1,5 @@
 import { useCallback, useId, useState } from "react";
+import { BookOpen, ListFilter, Pencil, Plus } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import {
   etiquetaNivelComplejidad,
@@ -18,6 +19,7 @@ import { SuccessMessage } from "../components/SuccessMessage";
 import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 const PAGE_SIZE = 20;
 
@@ -46,15 +48,21 @@ export function BloquesPage() {
   }
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module coord-page" aria-labelledby={headingId}>
       <header className="page-header">
-        <div>
-          <h1 id={headingId}>Bloques de contenido</h1>
-          <p>Gestión y clasificación de los bloques de contenido a impartir.</p>
+        <div className="coord-header-content">
+          <span className="coord-header-icon">
+            <BookOpen aria-hidden="true" />
+          </span>
+          <div>
+            <span className="coord-eyebrow">Planificación académica</span>
+            <h1 id={headingId}>Bloques de contenido</h1>
+            <p>Gestión y clasificación de los bloques de contenido a impartir.</p>
+          </div>
         </div>
         {sesion.status === "success" && sesion.data.rol === "coordinador" && (
           <Link className="btn btn-primary" to="/bloques/nuevo">
-            + Nuevo bloque
+            <Plus size={18} aria-hidden="true" /> Nuevo bloque
           </Link>
         )}
       </header>
@@ -65,47 +73,56 @@ export function BloquesPage() {
         <ErrorMessage error={catalogosQuery.error} onRetry={catalogosQuery.reload} />
       )}
 
-      <form
-        className="filters"
-        aria-label="Filtros de bloques"
-        onSubmit={(e) => e.preventDefault()}
-      >
-        <FilterSelect
-          label="Filtrar por programa"
-          placeholder="Todos los programas"
-          value={filtros.programaId ?? ""}
-          options={catalogos.programas.map((p) => ({ value: p.id, label: p.nombre }))}
-          onChange={(valor) => cambiarFiltro("programaId", valor)}
-        />
-        <FilterSelect
-          label="Filtrar por asignatura"
-          placeholder="Todas las asignaturas"
-          value={filtros.asignaturaId ?? ""}
-          options={catalogos.asignaturas.map((a) => ({ value: a.id, label: a.nombre }))}
-          onChange={(valor) => cambiarFiltro("asignaturaId", valor)}
-        />
-        <FilterSelect
-          label="Filtrar por coordinador"
-          placeholder="Todos los coordinadores"
-          value={filtros.coordinadorId ?? ""}
-          options={catalogos.coordinadores.map((c) => ({ value: c.id, label: c.nombre }))}
-          onChange={(valor) => cambiarFiltro("coordinadorId", valor)}
-        />
-        <FilterSelect
-          label="Filtrar por tipo de actividad"
-          placeholder="Todos los tipos de actividad"
-          value={filtros.tipoActividad ?? ""}
-          options={TIPOS_ACTIVIDAD}
-          onChange={(valor) => cambiarFiltro("tipoActividad", valor)}
-        />
-        <FilterSelect
-          label="Filtrar por complejidad"
-          placeholder="Todas las complejidades"
-          value={filtros.nivelComplejidad ?? ""}
-          options={NIVELES_COMPLEJIDAD}
-          onChange={(valor) => cambiarFiltro("nivelComplejidad", valor)}
-        />
-      </form>
+      <div className="coord-filter-panel">
+        <div className="coord-panel-heading">
+          <ListFilter size={20} aria-hidden="true" />
+          <div>
+            <h2>Filtros de búsqueda</h2>
+            <p>Encuentra bloques por programa, asignatura o clasificación.</p>
+          </div>
+        </div>
+        <form
+          className="filters"
+          aria-label="Filtros de bloques"
+          onSubmit={(e) => e.preventDefault()}
+        >
+          <FilterSelect
+            label="Filtrar por programa"
+            placeholder="Todos los programas"
+            value={filtros.programaId ?? ""}
+            options={catalogos.programas.map((p) => ({ value: p.id, label: p.nombre }))}
+            onChange={(valor) => cambiarFiltro("programaId", valor)}
+          />
+          <FilterSelect
+            label="Filtrar por asignatura"
+            placeholder="Todas las asignaturas"
+            value={filtros.asignaturaId ?? ""}
+            options={catalogos.asignaturas.map((a) => ({ value: a.id, label: a.nombre }))}
+            onChange={(valor) => cambiarFiltro("asignaturaId", valor)}
+          />
+          <FilterSelect
+            label="Filtrar por coordinador"
+            placeholder="Todos los coordinadores"
+            value={filtros.coordinadorId ?? ""}
+            options={catalogos.coordinadores.map((c) => ({ value: c.id, label: c.nombre }))}
+            onChange={(valor) => cambiarFiltro("coordinadorId", valor)}
+          />
+          <FilterSelect
+            label="Filtrar por tipo de actividad"
+            placeholder="Todos los tipos de actividad"
+            value={filtros.tipoActividad ?? ""}
+            options={TIPOS_ACTIVIDAD}
+            onChange={(valor) => cambiarFiltro("tipoActividad", valor)}
+          />
+          <FilterSelect
+            label="Filtrar por complejidad"
+            placeholder="Todas las complejidades"
+            value={filtros.nivelComplejidad ?? ""}
+            options={NIVELES_COMPLEJIDAD}
+            onChange={(valor) => cambiarFiltro("nivelComplejidad", valor)}
+          />
+        </form>
+      </div>
 
       <QueryContent
         query={bloques}
@@ -114,55 +131,67 @@ export function BloquesPage() {
         emptyMessage="No hay bloques que coincidan con los filtros."
       >
         {(pagina) => (
-          <div className="card">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Descripción</th>
-                  <th scope="col">Asignatura</th>
-                  <th scope="col">Actividad</th>
-                  <th scope="col">Complejidad</th>
-                  <th scope="col">Coordinador</th>
-                  <th scope="col">Programas</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Acciones</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagina.items.map((bloque) => (
-                  <tr key={bloque.id}>
-                    <td>
-                      <Link to={`/bloques/${bloque.id}`}>{bloque.descripcion}</Link>
-                      {bloque.activo === false && " (inactivo)"}
-                    </td>
-                    <td>{nombreDe(catalogos.asignaturas, bloque.asignaturaId)}</td>
-                    <td>{etiquetaTipoActividad(bloque.tipoActividad)}</td>
-                    <td>{etiquetaNivelComplejidad(bloque.nivelComplejidad)}</td>
-                    <td>{nombreDe(catalogos.coordinadores, bloque.coordinadorId)}</td>
-                    <td>
-                      {bloque.programasIds.length > 0
-                        ? bloque.programasIds
-                            .map((id) => nombreDe(catalogos.programas, id))
-                            .join(", ")
-                        : "Sin programas"}
-                    </td>
-                    <td className="cell-actions">
-                      {sesion.status === "success" &&
-                        sesion.data.personaId === bloque.coordinadorId && (
-                          <Link
-                            className="btn-icon"
-                            to={`/bloques/${bloque.id}/editar`}
-                            aria-label={`Editar ${bloque.descripcion}`}
-                          >
-                            ✎
-                          </Link>
-                        )}
-                    </td>
+          <div className="card coord-table-card">
+            <div className="coord-table-heading">
+              <h2>Banco de bloques</h2>
+              <p>Consulta los bloques y accede a su detalle.</p>
+            </div>
+            <div
+              className="coord-table-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Listado de bloques"
+            >
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Asignatura</th>
+                    <th scope="col">Actividad</th>
+                    <th scope="col">Complejidad</th>
+                    <th scope="col">Coordinador</th>
+                    <th scope="col">Programas</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Acciones</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {pagina.items.map((bloque) => (
+                    <tr key={bloque.id}>
+                      <td>
+                        <Link to={`/bloques/${bloque.id}`}>{bloque.descripcion}</Link>
+                        {bloque.activo === false && " (inactivo)"}
+                      </td>
+                      <td>{nombreDe(catalogos.asignaturas, bloque.asignaturaId)}</td>
+                      <td>{etiquetaTipoActividad(bloque.tipoActividad)}</td>
+                      <td>{etiquetaNivelComplejidad(bloque.nivelComplejidad)}</td>
+                      <td>{nombreDe(catalogos.coordinadores, bloque.coordinadorId)}</td>
+                      <td>
+                        {bloque.programasIds.length > 0
+                          ? bloque.programasIds
+                              .map((id) => nombreDe(catalogos.programas, id))
+                              .join(", ")
+                          : "Sin programas"}
+                      </td>
+                      <td className="cell-actions">
+                        {sesion.status === "success" &&
+                          sesion.data.personaId === bloque.coordinadorId && (
+                            <Link
+                              className="btn-icon table-action"
+                              to={`/bloques/${bloque.id}/editar`}
+                              aria-label={`Editar ${bloque.descripcion}`}
+                              title={`Editar ${bloque.descripcion}`}
+                            >
+                              <Pencil aria-hidden="true" />
+                            </Link>
+                          )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               label="Paginación de bloques"

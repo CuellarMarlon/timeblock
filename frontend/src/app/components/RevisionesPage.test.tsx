@@ -8,6 +8,7 @@ import { RevisionesPage } from "../pages/RevisionesPage";
 const mocks = vi.hoisted(() => ({
   cargarCatalogos: vi.fn(),
   listarRevisiones: vi.fn(),
+  listarHorarios: vi.fn(),
   sesion: vi.fn(),
 }));
 
@@ -19,6 +20,10 @@ vi.mock("../../api/catalogos", async (importOriginal) => ({
 vi.mock("../../api/revisiones", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/revisiones")>()),
   listarRevisiones: mocks.listarRevisiones,
+}));
+vi.mock("../../api/horarios", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/horarios")>()),
+  listarHorarios: mocks.listarHorarios,
 }));
 
 const catalogos = {
@@ -61,6 +66,7 @@ describe("RevisionesPage", () => {
     vi.resetAllMocks();
     mocks.cargarCatalogos.mockResolvedValue(catalogos);
     mocks.listarRevisiones.mockResolvedValue(pagina([pendiente]));
+    mocks.listarHorarios.mockResolvedValue(pagina([]));
     sesionDe("coordinador");
   });
 
@@ -132,6 +138,26 @@ describe("RevisionesPage", () => {
 
     await screen.findByRole("row", { name: /Ingeniería Informática/ });
     expect(screen.queryByRole("link", { name: "Generar sustituto" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Solo pendientes de regenerar")).not.toBeChecked();
+    expect(mocks.listarRevisiones.mock.lastCall?.[0]).toEqual({ pendienteRegeneracion: undefined });
+  });
+
+  it("ofrece a jefatura los horarios pendientes de revisión con enlace al detalle", async () => {
+    sesionDe("jefeDepartamento");
+    mocks.listarHorarios.mockResolvedValue(
+      pagina([{ id: "h2", programaId: "p1", coordinadorId: "c1", periodoAcademico: "2026-2027" }]),
+    );
+    renderPagina();
+
+    expect(await screen.findByRole("link", { name: /Revisar horario 2026-2027/ })).toHaveAttribute(
+      "href",
+      "/horarios/h2",
+    );
+    expect(mocks.listarHorarios).toHaveBeenCalledWith(
+      { estado: "enRevision" },
+      { page: 1, pageSize: 20 },
+      expect.any(AbortSignal),
+    );
   });
 
   it("enlaza al sustituto cuando ya existe y no ofrece generarlo otra vez", async () => {

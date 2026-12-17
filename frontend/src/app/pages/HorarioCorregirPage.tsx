@@ -12,6 +12,7 @@ import { QueryContent } from "../components/QueryContent";
 import { LoadingIndicator } from "../components/LoadingIndicator";
 import { useSesionActual } from "../useSesionActual";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 interface DatosCorreccion {
   horario: Horario;
@@ -44,7 +45,7 @@ export function HorarioCorregirPage() {
   const sesion = useSesionActual();
 
   return (
-    <section className="module">
+    <section className="module coord-page">
       <header className="page-header">
         <div>
           <h1>Corregir horario</h1>
@@ -114,66 +115,68 @@ function CorreccionForm({ horario, candidatos, catalogos }: DatosCorreccion) {
         Solo puedes sustituir un bloque por otro de la misma asignatura. El servidor valida el
         resultado completo.
       </p>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Fecha</th>
-            <th>Hora</th>
-            <th>Asignatura</th>
-            <th>Bloque</th>
-          </tr>
-        </thead>
-        <tbody>
-          {clases.map((clase, indice) => {
-            const original = horario.bloques[indice];
-            const opciones = candidatos.filter((b) => b.asignaturaId === original.asignaturaId);
-            return (
-              <tr key={`${original.bloqueId}-${original.fecha}`}>
-                <td>
-                  <input
-                    type="date"
-                    aria-label={`Fecha de la clase ${indice + 1}`}
-                    value={clase.fecha}
-                    onChange={(e) =>
-                      setClases((actuales) =>
-                        actuales.map((c, i) =>
-                          i === indice ? { ...c, fecha: e.target.value } : c,
-                        ),
-                      )
-                    }
-                  />
-                </td>
-                <td>
-                  {clase.horaInicio?.slice(0, 5)}–{clase.horaFin?.slice(0, 5)}
-                </td>
-                <td>{nombreDe(catalogos.asignaturas, original.asignaturaId)}</td>
-                <td>
-                  <select
-                    aria-label={`Bloque de la clase ${indice + 1}`}
-                    value={clase.bloqueId}
-                    onChange={(e) =>
-                      setClases((actuales) =>
-                        actuales.map((c, i) =>
-                          i === indice ? { ...c, bloqueId: e.target.value } : c,
-                        ),
-                      )
-                    }
-                  >
-                    {!opciones.some((b) => b.id === original.bloqueId) && (
-                      <option value={original.bloqueId}>{original.descripcion}</option>
-                    )}
-                    {opciones.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.descripcion}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="coord-table-scroll" tabIndex={0} role="region" aria-label="Clases a corregir">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Hora</th>
+              <th>Asignatura</th>
+              <th>Bloque</th>
+            </tr>
+          </thead>
+          <tbody>
+            {clases.map((clase, indice) => {
+              const original = horario.bloques[indice];
+              const opciones = candidatos.filter((b) => b.asignaturaId === original.asignaturaId);
+              return (
+                <tr key={`${original.bloqueId}-${original.fecha}`}>
+                  <td>
+                    <input
+                      type="date"
+                      aria-label={`Fecha de la clase ${indice + 1}`}
+                      value={clase.fecha}
+                      onChange={(e) =>
+                        setClases((actuales) =>
+                          actuales.map((c, i) =>
+                            i === indice ? { ...c, fecha: e.target.value } : c,
+                          ),
+                        )
+                      }
+                    />
+                  </td>
+                  <td>
+                    {clase.horaInicio?.slice(0, 5)}–{clase.horaFin?.slice(0, 5)}
+                  </td>
+                  <td>{nombreDe(catalogos.asignaturas, original.asignaturaId)}</td>
+                  <td>
+                    <select
+                      aria-label={`Bloque de la clase ${indice + 1}`}
+                      value={clase.bloqueId}
+                      onChange={(e) =>
+                        setClases((actuales) =>
+                          actuales.map((c, i) =>
+                            i === indice ? { ...c, bloqueId: e.target.value } : c,
+                          ),
+                        )
+                      }
+                    >
+                      {!opciones.some((b) => b.id === original.bloqueId) && (
+                        <option value={original.bloqueId}>{original.descripcion}</option>
+                      )}
+                      {opciones.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.descripcion}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {error && (
         <p className="field-error" role="alert">
           {error}

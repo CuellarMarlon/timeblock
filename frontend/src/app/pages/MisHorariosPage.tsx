@@ -1,4 +1,5 @@
 import { useCallback, useId, useState } from "react";
+import { CalendarDays, Eye } from "lucide-react";
 import { ApiError } from "../../api/errors";
 import { listarAsignacionesDeEstudiante, obtenerMiHorario } from "../../api/asignaciones";
 import { useApiQuery } from "../../api/useApiQuery";
@@ -10,6 +11,7 @@ import { formatearFechaHora } from "../format";
 import { useSesionActual } from "../useSesionActual";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./EstudianteRedesign.css";
 
 const PAGE_SIZE = 20;
 
@@ -32,7 +34,12 @@ function Asignaciones({ estudianteId }: { estudianteId: string }) {
     >
       {(pagina) => (
         <div className="module-panel">
+          <p className="table-scroll-hint">Desliza la tabla para ver todas las columnas.</p>
           <div className="card">
+            <div className="estudiante-panel-heading">
+              <h2>Horarios asignados</h2>
+              <p>Consulta tus asignaciones vigentes y anteriores.</p>
+            </div>
             <table className="table">
               <thead>
                 <tr>
@@ -55,11 +62,13 @@ function Asignaciones({ estudianteId }: { estudianteId: string }) {
                     <td>
                       <button
                         type="button"
-                        className="btn"
+                        className="btn-icon table-action"
+                        title="Ver horario"
+                        aria-label="Ver horario"
                         aria-pressed={horarioId === a.horarioId}
                         onClick={() => setHorarioId(a.horarioId)}
                       >
-                        Ver horario
+                        <Eye aria-hidden="true" />
                       </button>
                     </td>
                   </tr>
@@ -143,8 +152,11 @@ export function MisHorariosPage() {
   const sesion = useSesionActual();
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module estudiante-redesign" aria-labelledby={headingId}>
       <header className="page-header">
+        <span className="estudiante-header-icon" aria-hidden="true">
+          <CalendarDays size={24} />
+        </span>
         <div>
           <h1 id={headingId}>Mis horarios</h1>
           <p>Horarios que tus coordinadores te han asignado.</p>

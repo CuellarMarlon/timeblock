@@ -1,0 +1,174 @@
+.coord-page {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.coord-header-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.coord-header-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 3rem;
+  height: 3rem;
+  color: #28745c;
+  background: #e5f1eb;
+  border-radius: 0.75rem;
+}
+
+.coord-eyebrow {
+  color: #28745c;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.coord-page .page-header h1 {
+  color: #17312a;
+}
+.coord-page .page-header p {
+  color: #5d6f68;
+}
+.coord-page .page-header .btn,
+.coord-generacion .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.coord-filter-panel,
+.coord-page .module-panel,
+.coord-generacion .coord-form-section {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid #dde5df;
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.coord-filter-panel {
+  display: grid;
+  gap: 1rem;
+}
+.coord-panel-heading {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  color: #28745c;
+}
+.coord-panel-heading h2,
+.coord-table-heading h2 {
+  margin: 0;
+  color: #17312a;
+  font-size: 1.1rem;
+}
+.coord-panel-heading p,
+.coord-table-heading p {
+  margin: 0.25rem 0 0;
+  color: #5d6f68;
+}
+.coord-page .filters {
+  margin: 0;
+}
+.coord-table-card {
+  min-width: 0;
+  overflow: hidden;
+}
+.coord-table-heading {
+  padding: 1.25rem;
+  border-bottom: 1px solid #dde5df;
+}
+.coord-table-scroll,
+.coord-page .card:has(> table),
+.coord-generacion .card:has(> table) {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.coord-page table,
+.coord-generacion table {
+  min-width: 38rem;
+}
+.coord-page .detail-list {
+  overflow-wrap: anywhere;
+}
+.coord-page .module-panel > h2 {
+  margin-top: 0;
+  color: #17312a;
+}
+.coord-page .module-panel > .card + .card {
+  margin-top: 1rem;
+}
+
+.coord-generacion {
+  display: grid;
+  gap: 1.25rem;
+  max-width: none;
+}
+.coord-generacion fieldset.fieldset--plano.coord-form-section {
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px solid #dde5df;
+}
+.coord-generacion .coord-form-section legend {
+  padding: 0 0.4rem;
+  color: #17312a;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.coord-generacion .coord-form-section > p {
+  color: #5d6f68;
+}
+.coord-generacion .franja-fila {
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: #f5f7f5;
+}
+.coord-generacion .candidatos-grupo {
+  padding: 1rem;
+  border: 1px solid #dde5df;
+  border-radius: 0.5rem;
+  background: #f9fbf9;
+}
+.coord-generacion .candidatos-lista li {
+  padding: 0.35rem 0;
+  overflow-wrap: anywhere;
+}
+.coord-page :focus-visible,
+.coord-generacion :focus-visible {
+  outline: 3px solid #28745c;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .coord-header-content {
+    gap: 0.75rem;
+  }
+  .coord-header-icon {
+    flex-basis: 2.5rem;
+    height: 2.5rem;
+  }
+  .coord-filter-panel,
+  .coord-page .module-panel,
+  .coord-generacion .coord-form-section {
+    padding: 1rem;
+  }
+  .coord-page .semana-nav select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .coord-generacion .franja-fila > select,
+  .coord-generacion .franja-fila > input {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .coord-generacion fieldset.fieldset--plano.coord-form-section {
+    padding: 1rem;
+  }
+}

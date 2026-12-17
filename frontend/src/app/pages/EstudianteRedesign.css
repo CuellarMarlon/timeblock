@@ -1,0 +1,97 @@
+.estudiante-redesign {
+  color: #17312a;
+  min-width: 0;
+}
+
+.estudiante-redesign > .page-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.estudiante-redesign > .page-header > div {
+  min-width: 0;
+  flex: 1;
+}
+.estudiante-redesign > .page-header h1 {
+  color: #17312a;
+  margin-bottom: 6px;
+}
+.estudiante-redesign > .page-header p {
+  color: #5d6f68;
+}
+.estudiante-header-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 12px;
+  border-radius: 12px;
+  color: #28745c;
+  background: #e7f1eb;
+}
+.estudiante-redesign .card,
+.estudiante-redesign .solicitudes-listado,
+.estudiante-redesign .bandeja-listado,
+.estudiante-redesign .solicitud-form-card {
+  border: 1px solid #dde5df;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(23 49 42 / 4%);
+  min-width: 0;
+}
+.estudiante-redesign .card {
+  overflow-x: auto;
+}
+.estudiante-redesign .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.estudiante-redesign .table {
+  min-width: 580px;
+}
+.estudiante-redesign .table th {
+  color: #5d6f68;
+}
+.estudiante-panel-heading {
+  padding: 20px 20px 4px;
+}
+.estudiante-panel-heading h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+.estudiante-panel-heading p,
+.estudiante-applied {
+  color: #52665d;
+}
+.estudiante-applied {
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.estudiante-redesign :is(input, select, textarea) {
+  max-width: 100%;
+}
+.estudiante-redesign details summary {
+  color: var(--accent);
+  font-weight: 500;
+  cursor: pointer;
+}
+.estudiante-redesign details[open] label {
+  margin-top: 0.5rem;
+}
+.estudiante-redesign :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid #28745c;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .estudiante-redesign > .page-header {
+    flex-wrap: wrap;
+  }
+  .estudiante-redesign > .page-header > .btn {
+    width: 100%;
+  }
+  .estudiante-header-icon {
+    padding: 9px;
+  }
+}

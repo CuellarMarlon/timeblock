@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   listarAsistencias: vi.fn(),
   listarAsistenciaImparticion: vi.fn(),
   obtenerAsistenciaImparticion: vi.fn(),
+  listarAsignaciones: vi.fn(),
 }));
 
 vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
@@ -16,6 +17,9 @@ vi.mock("../../api/asistencias", () => ({
   listarAsistencias: mocks.listarAsistencias,
   listarAsistenciaImparticion: mocks.listarAsistenciaImparticion,
   obtenerAsistenciaImparticion: mocks.obtenerAsistenciaImparticion,
+}));
+vi.mock("../../api/asignaciones", () => ({
+  listarAsignacionesDeEstudiante: mocks.listarAsignaciones,
 }));
 
 afterEach(() => vi.clearAllMocks());
@@ -42,6 +46,14 @@ function preparar(rol: "estudiante" | "jefeDepartamento") {
     totalItems: 1,
   });
   mocks.listarAsistenciaImparticion.mockResolvedValue(paginaVacia);
+  mocks.listarAsignaciones.mockResolvedValue({
+    items: [
+      { horarioId: "h1", programaNombre: "Medicina", periodoAcademico: "2026-2027", vigente: true },
+    ],
+    page: 1,
+    pageSize: 20,
+    totalItems: 1,
+  });
   mocks.obtenerAsistenciaImparticion.mockResolvedValue({
     horarioId: "h1",
     bloqueId: "b1",
@@ -65,6 +77,62 @@ describe("pantallas de consulta de asistencia", () => {
       expect.any(AbortSignal),
     );
   });
+
+  it("conserva el control de paginación al cambiar de página de horarios", async () => {
+    const user = userEvent.setup();
+    preparar("estudiante");
+    mocks.listarAsignaciones.mockImplementation(async (_id, _filtros, { page }) => ({
+      items: [
+        {
+          horarioId: `h${page}`,
+          programaNombre: "Medicina",
+          periodoAcademico: "2026-2027",
+          vigente: true,
+        },
+      ],
+      page,
+      pageSize: 20,
+      totalItems: 41,
+    }));
+    render(<MiAsistenciaPage />);
+    const paginacion = await screen.findByRole("navigation", {
+      name: "Paginación de horarios para asistencia",
+    });
+    const siguiente = within(paginacion).getByRole("button", { name: "Siguiente" });
+    await user.click(siguiente);
+    expect(siguiente).toHaveFocus();
+    expect(await screen.findByText("Página 2 de 3")).toBeInTheDocument();
+    expect(siguiente).toHaveFocus();
+  });
+
+  it.each(["", "presente"])(
+    "mantiene la consulta personal con horario, bloque, fecha y estado %s",
+    async (estado) => {
+      const user = userEvent.setup();
+      preparar("estudiante");
+      render(<MiAsistenciaPage />);
+      await screen.findByText("2026-12-15");
+      await screen.findByRole("option", { name: "Medicina · 2026-2027 · Vigente" });
+      await user.selectOptions(screen.getByLabelText("Horario"), "h1");
+      await user.click(screen.getByText("Filtro avanzado por bloque"));
+      await user.type(screen.getByLabelText("Identificador del bloque"), "b1");
+      fireEvent.change(screen.getByLabelText("Fecha exacta"), { target: { value: "2026-12-15" } });
+      if (estado) await user.selectOptions(screen.getByLabelText("Estado de asistencia"), estado);
+      await user.click(screen.getByRole("button", { name: "Consultar" }));
+      expect(mocks.listarAsistencias).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          horarioId: "h1",
+          bloqueId: "b1",
+          fecha: "2026-12-15",
+          estado: estado || undefined,
+        }),
+        { page: 1, pageSize: 100 },
+        expect.any(AbortSignal),
+      );
+      expect(mocks.listarAsistenciaImparticion).not.toHaveBeenCalled();
+      expect(mocks.obtenerAsistenciaImparticion).not.toHaveBeenCalled();
+    },
+  );
 
   it("permite al jefe consultar una impartición y distingue los registros faltantes", async () => {
     const user = userEvent.setup();

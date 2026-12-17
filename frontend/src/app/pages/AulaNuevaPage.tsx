@@ -3,12 +3,13 @@ import { RequierePermisoAulas } from "../components/RequierePermisoAulas";
 import { AulaForm } from "./AulaForm";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./AdministracionRedesign.css";
 
 export function AulaNuevaPage() {
   const headingId = useId();
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module admin-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>Nueva aula</h1>

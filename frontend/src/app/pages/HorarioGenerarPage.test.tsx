@@ -201,7 +201,7 @@ describe("HorarioGenerarPage", () => {
     renderPagina();
     await screen.findByLabelText("Programa");
 
-    await user.click(screen.getByRole("button", { name: "+ Agregar franja" }));
+    await user.click(screen.getByRole("button", { name: "Agregar franja" }));
     expect(screen.getByLabelText("Día de la franja 2")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Quitar la franja 1" }));

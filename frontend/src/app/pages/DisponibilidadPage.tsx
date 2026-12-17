@@ -1,4 +1,5 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
+import { CalendarSearch, Search } from "lucide-react";
 import {
   consultarDisponibilidadAulas,
   consultarDisponibilidadHorarios,
@@ -15,6 +16,7 @@ import { Tabs } from "../components/Tabs";
 import { usePermisosAulas } from "../permisosAulas";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./EstudianteRedesign.css";
 
 const PAGE_SIZE = 20;
 
@@ -206,8 +208,11 @@ export function DisponibilidadPage() {
   }
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module estudiante-redesign" aria-labelledby={headingId}>
       <header className="page-header">
+        <span className="estudiante-header-icon" aria-hidden="true">
+          <CalendarSearch size={24} />
+        </span>
         <div>
           <h1 id={headingId}>Disponibilidad</h1>
           <p>Consulta la ocupación de aulas y horarios en una fecha y franja horaria.</p>
@@ -317,12 +322,25 @@ export function DisponibilidadPage() {
 
             <div className="form-actions">
               <button type="submit" className="btn btn-primary">
+                <Search size={17} aria-hidden="true" />
                 Consultar
               </button>
             </div>
           </form>
 
           <div role="tabpanel" id={`panel-${vista}`} aria-labelledby={`tab-${vista}`}>
+            {consulta && (
+              <p className="estudiante-applied">
+                Franja consultada: {consulta.filtros.fecha} · {consulta.filtros.horaInicio}–
+                {consulta.filtros.horaFin}
+                {vista === "aulas" && consulta.filtros.edificio
+                  ? ` · Edificio: ${consulta.filtros.edificio}`
+                  : ""}
+                {vista === "aulas" && consulta.filtros.estado
+                  ? ` · Estado: ${consulta.filtros.estado}`
+                  : ""}
+              </p>
+            )}
             {consulta ? (
               vista === "aulas" ? (
                 <ResultadosAulas key={consulta.id} filtros={consulta.filtros} />

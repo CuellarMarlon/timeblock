@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { ClipboardList, Clock3, Eye, Search } from "lucide-react";
 import {
   ESTADOS_SOLICITUD_CAMBIO,
   listarBandejaSolicitudes,
@@ -14,6 +15,7 @@ import { Pagination } from "../components/Pagination";
 import { QueryContent } from "../components/QueryContent";
 import { useSesionActual } from "../useSesionActual";
 import "./BandejaSolicitudesCambioPage.css";
+import "./EstudianteRedesign.css";
 
 const PAGE_SIZE = 10;
 
@@ -171,8 +173,11 @@ export function BandejaSolicitudesCambioPage() {
   }
 
   return (
-    <section className="module bandeja-page" aria-labelledby="bandeja-titulo">
+    <section className="module bandeja-page estudiante-redesign" aria-labelledby="bandeja-titulo">
       <header className="page-header">
+        <span className="estudiante-header-icon" aria-hidden="true">
+          <ClipboardList size={24} />
+        </span>
         <div>
           <p className="bandeja-eyebrow">GESTIÓN ACADÉMICA · COORDINACIÓN</p>
           <h1 id="bandeja-titulo">Bandeja de solicitudes</h1>
@@ -185,7 +190,9 @@ export function BandejaSolicitudesCambioPage() {
 
       <section className="bandeja-resumen" aria-label="Alcance de la bandeja">
         <div>
-          <span className="bandeja-resumen__icon">⌕</span>
+          <span className="bandeja-resumen__icon" aria-hidden="true">
+            <Search size={20} />
+          </span>
           <div>
             <strong>Casos bajo tu responsabilidad</strong>
             <p>
@@ -195,7 +202,9 @@ export function BandejaSolicitudesCambioPage() {
           </div>
         </div>
         <div>
-          <span className="bandeja-resumen__icon">◷</span>
+          <span className="bandeja-resumen__icon" aria-hidden="true">
+            <Clock3 size={20} />
+          </span>
           <div>
             <strong>Información actualizada</strong>
             <p>La API limita los resultados a los programas que atiendes actualmente.</p>
@@ -272,7 +281,9 @@ export function BandejaSolicitudesCambioPage() {
                         <td>
                           <button
                             type="button"
-                            className="bandeja-ver"
+                            className="btn-icon table-action"
+                            title={seleccionada === solicitud.id ? "Cerrar" : "Revisar →"}
+                            aria-label={seleccionada === solicitud.id ? "Cerrar" : "Revisar →"}
                             aria-expanded={seleccionada === solicitud.id}
                             onClick={() =>
                               setSeleccionada((actual) =>
@@ -280,7 +291,7 @@ export function BandejaSolicitudesCambioPage() {
                               )
                             }
                           >
-                            {seleccionada === solicitud.id ? "Cerrar" : "Revisar →"}
+                            <Eye aria-hidden="true" />
                           </button>
                         </td>
                       </tr>

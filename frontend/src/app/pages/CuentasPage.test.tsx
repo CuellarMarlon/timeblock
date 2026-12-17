@@ -67,6 +67,10 @@ async function abrirGestion(user: Usuario) {
   await screen.findByRole("heading", { name: "Gestionar cuenta" });
 }
 
+async function abrirCreacion(user: Usuario) {
+  await user.click(await screen.findByRole("button", { name: "+ Nueva cuenta" }));
+}
+
 describe("CuentasPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -77,6 +81,27 @@ describe("CuentasPage", () => {
   });
 
   describe("listado", () => {
+    it("muestra primero el listado y la gestión, con la creación oculta hasta solicitarla", async () => {
+      const user = userEvent.setup();
+      await abrirGestion(user);
+
+      const listado = screen.getByRole("heading", { name: "Cuentas registradas" });
+      const gestion = screen.getByRole("heading", { name: "Gestionar cuenta" });
+      expect(
+        listado.compareDocumentPosition(gestion) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Contraseña inicial")).not.toBeInTheDocument();
+      expect(mocks.listarPersonas).not.toHaveBeenCalled();
+
+      await abrirCreacion(user);
+      expect(screen.getByRole("dialog", { name: "Nueva cuenta" })).toBeInTheDocument();
+      expect(await screen.findByLabelText("Contraseña inicial")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Cerrar" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Gestionar cuenta" })).toBeInTheDocument();
+    });
+
     it("muestra las cuentas con su tipo y estado", async () => {
       render(<CuentasPage />);
 
@@ -114,6 +139,7 @@ describe("CuentasPage", () => {
 
   describe("vincular una cuenta a una persona existente", () => {
     async function llenarYCrear(user: Usuario) {
+      await abrirCreacion(user);
       await screen.findByRole("option", { name: "Luis" });
       await user.selectOptions(screen.getByLabelText("Persona"), "p1");
       await user.type(screen.getByLabelText("Usuario"), "luis");
@@ -125,6 +151,7 @@ describe("CuentasPage", () => {
       const user = userEvent.setup();
       render(<CuentasPage />);
 
+      await abrirCreacion(user);
       expect(await screen.findByLabelText("Contraseña inicial")).toHaveAttribute(
         "type",
         "password",
@@ -156,6 +183,8 @@ describe("CuentasPage", () => {
       });
       expect(await screen.findByText(/Cuenta «luis» creada correctamente/)).toBeInTheDocument();
       await waitFor(() => expect(mocks.listarCuentas).toHaveBeenCalledTimes(2));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Gestionar cuenta" })).toBeInTheDocument();
     });
 
     it("vacía la contraseña tras enviar aunque la API responda con error", async () => {
@@ -176,6 +205,7 @@ describe("CuentasPage", () => {
       const user = userEvent.setup();
       render(<CuentasPage />);
 
+      await abrirCreacion(user);
       await user.type(await screen.findByLabelText("Buscar persona"), "Mar{Enter}");
 
       await waitFor(() =>
@@ -192,6 +222,7 @@ describe("CuentasPage", () => {
   describe("crear persona y cuenta a la vez", () => {
     async function abrirPestana(user: Usuario) {
       render(<CuentasPage />);
+      await abrirCreacion(user);
       await user.click(await screen.findByRole("tab", { name: "Persona nueva" }));
     }
 
@@ -256,6 +287,8 @@ describe("CuentasPage", () => {
         contrasena: "Clave-12345",
       });
       expect(await screen.findByText(/Cuenta «marta» creada correctamente/)).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await waitFor(() => expect(mocks.listarCuentas).toHaveBeenCalledTimes(2));
       expect(await screen.findByRole("heading", { name: "Gestionar cuenta" })).toBeInTheDocument();
       expect(mocks.obtenerCuenta.mock.calls[0][0]).toBe("c2");
     });

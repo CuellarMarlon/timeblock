@@ -8,10 +8,12 @@ import { useApiQuery } from "../../api/useApiQuery";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { LoadingIndicator } from "../components/LoadingIndicator";
 import { QueryContent } from "../components/QueryContent";
+import { ResumenHorario } from "../components/ResumenHorario";
 import { useSesionActual } from "../useSesionActual";
 import { GeneracionForm } from "./GeneracionForm";
 import "./BloquesHorarios.css";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 interface ContenidoProps {
   revision: Revision;
@@ -51,12 +53,27 @@ function Contenido({ revision, catalogos, personaId }: ContenidoProps) {
         isEmpty={() => false}
       >
         {(horario) => (
-          <GeneracionForm
-            catalogos={catalogos}
-            revision={revision}
-            base={horario}
-            coordinadorId={personaId ?? undefined}
-          />
+          <>
+            <p>
+              <Link to={`/horarios/${horario.id}`}>Consultar horario original</Link>
+            </p>
+            {horario.resumen && (
+              <details className="coord-filter-panel">
+                <summary>Consultar resumen del horario original</summary>
+                <ResumenHorario
+                  resumen={horario.resumen}
+                  parametros={horario.parametros}
+                  catalogos={catalogos}
+                />
+              </details>
+            )}
+            <GeneracionForm
+              catalogos={catalogos}
+              revision={revision}
+              base={horario}
+              coordinadorId={personaId ?? undefined}
+            />
+          </>
         )}
       </QueryContent>
     </>
@@ -77,7 +94,7 @@ export function RegenerarSustitutoPage() {
   const catalogos = useApiQuery(cargarCatalogos);
 
   return (
-    <section className="module" aria-labelledby={headingId}>
+    <section className="module coord-page" aria-labelledby={headingId}>
       <header className="page-header">
         <div>
           <h1 id={headingId}>Generar horario sustituto</h1>

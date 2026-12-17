@@ -1,5 +1,6 @@
 import { useCallback, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { Plus, Trash2 } from "lucide-react";
 import { NIVELES_COMPLEJIDAD } from "../../api/bloques";
 import type { Catalogos } from "../../api/catalogos";
 import { describeError } from "../../api/errors";
@@ -31,6 +32,7 @@ import { regenerarDesdeRevision, type Revision } from "../../api/revisiones";
 import "./BloquesHorarios.css";
 import "./Generacion.css";
 import "./ProgramasPage.css";
+import "./CoordinacionRedesign.css";
 
 interface GeneracionFormProps {
   catalogos: Catalogos;
@@ -228,34 +230,40 @@ export function GeneracionForm({
 
   return (
     <form
-      className="module-form card form-card"
+      className="module-form card form-card coord-generacion"
       onSubmit={enviar}
       noValidate
       aria-label={regenerando ? "Regenerar horario" : "Generar horario"}
     >
-      <SelectField
-        label="Programa"
-        placeholder="Selecciona un programa"
-        value={valores.programaId}
-        options={programas.map((programa) => ({ value: programa.id, label: programa.nombre }))}
-        error={errores.programaId}
-        disabled={regenerando}
-        onChange={(programaId) => cambiar({ programaId, bloqueIds: [] })}
-      />
+      <fieldset className="fieldset--plano coord-form-section">
+        <legend>Programa y coordinación</legend>
+        <p>Selecciona el contexto académico del horario.</p>
+        <div className="campos-en-fila">
+          <SelectField
+            label="Programa"
+            placeholder="Selecciona un programa"
+            value={valores.programaId}
+            options={programas.map((programa) => ({ value: programa.id, label: programa.nombre }))}
+            error={errores.programaId}
+            disabled={regenerando}
+            onChange={(programaId) => cambiar({ programaId, bloqueIds: [] })}
+          />
 
-      <SelectField
-        label="Coordinador"
-        placeholder="Selecciona un coordinador"
-        value={valores.coordinadorId}
-        options={coordinadores.map((coordinador) => ({
-          value: coordinador.id,
-          label: coordinador.nombre,
-        }))}
-        error={errores.coordinadorId}
-        onChange={(coordinadorId) => cambiar({ coordinadorId })}
-      />
+          <SelectField
+            label="Coordinador"
+            placeholder="Selecciona un coordinador"
+            value={valores.coordinadorId}
+            options={coordinadores.map((coordinador) => ({
+              value: coordinador.id,
+              label: coordinador.nombre,
+            }))}
+            error={errores.coordinadorId}
+            onChange={(coordinadorId) => cambiar({ coordinadorId })}
+          />
+        </div>
+      </fieldset>
 
-      <fieldset className="fieldset--plano">
+      <fieldset className="fieldset--plano coord-form-section">
         <legend>Fechas del semestre</legend>
         <div className="campos-en-fila">
           <CampoEntrada
@@ -275,8 +283,9 @@ export function GeneracionForm({
         </div>
       </fieldset>
 
-      <fieldset className="fieldset--plano">
+      <fieldset className="fieldset--plano coord-form-section">
         <legend>Franjas semanales disponibles</legend>
+        <p>Indica los días y horas disponibles para la programación.</p>
         {valores.franjas.map((franja, posicion) => {
           const numero = posicion + 1;
           const errorInicio = errores[`franjas[${posicion}].horaInicio`];
@@ -318,7 +327,7 @@ export function GeneracionForm({
                 aria-label={`Quitar la franja ${numero}`}
                 onClick={() => quitarFranja(franja.clave)}
               >
-                Quitar
+                <Trash2 size={16} aria-hidden="true" /> Quitar
               </button>
               {errorInicio && <p className="field-error">{errorInicio}</p>}
               {errorFin && <p className="field-error">{errorFin}</p>}
@@ -327,12 +336,13 @@ export function GeneracionForm({
         })}
         {errores.franjas && <p className="field-error">{errores.franjas}</p>}
         <button type="button" className="btn" onClick={agregarFranja}>
-          + Agregar franja
+          <Plus size={16} aria-hidden="true" /> Agregar franja
         </button>
       </fieldset>
 
-      <fieldset className="fieldset--plano">
+      <fieldset className="fieldset--plano coord-form-section">
         <legend>Bloques candidatos y su orden</legend>
+        <p>Selecciona los bloques disponibles y establece su prioridad por asignatura.</p>
         {valores.programaId ? (
           <SelectorCandidatos
             key={valores.programaId}
@@ -347,7 +357,7 @@ export function GeneracionForm({
         )}
       </fieldset>
 
-      <fieldset className="fieldset--plano">
+      <fieldset className="fieldset--plano coord-form-section">
         <legend>Criterios</legend>
         <div className="campos-en-fila">
           <CampoEntrada

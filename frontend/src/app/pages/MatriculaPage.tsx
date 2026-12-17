@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { ClipboardList, ListFilter, Plus, Trash2 } from "lucide-react";
 import { desmatricular, listarMatriculas, type Matricula } from "../../api/enrollments";
 import { ApiError } from "../../api/errors";
 import { obtenerPersona } from "../../api/persons";
@@ -13,6 +14,7 @@ import { QueryContent } from "../components/QueryContent";
 import { MatriculaForm } from "./MatriculaForm";
 import { buscarEstudiantes, buscarProgramas } from "./matriculaBusquedas";
 import "./ProgramasPage.css";
+import "./AdministracionRedesign.css";
 
 /** Filas por página en la tabla. */
 const PAGE_SIZE = 10;
@@ -136,49 +138,65 @@ export function MatriculaPage() {
   }
 
   return (
-    <section className="module" aria-labelledby="matricula-titulo">
-      <header className="page-header">
-        <div>
-          <h1 id="matricula-titulo">Matrícula</h1>
-          <p>Relaciona estudiantes con los programas académicos en los que están matriculados.</p>
+    <section className="module admin-page" aria-labelledby="matricula-titulo">
+      <header className="page-header admin-header">
+        <div className="admin-header-content">
+          <span className="admin-header-icon">
+            <ClipboardList aria-hidden="true" />
+          </span>
+          <div>
+            <span className="admin-eyebrow">Administración académica</span>
+            <h1 id="matricula-titulo">Matrícula</h1>
+            <p>Relaciona estudiantes con los programas académicos en los que están matriculados.</p>
+          </div>
         </div>
         <button
           type="button"
           className="btn btn-primary"
+          aria-label="+ Nueva matrícula"
           onClick={() => {
             setNotice(null);
             setCreating(true);
           }}
         >
-          + Nueva matrícula
+          <Plus size={18} aria-hidden="true" /> Nueva matrícula
         </button>
       </header>
 
-      <div className="filters">
-        <BuscadorSelect
-          variant="filter"
-          label="Filtrar por estudiante"
-          searchLabel="Buscar estudiante"
-          placeholder="Todos los estudiantes"
-          value={estudianteId}
-          buscar={buscarEstudiantes}
-          onChange={(id) => {
-            setEstudianteId(id);
-            setPage(1);
-          }}
-        />
-        <BuscadorSelect
-          variant="filter"
-          label="Filtrar por programa"
-          searchLabel="Buscar programa"
-          placeholder="Todos los programas"
-          value={programaId}
-          buscar={buscarProgramas}
-          onChange={(id) => {
-            setProgramaId(id);
-            setPage(1);
-          }}
-        />
+      <div className="admin-filter-panel">
+        <div className="admin-panel-heading">
+          <ListFilter aria-hidden="true" />
+          <div>
+            <h2>Filtros de búsqueda</h2>
+            <p>Encuentra matrículas por estudiante o programa.</p>
+          </div>
+        </div>
+        <div className="filters">
+          <BuscadorSelect
+            variant="filter"
+            label="Filtrar por estudiante"
+            searchLabel="Buscar estudiante"
+            placeholder="Todos los estudiantes"
+            value={estudianteId}
+            buscar={buscarEstudiantes}
+            onChange={(id) => {
+              setEstudianteId(id);
+              setPage(1);
+            }}
+          />
+          <BuscadorSelect
+            variant="filter"
+            label="Filtrar por programa"
+            searchLabel="Buscar programa"
+            placeholder="Todos los programas"
+            value={programaId}
+            buscar={buscarProgramas}
+            onChange={(id) => {
+              setProgramaId(id);
+              setPage(1);
+            }}
+          />
+        </div>
       </div>
 
       {notice && (
@@ -196,34 +214,49 @@ export function MatriculaPage() {
         {(data) => {
           const totalPages = Math.max(1, Math.ceil(data.totalItems / data.pageSize));
           return (
-            <div className="card">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">Estudiante</th>
-                    <th scope="col">Programa académico</th>
-                    <th scope="col">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((m) => (
-                    <tr key={`${m.estudianteId}-${m.programaId}`}>
-                      <td>{m.estudiante}</td>
-                      <td>{m.programa}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn"
-                          aria-label={`Desmatricular a ${m.estudiante} de ${m.programa}`}
-                          onClick={() => abrirConfirmacion(m)}
-                        >
-                          Desmatricular
-                        </button>
-                      </td>
+            <div className="card admin-table-card">
+              <div className="admin-table-heading">
+                <div>
+                  <h2>Listado de matrículas</h2>
+                  <p>Estudiantes y programas asociados.</p>
+                </div>
+                <span>{data.totalItems} matrículas</span>
+              </div>
+              <div
+                className="admin-table-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Listado de matrículas"
+              >
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Estudiante</th>
+                      <th scope="col">Programa académico</th>
+                      <th scope="col">Acciones</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.items.map((m) => (
+                      <tr key={`${m.estudianteId}-${m.programaId}`}>
+                        <td>{m.estudiante}</td>
+                        <td>{m.programa}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn-icon table-action"
+                            aria-label={`Desmatricular a ${m.estudiante} de ${m.programa}`}
+                            title={`Desmatricular a ${m.estudiante} de ${m.programa}`}
+                            onClick={() => abrirConfirmacion(m)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
               <nav className="card-footer" aria-label="Paginación de matrículas">
                 <button

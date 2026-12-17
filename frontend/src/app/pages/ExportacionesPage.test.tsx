@@ -20,4 +20,15 @@ describe("ExportacionesPage", () => {
       expect(screen.getByRole("heading", { name: recurso })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Reportes" })).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["estudiante", /matrículas, horarios, asistencias y solicitudes de cambio/],
+    ["coordinador", /autorizaciones por programa/],
+    ["administrador", /Datos de tu cuenta y perfil, cuando estén disponibles/],
+    ["jefeDepartamento", /Datos de tu cuenta y perfil, cuando estén disponibles/],
+  ])("explica el contenido personal para %s", (rol, contenido) => {
+    mocks.sesion.mockReturnValue({ status: "success", data: { rol, personaId: "p1" } });
+    render(<ExportacionesPage />);
+    expect(screen.getByText(contenido)).toBeInTheDocument();
+  });
 });
