@@ -17,6 +17,7 @@ using Timeblock.Domain.Cuentas;
 using Timeblock.Domain.Horarios;
 using Timeblock.Domain.Matriculas;
 using Timeblock.Domain.Personas;
+using Timeblock.Domain.Solicitudes;
 using Timeblock.Infrastructure.Persistence;
 using Timeblock.Infrastructure.Analitica;
 using Timeblock.Infrastructure.Seguridad;
@@ -109,6 +110,8 @@ public sealed class AsistenciaPostgreSqlTests
                 DateTimeOffset alta = new(fecha.ToDateTime(new TimeOnly(14, 0)), TimeSpan.Zero);
                 db.Asignaciones.AddRange(AsignacionHorario.Crear(e1, h1, alta), AsignacionHorario.Crear(sinRegistro, h1, alta),
                     AsignacionHorario.Crear(e2, h2, alta));
+                db.SolicitudesCambio.Add(SolicitudCambio.Crear(Guid.NewGuid(), e1, h1, alta, "Motivo propio", null));
+                db.SolicitudesCambio.Add(SolicitudCambio.Crear(Guid.NewGuid(), e2, h2, alta, "Motivo ajeno", null));
                 await db.SaveChangesAsync();
             }
 
@@ -171,6 +174,17 @@ public sealed class AsistenciaPostgreSqlTests
             Assert.NotNull(creada.Headers.Location);
             Assert.Equal(HttpStatusCode.OK, (await EnviarAsync(cliente, HttpMethod.Get, creada.Headers.Location!.ToString(), alumno1)).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await EnviarAsync(cliente, HttpMethod.Put, ruta, coord1, new { estado = "justificada" })).StatusCode);
+            using (HttpResponseMessage pdf = await EnviarAsync(cliente, HttpMethod.Get, "/api/exportaciones/mis-datos", alumno1))
+            {
+                Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+                string contenido = System.Text.Encoding.Latin1.GetString(await pdf.Content.ReadAsByteArrayAsync());
+                Assert.Contains("Bloque uno", contenido);
+                Assert.Contains("Asignatura uno", contenido);
+                Assert.Contains("Motivo propio", contenido);
+                Assert.Contains("AusenciaJustificada", contenido);
+                Assert.DoesNotContain("Bloque dos", contenido);
+                Assert.DoesNotContain("Motivo ajeno", contenido);
+            }
             using (HttpResponseMessage lista = await EnviarAsync(cliente, HttpMethod.Get, baseRuta + "?pageSize=1", coord1))
             using (JsonDocument json = JsonDocument.Parse(await lista.Content.ReadAsStringAsync()))
                 Assert.Equal(2, json.RootElement.GetProperty("totalItems").GetInt32());
