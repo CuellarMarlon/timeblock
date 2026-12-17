@@ -92,6 +92,8 @@ de actuar: el diagnóstico inicial corresponde a `d5335f6`.
 
 ## Fase 8: consultas analíticas de ClickHouse (RF38, RF40, RF41, RNF02)
 
+- Decisión del usuario: RF38/RF40/RF41 se consultan en ClickHouse; RF42 conserva
+  PostgreSQL para unir solicitudes y el grupo actual del estudiante.
 - Implementar un lector ClickHouse en Infrastructure, sin acoplar Application ni
   el dominio al cliente HTTP o a SQL específico del almacén.
 - Consultar snapshots agregados para desempeño por horario/complejidad (RF38),

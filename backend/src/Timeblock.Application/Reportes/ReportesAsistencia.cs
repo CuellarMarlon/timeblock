@@ -53,7 +53,15 @@ public interface IReportesAsistenciaRepository
     Task<IReadOnlyList<GrupoSolicitanteCelda>> CompararSolicitantesAsync(FiltroReporteAsistencia filtro, CancellationToken ct);
 }
 
-public sealed class ReportesAsistenciaService(IReportesAsistenciaRepository repositorio)
+/// <summary>Lee desde el almacén columnar los hechos agregados de RF38, RF40 y RF41.</summary>
+public interface IRepositorioAsistenciaAnalitica
+{
+    Task<ReportesAsistenciaResultado> ObtenerReportesAsync(FiltroReporteAsistencia filtro, CancellationToken ct);
+}
+
+public sealed class ReportesAsistenciaService(
+    IReportesAsistenciaRepository repositorio,
+    IRepositorioAsistenciaAnalitica? analitica = null)
 {
     public async Task<ReportesAsistenciaResultado> ObtenerAsync(FiltroReporteAsistencia filtro, CancellationToken ct)
     {
@@ -66,7 +74,17 @@ public sealed class ReportesAsistenciaService(IReportesAsistenciaRepository repo
             throw new Timeblock.Application.Common.Exceptions.ResourceNotFoundException($"No existe el programa '{filtro.ProgramaId}'.");
 
         filtro = filtro with { PeriodoAcademico = string.IsNullOrWhiteSpace(filtro.PeriodoAcademico) ? null : filtro.PeriodoAcademico.Trim() };
-        var celdas = await repositorio.ObtenerCeldasAsync(filtro, ct);
+        if (analitica is not null)
+        {
+            // Los agregados históricos van a ClickHouse. La consulta de grupos
+            // de solicitantes permanece en PostgreSQL por sus dimensiones actuales.
+            ReportesAsistenciaResultado historicos = await analitica.ObtenerReportesAsync(filtro, ct);
+            IReadOnlyList<ComparacionSolicitantesReporte> comparaciones =
+                await CrearComparacionSolicitantesAsync(filtro, ct);
+            return historicos with { ComparacionesSolicitantes = comparaciones };
+        }
+
+        IReadOnlyList<CeldaAsistenciaReporte> celdas = await repositorio.ObtenerCeldasAsync(filtro, ct);
         var desempeños = celdas.GroupBy(c => new { c.ProgramaId, c.ProgramaNombre, c.HorarioId, c.PeriodoAcademico })
             .Select(g => new DesempenoHorarioReporte(g.Key.ProgramaId, g.Key.ProgramaNombre, g.Key.HorarioId,
                 g.Key.PeriodoAcademico, g.GroupBy(c => c.Nivel).OrderBy(n => n.Key).Select(n => CrearComplejidad(n.ToArray())).ToArray()))
@@ -97,7 +115,14 @@ public sealed class ReportesAsistenciaService(IReportesAsistenciaRepository repo
             .OrderByDescending(x => x.TasaInasistencia).ThenByDescending(x => x.Ausentes).ThenBy(x => x.Descripcion)
             .ThenBy(x => x.BloqueId).Take(10).ToArray();
 
-        var grupos = (await repositorio.CompararSolicitantesAsync(filtro, ct)).Select(g =>
+        IReadOnlyList<ComparacionSolicitantesReporte> grupos = await CrearComparacionSolicitantesAsync(filtro, ct);
+
+        return new ReportesAsistenciaResultado(desempeños, correlaciones, topBloques, grupos);
+    }
+
+    private async Task<IReadOnlyList<ComparacionSolicitantesReporte>> CrearComparacionSolicitantesAsync(
+        FiltroReporteAsistencia filtro, CancellationToken ct) =>
+        (await repositorio.CompararSolicitantesAsync(filtro, ct)).Select(g =>
         {
             decimal? solicitantes = g.RegistrosSolicitantes == 0 ? null : 100m * g.PresentesTardanzasSolicitantes / g.RegistrosSolicitantes;
             decimal? grupo = g.RegistrosGrupo == 0 ? null : 100m * g.PresentesTardanzasGrupo / g.RegistrosGrupo;
@@ -105,9 +130,6 @@ public sealed class ReportesAsistenciaService(IReportesAsistenciaRepository repo
                 g.Solicitantes, g.RegistrosSolicitantes, solicitantes, g.RegistrosGrupo, grupo,
                 solicitantes is null || grupo is null ? null : solicitantes - grupo);
         }).ToArray();
-
-        return new ReportesAsistenciaResultado(desempeños, correlaciones, topBloques, grupos);
-    }
 
     private static DesempenoComplejidadReporte CrearComplejidad(CeldaAsistenciaReporte[] filas)
     {

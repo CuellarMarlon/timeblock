@@ -36,6 +36,10 @@ export TIMEBLOCK_TEST_CLICKHOUSE_DATABASE="$clickhouse_db"
 export TIMEBLOCK_TEST_CLICKHOUSE_ENDPOINT="http://localhost:${CLICKHOUSE_HTTP_PORT:-8123}"
 export TIMEBLOCK_TEST_CLICKHOUSE_USERNAME="$CLICKHOUSE_USER"
 export TIMEBLOCK_TEST_CLICKHOUSE_PASSWORD="$CLICKHOUSE_PASSWORD"
+export ClickHouse__Endpoint="$TIMEBLOCK_TEST_CLICKHOUSE_ENDPOINT"
+export ClickHouse__Database="$TIMEBLOCK_TEST_CLICKHOUSE_DATABASE"
+export ClickHouse__Username="$CLICKHOUSE_USER"
+export ClickHouse__Password="$CLICKHOUSE_PASSWORD"
 export DOTNET_USE_POLLING_FILE_WATCHER=1
 
 dotnet test backend/tests/Timeblock.Api.Tests/Timeblock.Api.Tests.csproj \

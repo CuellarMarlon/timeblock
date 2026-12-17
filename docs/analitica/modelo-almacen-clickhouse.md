@@ -163,6 +163,18 @@ excepción en el log de la API. El HostedService continúa con el siguiente cicl
 tras un fallo; el writer reintenta las operaciones idempotentes ante respuestas
 HTTP transitorias.
 
+Los agregados históricos para RF38, RF40 y RF41 se consultan desde ClickHouse;
+PostgreSQL aporta solo nombres de dimensiones para presentar resultados. RF42
+permanece en PostgreSQL por depender de las solicitudes y del grupo actual. La
+prueba `bash scripts/clickhouse/test-sync.sh` recorre la carga real y consulta el
+reporte a través de la API usando el snapshot ClickHouse.
+
+En esas consultas ClickHouse calcula los agregados por horario/complejidad, la
+correlación de Pearson y el ranking top-10. PostgreSQL no vuelve a recorrer las
+filas individuales de asistencia para esos tres informes. El reporte RF42
+conserva en PostgreSQL el cruce entre solicitud, estudiante y grupo actual; el
+almacén no guarda identidades ni grupos.
+
 Los filtros de origen incluyen solo imparticiones completas de horarios
 `APROBADO`, que es el estado final que permite las asignaciones de estudiantes.
 Una operación destructiva sobre datos operacionales debe revisarse con cuidado:
