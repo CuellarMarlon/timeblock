@@ -21,6 +21,7 @@
 - [Bloques utilizados en M6](revisiones/bloques-utilizados-m6.md): qué datos de un bloque se conservan cuando ya está en horarios (#109).
 - [ESQUEMA_LLAVE en M6](revisiones/esquema-llave-m6.md): referencias, significado de sus filas, opciones para alimentarla y alcance de la pérdida nula de unión (#102).
 - [Demostración de M4](demos/demo-m4.md): guion, ensayo y registro de observaciones.
+- [Demostración integral de M6](demos/demo-m6.md): carga reproducible por API, flujo por perfiles, resultados de integración y limitaciones.
 - [Plan de M6](planificacion/plan-m6.md): tareas creadas, dependencias y acuerdos de planificación pendientes en #69.
 - [Evaluaciones](evaluaciones/): documentos de las evaluaciones del proyecto.
 
