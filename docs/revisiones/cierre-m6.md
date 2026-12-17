@@ -54,7 +54,7 @@ Actualizar resultados y limitaciones conforme se complete la fase de
 | RF42 | Solicitantes y grupos | Completo según acuerdo: grupo actual; cruce PostgreSQL, interfaz y PDF. No hay historial de grupos. |
 | RF43 | Tablas y gráficos | Completo; tablas/gráficos de reportes principales y de asistencia, validado con pruebas. |
 | RF44 | Ordenación | Completo; tablas principales, subtablas anidadas y asistencia; nulos al final. |
-| RF45 | Exportación PDF | Implementados PDFs de reportes, listados y datos personales; la vista personal del estudiante incluye horarios asignados, asistencia y solicitudes. Prueba PostgreSQL con sesiones reales verifica contenido propio y exclusión de datos ajenos; pendiente contrastar el alcance de los seis reportes por perfil en la revisión de cierre. |
+| RF45 | Exportación PDF | Cinco PDFs cubren las seis demandas (el de asistencia agrupa RF38 y RF40–RF42); demo aislada verifica descarga por coordinador y jefe y denegación al estudiante. Todos los perfiles cuentan con exportaciones autorizadas; la vista personal del estudiante incluye horarios, asistencia y solicitudes, con prueba de contenido propio y exclusión de datos ajenos. |
 | RF46 | Sincronización histórica | Completo; prueba E2E `scripts/clickhouse/test-sync.sh`: agregados, fallo, snapshot, recuperación e idempotencia. |
 
 ## Requerimientos informacionales y restricciones

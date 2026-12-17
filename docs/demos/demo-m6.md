@@ -80,6 +80,18 @@ limpiezas destructivas sobre una base compartida.
 
 ## Registro de ejecución automatizada
 
+### Corrección de exportación personal
+
+Se repitió el recorrido desde la fase `fase/cierre-m6-11-exportaciones-completas`
+con PostgreSQL y ClickHouse descartables y sincronización habilitada. Los cinco PDF
+de reportes (que cubren las seis demandas de la orientación) respondieron para
+coordinador y jefe; las cinco peticiones del estudiante fueron rechazadas con 403.
+La exportación personal del estudiante respondió correctamente y se verificó su
+contenido y aislamiento frente a otro estudiante mediante una prueba de sesiones
+reales y PostgreSQL. El recorrido también obtuvo los nueve rechazos esperados.
+La suite backend sumó 1.147 pruebas aprobadas, sin omisiones. Esta ejecución no
+incluyó un recorrido visual de la interfaz.
+
 Ejecución en entorno local aislado el **17-12-2026**, desde la fase local de cierre
 M6, con bases PostgreSQL y ClickHouse temporales; ambas se eliminaron al terminar.
 No se usaron datos de la instancia normal de desarrollo.
@@ -108,7 +120,7 @@ No se hizo un rediseño visual: UI/UX queda para una fase posterior.
 
 | Dato | Resultado |
 | --- | --- |
-| Integración | `integracion/cierre-m6` fusionada localmente en `develop`, commit `e59752e`; #107 cerrada. |
+| Integración anterior | `integracion/cierre-m6` fusionada localmente en `develop`, commit `e59752e`; #107 se reabrió para verificar la corrección de exportación. |
 | Versiones | .NET SDK 10.0.401, Node 24.21.0, pnpm 12.10.1, PostgreSQL 18.6, ClickHouse 26.8.1. |
 | Suite backend | 1.147 aprobadas, 0 fallidas, 0 omitidas con base aislada. |
 | Suite frontend | 457 aprobadas en 58 archivos; lint, formato y build correctos. |
