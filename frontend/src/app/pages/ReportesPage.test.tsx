@@ -1,14 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { listarReporte, obtenerGraficosReporte } from "../../api/reportes";
+import {
+  listarReporte,
+  obtenerGraficosReporte,
+  obtenerReporteAsistencia,
+} from "../../api/reportes";
 import { ReportesPage } from "./ReportesPage";
 
-const mocks = vi.hoisted(() => ({ listar: vi.fn(), graficos: vi.fn(), sesion: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  listar: vi.fn(),
+  graficos: vi.fn(),
+  asistencia: vi.fn(),
+  sesion: vi.fn(),
+}));
 vi.mock("../../api/reportes", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/reportes")>();
-  return { ...actual, listarReporte: mocks.listar, obtenerGraficosReporte: mocks.graficos };
+  return {
+    ...actual,
+    listarReporte: mocks.listar,
+    obtenerGraficosReporte: mocks.graficos,
+    obtenerReporteAsistencia: mocks.asistencia,
+  };
 });
 vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
 
@@ -18,7 +32,7 @@ function renderPage() {
     data: { rol: "coordinador", personaId: "c1", nombre: "Ana" },
   });
   mocks.listar.mockResolvedValue({
-    items: [{ id: "h1", programa: "Medicina", estado: "validado" }],
+    items: [{ horarioId: "h1", programaNombre: "Medicina", estado: "validado" }],
     page: 1,
     pageSize: 20,
     totalItems: 1,
@@ -43,6 +57,87 @@ function renderPage() {
       },
     ],
   });
+  mocks.asistencia.mockResolvedValue({
+    desempenoHorarios: [
+      {
+        programaId: "p1",
+        programaNombre: "Medicina",
+        horarioId: "h1",
+        periodoAcademico: "2026-2027",
+        porComplejidad: [
+          {
+            nivel: "alto",
+            imparticiones: 1,
+            estudiantesEvaluados: 2,
+            presentes: 0,
+            ausentes: 1,
+            tardanzas: 0,
+            justificadas: 0,
+            sinRegistro: 1,
+            tasaAsistencia: null,
+            tasaInasistencia: 100,
+          },
+          {
+            nivel: "bajo",
+            imparticiones: 1,
+            estudiantesEvaluados: 2,
+            presentes: 1,
+            ausentes: 0,
+            tardanzas: 1,
+            justificadas: 0,
+            sinRegistro: 1,
+            tasaAsistencia: 100,
+            tasaInasistencia: 0,
+          },
+        ],
+      },
+    ],
+    correlaciones: [
+      {
+        programaId: "p1",
+        programaNombre: "Medicina",
+        periodoAcademico: "2026-2027",
+        imparticionesEvaluadas: 1,
+        estudiantesEvaluados: 2,
+        correlacionPearson: null,
+        porComplejidad: [],
+      },
+    ],
+    diezBloquesMayorInasistencia: [
+      {
+        programaId: "p1",
+        programaNombre: "Medicina",
+        periodoAcademico: "2026-2027",
+        bloqueId: "b1",
+        descripcion: "Anatomía",
+        nivelComplejidad: "alto",
+        creadorId: "c1",
+        creadorNombre: "Ana",
+        imparticiones: 1,
+        estudiantesEvaluados: 2,
+        presentes: 0,
+        ausentes: 1,
+        tardanzas: 0,
+        justificadas: 0,
+        sinRegistro: 1,
+        tasaInasistencia: 100,
+      },
+    ],
+    comparacionSolicitantes: [
+      {
+        programaId: "p1",
+        programaNombre: "Medicina",
+        periodoAcademico: "2026-2027",
+        grupo: "1A",
+        solicitantes: 1,
+        registrosSolicitantes: 1,
+        tasaSolicitantes: 100,
+        registrosGrupo: 3,
+        tasaGrupo: 50,
+        diferenciaPuntosPorcentuales: 50,
+      },
+    ],
+  });
   return render(
     <MemoryRouter>
       <ReportesPage />
@@ -51,12 +146,17 @@ function renderPage() {
 }
 
 describe("ReportesPage", () => {
-  it("consulta y presenta el primer reporte", async () => {
+  it("espera el programa antes de consultar y presenta el reporte", async () => {
+    const user = userEvent.setup();
+    mocks.listar.mockClear();
     renderPage();
+    expect(listarReporte).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     expect(await screen.findByText("Medicina")).toBeInTheDocument();
     expect(listarReporte).toHaveBeenCalledWith(
       "horarios-generados",
-      { page: 1, pageSize: 20 },
+      expect.objectContaining({ programaId: "p-1", page: 1, pageSize: 20 }),
       expect.any(AbortSignal),
     );
   });
@@ -64,15 +164,7 @@ describe("ReportesPage", () => {
   it("permite cambiar de reporte y aplicar filtros", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("Medicina");
     await user.click(screen.getByRole("tab", { name: /Bloques más impartidos/ }));
-    await waitFor(() =>
-      expect(listarReporte).toHaveBeenCalledWith(
-        "bloques-mas-impartidos",
-        expect.objectContaining({ page: 1, pageSize: 20 }),
-        expect.any(AbortSignal),
-      ),
-    );
     await user.clear(screen.getByLabelText("Programa / ID de programa"));
     await user.type(screen.getByLabelText("Programa / ID de programa"), "p-2");
     await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
@@ -99,12 +191,144 @@ describe("ReportesPage", () => {
       screen.getByText("Tu perfil no tiene acceso a los reportes académicos."),
     ).toBeInTheDocument();
   });
+
+  it("exige coordinador para validados y envía varios programas en comparación", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Horarios validados/ }));
+    expect(screen.getByLabelText("ID de coordinador")).toBeRequired();
+    await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
+    await user.type(screen.getByLabelText("IDs de programas separados por comas"), "p1, p2");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    await waitFor(() =>
+      expect(listarReporte).toHaveBeenLastCalledWith(
+        "comparacion-programas",
+        expect.objectContaining({ programaIds: ["p1", "p2"] }),
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+
+  it("presenta distribuciones anidadas del comparativo en tablas ordenables", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    mocks.listar.mockResolvedValueOnce({
+      items: [
+        {
+          programaId: "p1",
+          programaNombre: "Medicina",
+          horariosConsiderados: 1,
+          imparticiones: 4,
+          porAsignatura: [
+            {
+              asignaturaId: "a1",
+              asignaturaNombre: "Biología",
+              imparticiones: 3,
+              bloquesDistintos: 2,
+            },
+            {
+              asignaturaId: "a2",
+              asignaturaNombre: "Anatomía",
+              imparticiones: 1,
+              bloquesDistintos: 1,
+            },
+          ],
+          porComplejidad: [{ nivelComplejidad: "bajo", imparticiones: 4 }],
+          porTipo: { teoria: 4, practica: 0, laboratorio: 0 },
+          proporciones: { teoria: 100, practica: 0, laboratorio: 0 },
+          complejidadPromedio: 1,
+          nivelComplejidad: "bajo",
+          equilibrio: { horariosEnEquilibrio: 1, equilibrado: true },
+        },
+      ],
+      page: 1,
+      pageSize: 1,
+      totalItems: 1,
+    });
+    await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
+    await user.type(screen.getByLabelText("IDs de programas separados por comas"), "p1, p2");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    const tabla = await screen.findByRole("table", { name: "Por asignatura · Medicina" });
+    await user.click(within(tabla).getByRole("button", { name: /Imparticiones/ }));
+    const filas = within(tabla).getAllByRole("row");
+    expect(filas[1]).toHaveTextContent("Anatomía");
+    expect(filas[2]).toHaveTextContent("Biología");
+    expect(screen.getByRole("table", { name: "Por complejidad · Medicina" })).toHaveTextContent(
+      "bajo",
+    );
+  });
+
+  it("rechaza comparaciones con un único programa sin llamar la API ni exportar página parcial", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Comparación de programas/ }));
+    await user.type(screen.getByLabelText("IDs de programas separados por comas"), "p1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("al menos dos programas distintos");
+    expect(listarReporte).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Exportar página actual" })).toBeDisabled();
+  });
+
+  it("presenta los cuatro informes de asistencia y conserva null como falta de datos", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Asistencia y desempeño/ }));
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p1");
+    await user.type(screen.getByLabelText("Período académico"), "2026-2027");
+    await user.type(screen.getByLabelText("Horario (opcional)"), "h1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(
+      await screen.findByRole("heading", { name: "Desempeño por horario y complejidad" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Correlación entre complejidad y asistencia" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Diez bloques con mayor inasistencia" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Solicitantes frente a su grupo" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Tasa de asistencia por horario y complejidad" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Correlación de complejidad y asistencia" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Tasa de inasistencia por bloque" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Asistencia de solicitantes frente a su grupo" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Sin datos").length).toBeGreaterThan(0);
+    expect(obtenerReporteAsistencia).toHaveBeenCalledWith(
+      expect.objectContaining({ programaId: "p1", periodoAcademico: "2026-2027", horarioId: "h1" }),
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("ordena tablas de asistencia y conserva los nulos al final", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("tab", { name: /Asistencia y desempeño/ }));
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    const tabla = await screen.findByRole("table", { name: "Desempeño por horario y complejidad" });
+    await user.click(within(tabla).getByRole("button", { name: /Tasa de asistencia/ }));
+    const filas = within(tabla).getAllByRole("row");
+    expect(filas[1]).toHaveTextContent("bajo");
+    expect(filas[2]).toHaveTextContent("alto");
+    expect(filas[2]).toHaveTextContent("Sin datos");
+  });
 });
 
 describe("ordenación de reportes", () => {
   it("ordena en el servidor y reinicia la paginación al cambiar de columna", async () => {
     const user = userEvent.setup();
     renderPage();
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await screen.findByText("Medicina");
 
     await user.click(screen.getByRole("button", { name: /Ordenar por Estado/ }));
@@ -129,12 +353,15 @@ describe("ordenación de reportes", () => {
 
 describe("gráficos de reportes", () => {
   it("presenta los indicadores y diferencia los valores sin datos", async () => {
+    const user = userEvent.setup();
     renderPage();
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     expect(await screen.findByRole("heading", { name: "Horarios por estado" })).toBeInTheDocument();
     expect(screen.getByLabelText("Pendientes: sin datos")).toBeInTheDocument();
     expect(obtenerGraficosReporte).toHaveBeenCalledWith(
       "horarios-generados",
-      {},
+      expect.objectContaining({ programaId: "p-1" }),
       expect.any(AbortSignal),
     );
   });
@@ -142,6 +369,8 @@ describe("gráficos de reportes", () => {
   it("consulta nuevamente los gráficos cuando cambian los filtros", async () => {
     const user = userEvent.setup();
     renderPage();
+    await user.type(screen.getByLabelText("Programa / ID de programa"), "p-1");
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
     await screen.findByRole("heading", { name: "Horarios por estado" });
     await user.clear(screen.getByLabelText("Programa / ID de programa"));
     await user.type(screen.getByLabelText("Programa / ID de programa"), "p-3");

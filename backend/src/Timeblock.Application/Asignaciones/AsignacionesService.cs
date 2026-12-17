@@ -143,6 +143,17 @@ public sealed class AsignacionesService(IAsignacionRepository asignaciones, Time
         return (await ObtenerHorarioAsync(horarioId, ct)).ProgramaId;
     }
 
+    /// <summary>Comprueba la propiedad incluyendo asignaciones históricas cerradas.</summary>
+    public async Task<bool> TieneAsignacionAsync(Guid estudianteId, Guid horarioId, CancellationToken ct)
+    {
+        ValidarId(estudianteId, "estudianteId");
+        ValidarId(horarioId, "horarioId");
+        var resultado = await asignaciones.ListarAsync(
+            new AsignacionFilter(horarioId, estudianteId, null, reloj.GetUtcNow()),
+            PageRequest.Create(1, 1), ct);
+        return resultado.Items.Count > 0;
+    }
+
     /// <summary>
     /// Historial de asignaciones del estudiante. Con
     /// <paramref name="coordinadorConAcceso"/> se limita a los programas que

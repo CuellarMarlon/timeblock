@@ -1,6 +1,12 @@
 # Reportes de asistencia y desempeño
 
-**Estado: implementado** en M6-29 (#110).
+**Estado:** API, tablas, gráficos, filtros y exportación PDF integrados para el
+cierre funcional de M6.
+
+Las celdas históricas de desempeño, correlación y bloques con inasistencia
+(RF38, RF40 y RF41) se agregan desde ClickHouse. El comparativo de solicitantes
+(RF42) sigue consultando PostgreSQL porque necesita unir solicitudes y el grupo
+actual del estudiante, dimensión que no se conserva en el almacén analítico.
 
 ## Endpoint
 

@@ -8,7 +8,11 @@ vi.mock("../useSesionActual", () => ({ useSesionActual: mocks.sesion }));
 afterEach(() => vi.clearAllMocks());
 
 function renderLayout() {
-  return render(<MemoryRouter><AppLayout /></MemoryRouter>);
+  return render(
+    <MemoryRouter>
+      <AppLayout />
+    </MemoryRouter>,
+  );
 }
 
 describe("navegación de solicitudes de cambio", () => {
@@ -18,19 +22,42 @@ describe("navegación de solicitudes de cambio", () => {
       data: { cuentaId: "cu1", usuario: "ana", rol: "estudiante", personaId: "e1", nombre: "Ana" },
     });
     renderLayout();
-    expect(screen.getByRole("link", { name: "Mis solicitudes de cambio" })).toHaveAttribute("href", "/solicitudes-cambio");
-    expect(screen.getByRole("link", { name: "Solicitar cambio de horario" })).toHaveAttribute("href", "/solicitudes-cambio/nueva");
+    expect(screen.getByRole("link", { name: "Mis solicitudes de cambio" })).toHaveAttribute(
+      "href",
+      "/solicitudes-cambio",
+    );
+    expect(screen.getByRole("link", { name: "Solicitar cambio de horario" })).toHaveAttribute(
+      "href",
+      "/solicitudes-cambio/nueva",
+    );
     expect(screen.queryByRole("link", { name: "Solicitudes de cambio" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Exportaciones" })).toHaveAttribute(
+      "href",
+      "/exportaciones",
+    );
   });
 
   it("muestra al coordinador únicamente el acceso a su bandeja", () => {
     mocks.sesion.mockReturnValue({
       status: "success",
-      data: { cuentaId: "cu2", usuario: "coord", rol: "coordinador", personaId: "c1", nombre: "Coordinador" },
+      data: {
+        cuentaId: "cu2",
+        usuario: "coord",
+        rol: "coordinador",
+        personaId: "c1",
+        nombre: "Coordinador",
+      },
     });
     renderLayout();
-    expect(screen.getByRole("link", { name: "Solicitudes de cambio" })).toHaveAttribute("href", "/solicitudes-cambio/bandeja");
-    expect(screen.queryByRole("link", { name: "Mis solicitudes de cambio" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Solicitar cambio de horario" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Solicitudes de cambio" })).toHaveAttribute(
+      "href",
+      "/solicitudes-cambio/bandeja",
+    );
+    expect(
+      screen.queryByRole("link", { name: "Mis solicitudes de cambio" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Solicitar cambio de horario" }),
+    ).not.toBeInTheDocument();
   });
 });

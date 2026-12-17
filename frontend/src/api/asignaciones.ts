@@ -1,4 +1,3 @@
-
 import { apiClient } from "./client";
 import type { PageParams, PagedResult } from "./types";
 
@@ -6,10 +5,30 @@ export interface Asignacion {
   estudianteId: string;
   horarioId: string;
   programaId: string;
+  programaNombre?: string | null;
   periodoAcademico: string;
   fechaAsignacion: string;
   fechaFinAsignacion: string | null;
   vigente: boolean;
+}
+
+export interface MiHorario {
+  id: string;
+  programaNombre: string;
+  periodoAcademico: string;
+  clases: {
+    bloque: string;
+    asignatura: string;
+    fecha: string;
+    horaInicio: string | null;
+    horaFin: string | null;
+    aulaId: string | null;
+    edificio: string | null;
+  }[];
+}
+
+export function obtenerMiHorario(horarioId: string, signal?: AbortSignal): Promise<MiHorario> {
+  return apiClient.get<MiHorario>(`/api/mis-horarios/${horarioId}`, { signal });
 }
 
 export type AsignacionEstudiante = Asignacion;
@@ -42,10 +61,7 @@ export function asignarHorario(
   });
 }
 
-export function cerrarAsignacion(
-  horarioId: string,
-  estudianteId: string,
-): Promise<Asignacion> {
+export function cerrarAsignacion(horarioId: string, estudianteId: string): Promise<Asignacion> {
   return apiClient.post<Asignacion>(
     `/api/horarios/${horarioId}/asignaciones/${estudianteId}/cierre`,
   );
@@ -81,10 +97,5 @@ export function listarAsignacionesEstudiante(
   paginacion: PageParams = { page: 1, pageSize: 100 },
   signal?: AbortSignal,
 ): Promise<PagedResult<AsignacionEstudiante>> {
-  return listarAsignacionesDeEstudiante(
-    estudianteId,
-    { vigentes },
-    paginacion,
-    signal,
-  );
+  return listarAsignacionesDeEstudiante(estudianteId, { vigentes }, paginacion, signal);
 }

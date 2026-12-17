@@ -79,7 +79,10 @@ La síntesis supone que la base es la descomposición de una única instancia de
 
 - Cumple §6.9.2 y §7.2.21: la relación existe físicamente, con su clave de nueve columnas obligatorias y las referencias que corresponden.
 - No inserta combinaciones arbitrarias.
-- **Es lo implementado en #102**, a la espera de que el equipo confirme esta opción o acuerde reglas para la B.
+- **Decisión confirmada para el cierre de M6:** conservar la tabla físicamente vacía,
+  con clave y referencias completas. No se insertarán combinaciones sin significado
+  de negocio. Una futura necesidad de alimentarla deberá especificar otra semántica
+  y actualizar el modelo y sus pruebas.
 
 ## Pérdida nula de unión: alcance
 

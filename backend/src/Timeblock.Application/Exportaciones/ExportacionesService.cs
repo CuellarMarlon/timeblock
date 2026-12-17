@@ -22,8 +22,95 @@ public sealed record ContextoExportacion(string Usuario, DateTimeOffset Generado
 /// las consultas JSON y con el mismo alcance (el controlador calcula el alcance
 /// del actor, como hace para consultar); este servicio nunca amplía el acceso.
 /// </summary>
-public sealed class ExportacionesService(ReportesService reportes, IGeneradorPdf generador) : ICasoDeUso
+public sealed class ExportacionesService(
+    ReportesService reportes, ReportesAsistenciaService asistencia, IGeneradorPdf generador) : ICasoDeUso
 {
+    public async Task<ArchivoPdf> ExportarAsistenciaDesempenoAsync(
+        FiltroReporteAsistencia filtro, bool incluirGraficos, ContextoExportacion contexto, CancellationToken ct)
+    {
+        ReportesAsistenciaResultado datos = await asistencia.ObtenerAsync(filtro, ct);
+        int filasTotales = datos.DesempenoHorarios.Sum(h => h.PorComplejidad.Count)
+            + datos.Correlaciones.Count + datos.BloquesConInasistencia.Count + datos.ComparacionesSolicitantes.Count;
+        if (filasTotales > ExportacionLimites.MaxFilas)
+            throw new ValidacionCamposException(new Dictionary<string, string[]>
+            {
+                ["filtros"] = [$"El resultado tiene {filasTotales} filas y el máximo de un PDF es {ExportacionLimites.MaxFilas}. Acota los filtros."]
+            });
+
+        string Porcentaje(decimal? tasa) => tasa is { } valor
+            ? valor.ToString("0.##", CultureInfo.InvariantCulture) + "%" : "-";
+        string Correlacion(double? valor) => valor is { } numero
+            ? numero.ToString("0.###", CultureInfo.InvariantCulture) : "-";
+        var metadatos = new List<MetadatoPdf>
+        {
+            new("Programa", filtro.ProgramaId.ToString()),
+        };
+        if (filtro.PeriodoAcademico is { } periodo) metadatos.Add(new("Período académico", periodo));
+        if (filtro.HorarioId is { } horario) metadatos.Add(new("Horario", horario.ToString()));
+        if (filtro.Desde is { } desde) metadatos.Add(new("Desde", desde.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        if (filtro.Hasta is { } hasta) metadatos.Add(new("Hasta", hasta.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        metadatos.Add(new("Filas", filasTotales.ToString(CultureInfo.InvariantCulture)));
+
+        var secciones = new List<SeccionPdf>();
+        secciones.Add(new TablaPdf("Desempeño por horario y complejidad",
+            [new("Horario", 1.4), new("Programa", 1.2), new("Período", 1), new("Complejidad", .8),
+             new("Imparticiones", .8, true), new("Evaluados", .8, true), new("Presentes", .7, true),
+             new("Ausentes", .7, true), new("Tardanzas", .7, true), new("Justificadas", .8, true),
+             new("Sin registro", .8, true), new("Asistencia", .9, true), new("Inasistencia", .9, true)],
+            datos.DesempenoHorarios.SelectMany(h => h.PorComplejidad.Select(n => (IReadOnlyList<string>)[
+                h.HorarioId.ToString(), h.ProgramaNombre, h.PeriodoAcademico, EtiquetasReporte.Nivel(n.Nivel),
+                Num(n.Imparticiones), Num(n.EstudiantesEvaluados), Num(n.Presentes), Num(n.Ausentes),
+                Num(n.Tardanzas), Num(n.Justificadas), Num(n.SinRegistro), Porcentaje(n.TasaAsistencia), Porcentaje(n.TasaInasistencia)
+            ])).ToList()));
+        secciones.Add(new TablaPdf("Correlación de complejidad y asistencia",
+            [new("Programa", 1.8), new("Período", 1.5), new("Imparticiones evaluadas", 1.4, true),
+             new("Estudiantes", 1, true), new("Pearson", 1, true)],
+            datos.Correlaciones.Select(x => (IReadOnlyList<string>)[x.ProgramaNombre, x.PeriodoAcademico,
+                Num(x.ImparticionesEvaluadas), Num(x.EstudiantesEvaluados), Correlacion(x.CorrelacionPearson)]).ToList()));
+        secciones.Add(new TablaPdf("Diez bloques con mayor inasistencia",
+            [new("Bloque", 1.4), new("Programa", 1.1), new("Período", 1), new("Creador", 1.2),
+             new("Imparticiones", .8, true), new("Evaluados", .7, true), new("Ausentes", .7, true),
+             new("Justificadas", .8, true), new("Sin registro", .8, true), new("Inasistencia", .9, true)],
+            datos.BloquesConInasistencia.Select(x => (IReadOnlyList<string>)[x.Descripcion, x.ProgramaNombre,
+                x.PeriodoAcademico, x.CreadorNombre, Num(x.Imparticiones), Num(x.EstudiantesEvaluados),
+                Num(x.Ausentes), Num(x.Justificadas), Num(x.SinRegistro), Porcentaje(x.TasaInasistencia)]).ToList()));
+        secciones.Add(new TablaPdf("Solicitantes frente a su grupo",
+            [new("Programa", 1.5), new("Período", 1.2), new("Grupo", .8), new("Solicitantes", .8, true),
+             new("Reg. solicitantes", 1, true), new("Tasa solicitantes", 1, true), new("Reg. grupo", .8, true),
+             new("Tasa grupo", 1, true), new("Diferencia p.p.", 1, true)],
+            datos.ComparacionesSolicitantes.Select(x => (IReadOnlyList<string>)[x.ProgramaNombre, x.PeriodoAcademico,
+                x.Grupo, Num(x.Solicitantes), Num(x.RegistrosSolicitantes), Porcentaje(x.TasaSolicitantes),
+                Num(x.RegistrosGrupo), Porcentaje(x.TasaGrupo), Porcentaje(x.DiferenciaPuntosPorcentuales)]).ToList()));
+        if (incluirGraficos) secciones.AddRange(GraficosAsistencia(datos).Select(x => new GraficoPdf(x)));
+
+        return Construir("reporte-asistencia-desempeno", "Asistencia y desempeño", metadatos, secciones, contexto);
+    }
+
+    private static IReadOnlyList<GraficoReporte> GraficosAsistencia(ReportesAsistenciaResultado datos)
+    {
+        PuntoGrafico Punto(string clave, string etiqueta, decimal? valor) => new(clave, etiqueta, valor);
+        var asistencia = datos.DesempenoHorarios.SelectMany(h => h.PorComplejidad.Select(n =>
+            Punto($"{h.HorarioId}-{n.Nivel}", $"{h.ProgramaNombre} · {h.HorarioId.ToString()[..8]} · {EtiquetasReporte.Nivel(n.Nivel)}", n.TasaAsistencia))).Take(20).ToArray();
+        var correlaciones = datos.Correlaciones.Select(x => Punto($"{x.ProgramaId}-{x.PeriodoAcademico}",
+            $"{x.ProgramaNombre} · {x.PeriodoAcademico}", x.CorrelacionPearson is { } r ? (decimal)r : null)).ToArray();
+        var inasistencia = datos.BloquesConInasistencia.Select(x => Punto(x.BloqueId.ToString(), x.Descripcion, x.TasaInasistencia)).ToArray();
+        var solicitantes = datos.ComparacionesSolicitantes;
+        return
+        [
+            new("asistenciaComplejidad", "Tasa de asistencia por horario y complejidad", TipoGrafico.BarrasHorizontales,
+                "Horario y complejidad", "Porcentaje", [new("Asistencia (%)", asistencia)]),
+            new("correlacionComplejidad", "Correlación de complejidad y asistencia", TipoGrafico.Lineas,
+                "Programa y período", "Pearson", [new("Correlación", correlaciones)]),
+            new("inasistenciaBloques", "Tasa de inasistencia por bloque", TipoGrafico.BarrasHorizontales,
+                "Bloque", "Porcentaje", [new("Inasistencia (%)", inasistencia)]),
+            new("solicitantesGrupo", "Asistencia de solicitantes frente a su grupo", TipoGrafico.Barras,
+                "Grupo", "Porcentaje", [
+                    new("Solicitantes (%)", solicitantes.Select(x => Punto($"{x.ProgramaId}-{x.PeriodoAcademico}-{x.Grupo}-s", $"{x.ProgramaNombre} · {x.Grupo}", x.TasaSolicitantes)).ToArray()),
+                    new("Grupo (%)", solicitantes.Select(x => Punto($"{x.ProgramaId}-{x.PeriodoAcademico}-{x.Grupo}-g", $"{x.ProgramaNombre} · {x.Grupo}", x.TasaGrupo)).ToArray())
+                ])
+        ];
+    }
+
     public async Task<ArchivoPdf> ExportarHorariosGeneradosAsync(
         ReporteHorariosGeneradosFilter filtro, int? page, int? pageSize, bool incluirGraficos,
         ContextoExportacion contexto, CancellationToken ct)

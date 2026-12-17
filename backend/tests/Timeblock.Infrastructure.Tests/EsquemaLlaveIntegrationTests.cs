@@ -84,10 +84,11 @@ public sealed class EsquemaLlaveIntegrationTests
         sinAsignacion[4] = new DateTimeOffset(1999, 1, 1, 0, 0, 0, TimeSpan.Zero);
         await InsertarAsync(db, sinAsignacion);
 
-        // Las filas referenciadas no pueden borrarse mientras R16 las use.
-        await FallaAsync(db, "23503", () => db.Database.ExecuteSqlAsync(
+        // Las claves foráneas RESTRICT rechazan el borrado con SQLSTATE 23001.
+        // (Las inserciones con una referencia inexistente devuelven 23503.)
+        await FallaAsync(db, "23001", () => db.Database.ExecuteSqlAsync(
             $"""DELETE FROM "SOLICITUD_CAMBIO" WHERE "idSolicitud" = {(Guid)valida[8]}"""));
-        await FallaAsync(db, "23503", () => db.Database.ExecuteSqlAsync(
+        await FallaAsync(db, "23001", () => db.Database.ExecuteSqlAsync(
             $"""DELETE FROM "VALIDACION" WHERE "idValidacion" = {(Guid)valida[6]}"""));
 
         await transaccion.RollbackAsync();

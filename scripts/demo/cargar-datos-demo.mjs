@@ -1,18 +1,23 @@
 #!/usr/bin/env node
-// Carga los datos de la demostración de M4 a través de la API y comprueba que
-// los casos inválidos se rechazan. Se puede ejecutar varias veces: reutiliza lo
-// que ya existe en lugar de duplicarlo.
+// Carga y recorre los flujos funcionales de M6 con sesiones de cada perfil.
 //
 // Uso (con la API en marcha):
-//   node scripts/demo/cargar-datos-demo.mjs [--api http://localhost:5131] [--sin-rechazos]
+//   TIMEBLOCK_DEMO_ADMIN_USUARIO=... TIMEBLOCK_DEMO_ADMIN_CONTRASENA=... \
+//   TIMEBLOCK_DEMO_CONTRASENA=... node scripts/demo/cargar-datos-demo.mjs
 
 const args = process.argv.slice(2);
 const API = (valorDe("--api") ?? "http://localhost:5131").replace(/\/+$/, "");
 const COMPROBAR_RECHAZOS = !args.includes("--sin-rechazos");
-// Período de los horarios de ejemplo: el servidor lo construye con las fechas de la generación.
-const FECHA_INICIO = "2026-09-07";
-const FECHA_FIN = "2026-12-18";
-const PERIODO = "07-09-2026 - 18-12-2026";
+// Programa una ventana futura para que las asignaciones iniciadas hoy sean
+// válidas en las imparticiones utilizadas en el recorrido de asistencia.
+const FECHA_INICIO = fechaIso(sumarDias(new Date(), 2));
+const FECHA_FIN = fechaIso(sumarDias(new Date(FECHA_INICIO), 120));
+const PERIODO = `${fechaDia(FECHA_INICIO)} - ${fechaDia(FECHA_FIN)}`;
+const ADMIN_USUARIO = process.env.TIMEBLOCK_DEMO_ADMIN_USUARIO ?? process.env.TIMEBLOCK_ADMIN_USUARIO;
+const ADMIN_CONTRASENA = process.env.TIMEBLOCK_DEMO_ADMIN_CONTRASENA ?? process.env.TIMEBLOCK_ADMIN_CONTRASENA;
+const CONTRASENA_DEMO = process.env.TIMEBLOCK_DEMO_CONTRASENA;
+const sesiones = { admin: null, jefe: null, coordinadores: {}, estudiantes: {} };
+let cookieActual = null;
 
 // Franjas semanales de los horarios generados.
 const FRANJAS = [
@@ -25,6 +30,21 @@ const FRANJAS = [
 function valorDe(opcion) {
   const i = args.indexOf(opcion);
   return i >= 0 ? args[i + 1] : undefined;
+}
+
+function fechaIso(fecha) {
+  return fecha.toISOString().slice(0, 10);
+}
+
+function sumarDias(fecha, cantidad) {
+  const resultado = new Date(fecha);
+  resultado.setUTCDate(resultado.getUTCDate() + cantidad);
+  return resultado;
+}
+
+function fechaDia(valor) {
+  const [anio, mes, dia] = valor.split("-");
+  return `${dia}-${mes}-${anio}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -66,6 +86,14 @@ const AUTORIZACIONES = [
     fechaFin: null,
     puedeGenerar: true,
     puedeValidar: true,
+  },
+  {
+    coordinador: "elena",
+    programa: "informatica",
+    fechaInicio: "2026-09-01",
+    fechaFin: null,
+    puedeGenerar: false,
+    puedeValidar: false,
   },
   {
     coordinador: "luis",
@@ -239,12 +267,15 @@ function cuerpoGeneracion(h, ids) {
 // Cliente HTTP
 // ---------------------------------------------------------------------------
 
-async function llamar(metodo, ruta, cuerpo) {
+async function llamar(metodo, ruta, cuerpo, cookie = cookieActual) {
   let respuesta;
   try {
     respuesta = await fetch(API + ruta, {
       method: metodo,
-      headers: cuerpo === undefined ? {} : { "Content-Type": "application/json" },
+      headers: {
+        ...(cuerpo === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
     });
   } catch (error) {
@@ -254,11 +285,12 @@ async function llamar(metodo, ruta, cuerpo) {
   }
   const texto = await respuesta.text();
   const datos = texto ? JSON.parse(texto) : null;
-  return { status: respuesta.status, datos };
+  const setCookie = respuesta.headers.getSetCookie?.()[0] ?? respuesta.headers.get("set-cookie");
+  return { status: respuesta.status, datos, cookie: setCookie?.split(";")[0] };
 }
 
-async function exigir(metodo, ruta, cuerpo, esperados) {
-  const { status, datos } = await llamar(metodo, ruta, cuerpo);
+async function exigir(metodo, ruta, cuerpo, esperados, cookie = cookieActual) {
+  const { status, datos } = await llamar(metodo, ruta, cuerpo, cookie);
   if (!esperados.includes(status)) {
     const detalle = datos?.detail ?? datos?.title ?? JSON.stringify(datos);
     throw new Error(
@@ -266,6 +298,20 @@ async function exigir(metodo, ruta, cuerpo, esperados) {
     );
   }
   return { status, datos };
+}
+
+async function iniciarSesion(usuario, contrasena) {
+  const respuesta = await llamar("POST", "/api/sesion", { usuario, contrasena }, null);
+  if (respuesta.status !== 200 || !respuesta.cookie)
+    throw new Error(`No se pudo iniciar sesión con la cuenta '${usuario}' (${respuesta.status}).`);
+  return respuesta.cookie;
+}
+
+async function conSesion(cookie, operacion) {
+  const anterior = cookieActual;
+  cookieActual = cookie;
+  try { return await operacion(); }
+  finally { cookieActual = anterior; }
 }
 
 function q(parametros) {
@@ -301,6 +347,28 @@ async function asegurarPersona(nombre, perfil) {
   const { datos: creada } = await exigir("POST", "/api/personas", { nombre, perfil }, [201]);
   informar(true, `${perfil.tipo}: ${nombre}`);
   return creada.id;
+}
+
+async function asegurarCuentaDemo(personaId, clave, usuarioPredeterminado) {
+  const variable = clave.toUpperCase();
+  const usuarioConfigurado = process.env[`TIMEBLOCK_DEMO_${variable}_USUARIO`];
+  const contrasena = process.env[`TIMEBLOCK_DEMO_${variable}_CONTRASENA`] ?? CONTRASENA_DEMO;
+  const { datos } = await exigir(
+    "GET", `/api/cuentas?${q({ personaId, pageSize: 100 })}`, undefined, [200], sesiones.admin,
+  );
+  const existente = datos.items.find((cuenta) => cuenta.personaId === personaId);
+  const usuario = existente?.usuario ?? usuarioConfigurado ?? usuarioPredeterminado;
+  if (existente && usuarioConfigurado && usuarioConfigurado !== existente.usuario)
+    throw new Error(`La persona demo ya tiene la cuenta '${existente.usuario}'; configura TIMEBLOCK_DEMO_${variable}_USUARIO con ese usuario.`);
+  if (!contrasena)
+    throw new Error(`Falta TIMEBLOCK_DEMO_CONTRASENA o TIMEBLOCK_DEMO_${variable}_CONTRASENA para crear/iniciar la cuenta '${usuario}'.`);
+  if (!existente) {
+    await exigir("POST", "/api/cuentas", { personaId, usuario, contrasena }, [201], sesiones.admin);
+    informar(true, `cuenta demo: ${usuario}`);
+  } else {
+    informar(false, `cuenta demo: ${usuario}`);
+  }
+  return iniciarSesion(usuario, contrasena);
 }
 
 async function asegurarPorNombre(recurso, etiqueta, cuerpo) {
@@ -339,6 +407,7 @@ async function asegurarAutorizacion(coordinadorId, programaId, a, etiqueta) {
 }
 
 async function asegurarBloque(b, ids) {
+  return conSesion(sesiones.coordinadores[b.coordinador], async () => {
   const asignaturaId = ids.asignaturas[b.asignatura];
   const { datos } = await exigir(
     "GET",
@@ -362,6 +431,7 @@ async function asegurarBloque(b, ids) {
   const { datos: creado } = await exigir("POST", "/api/bloques", cuerpo, [201]);
   informar(true, `bloque: ${b.descripcion}`);
   return creado.id;
+  });
 }
 
 // La generación necesita aulas: se crean dos de demostración si no existen.
@@ -376,6 +446,7 @@ async function asegurarAulas() {
 }
 
 async function asegurarHorario(h, ids) {
+  return conSesion(sesiones.coordinadores[h.coordinador], async () => {
   const programaId = ids.programas[h.programa];
   const coordinadorId = ids.coordinadores[h.coordinador];
   const etiqueta = `horario ${PERIODO}: ${PROGRAMAS[h.programa].nombre}`;
@@ -398,6 +469,7 @@ async function asegurarHorario(h, ids) {
   );
   informar(true, etiqueta);
   return creado.id;
+  });
 }
 
 async function cargar() {
@@ -426,6 +498,17 @@ async function cargar() {
       coordinadorId: ids.coordinadores[e.coordinador],
     };
     ids.estudiantes[e.nombre] = await asegurarPersona(e.nombre, perfil);
+  }
+
+  console.log("Cuentas de demostración");
+  sesiones.jefe = await asegurarCuentaDemo(ids.jefe, "JEFE", "demo-jefe");
+  for (const clave of Object.keys(COORDINADORES))
+    sesiones.coordinadores[clave] = await asegurarCuentaDemo(ids.coordinadores[clave], `COORDINADOR_${clave}`, `demo-${clave}`);
+  for (let i = 0; i < ESTUDIANTES.length; i++) {
+    const clave = `ESTUDIANTE_${i + 1}`;
+    sesiones.estudiantes[ESTUDIANTES[i].nombre] = await asegurarCuentaDemo(
+      ids.estudiantes[ESTUDIANTES[i].nombre], clave, `demo-estudiante-${i + 1}`,
+    );
   }
 
   console.log("Programas y asignaturas");
@@ -490,6 +573,128 @@ async function cargar() {
   return ids;
 }
 
+async function asegurarAprobado(horarioConfigurado, horarioId) {
+  const creador = sesiones.coordinadores[horarioConfigurado.coordinador];
+  let { datos: detalle } = await exigir("GET", `/api/horarios/${horarioId}`, undefined, [200], creador);
+  if (detalle.estado === "generado") {
+    await exigir("POST", `/api/horarios/${horarioId}/enviar-validacion`, undefined, [204], creador);
+    detalle.estado = "pendienteValidacion";
+  }
+  if (detalle.estado === "pendienteValidacion") {
+    const validador = Object.keys(COORDINADORES).find((clave) => AUTORIZACIONES.some((a) =>
+      a.coordinador === clave && a.programa === horarioConfigurado.programa && a.puedeValidar));
+    if (!validador) throw new Error(`No hay un validador autorizado para ${PROGRAMAS[horarioConfigurado.programa].nombre}.`);
+    await exigir("POST", `/api/horarios/${horarioId}/validar`,
+      { observaciones: "Validado en el recorrido reproducible de M6." }, [200], sesiones.coordinadores[validador]);
+    detalle.estado = "enRevision";
+  }
+  if (detalle.estado === "enRevision") {
+    await exigir("POST", `/api/horarios/${horarioId}/revision`,
+      { decision: "aprobado", observaciones: "Aprobado en el recorrido reproducible de M6." }, [201], sesiones.jefe);
+    detalle.estado = "aprobado";
+  }
+  if (detalle.estado !== "aprobado") throw new Error(`El horario ${horarioId} está en estado ${detalle.estado}.`);
+  informar(false, `validación y revisión: ${PROGRAMAS[horarioConfigurado.programa].nombre}`);
+}
+
+async function asegurarAsignacionesYAsistencia(horarioConfigurado, horarioId, ids) {
+  const cookie = sesiones.coordinadores[horarioConfigurado.coordinador];
+  const estudiantes = ESTUDIANTES.filter((e) => e.programas.includes(horarioConfigurado.programa))
+    .map((e) => ids.estudiantes[e.nombre]);
+  await exigir("POST", `/api/horarios/${horarioId}/asignaciones`, {
+    coordinadorId: ids.coordinadores[horarioConfigurado.coordinador], estudiantesIds: estudiantes,
+  }, [200], cookie);
+  const { datos: asignaciones } = await exigir("GET",
+    `/api/horarios/${horarioId}/asignaciones?vigentes=true&pageSize=100`, undefined, [200], cookie);
+  const { datos: horario } = await exigir("GET", `/api/horarios/${horarioId}`, undefined, [200], cookie);
+  const clase = horario.bloques[0];
+  if (!clase) throw new Error(`El horario ${horarioId} no tiene imparticiones.`);
+  for (let i = 0; i < asignaciones.items.length; i++) {
+    const estado = ["presente", "tardanza", "ausente", "justificada"][i % 4];
+    await exigir("PUT", `/api/horarios/${horarioId}/imparticiones/${clase.bloqueId}/${clase.fecha}/asistencias/${asignaciones.items[i].estudianteId}`,
+      { estado }, [200, 201], cookie);
+  }
+  informar(true, `asignación y asistencia: ${PROGRAMAS[horarioConfigurado.programa].nombre}`);
+}
+
+async function asegurarSolicitudRechazada(ids) {
+  const estudiante = ESTUDIANTES[0];
+  const horarioId = ids.horarios[0];
+  const cookie = sesiones.estudiantes[estudiante.nombre];
+  const { datos: lista } = await exigir("GET",
+    `/api/solicitudes-cambio?${q({ horarioOriginalId: horarioId, pageSize: 100 })}`, undefined, [200], cookie);
+  let solicitud = lista.items.find((x) => x.estado === "pendiente" || x.estado === "enRevision");
+  if (!solicitud) {
+    const { datos } = await exigir("POST", "/api/solicitudes-cambio", {
+      horarioOriginalId: horarioId,
+      motivo: "Solicitud del recorrido reproducible de M6.",
+      coordinadorApoyoId: ids.coordinadores.elena,
+    }, [201], cookie);
+    solicitud = datos;
+    informar(true, "solicitud de cambio del estudiante");
+  }
+  await conSesion(sesiones.coordinadores.luis, async () => {
+    if (solicitud.estado === "pendiente") {
+      const { datos } = await exigir("POST", `/api/solicitudes-cambio/${solicitud.id}/revision`, undefined, [200]);
+      solicitud = datos;
+    }
+    if (solicitud.estado === "enRevision") {
+      await exigir("POST", `/api/solicitudes-cambio/${solicitud.id}/rechazo`,
+        { resultado: "Rechazada en el recorrido reproducible de M6." }, [200]);
+      informar(true, "solicitud revisada y resuelta por coordinador");
+    }
+  });
+}
+
+async function comprobarReportesYExportaciones(ids) {
+  const programaId = ids.programas.informatica;
+  const coordinadorId = ids.coordinadores.luis;
+  const cookie = sesiones.coordinadores.luis;
+  const rutas = [
+    `/api/reportes/horarios-generados?programaId=${programaId}`,
+    `/api/reportes/bloques-mas-impartidos?programaId=${programaId}`,
+    `/api/reportes/horarios-validados?coordinadorId=${coordinadorId}`,
+    `/api/reportes/comparacion-programas?programaIds=${ids.programas.informatica}&programaIds=${ids.programas.computacion}`,
+  ];
+  for (const ruta of rutas) {
+    const { status } = await llamar("GET", ruta, undefined, cookie);
+    if (status !== 200) throw new Error(`El reporte ${ruta} respondió ${status}.`);
+  }
+  let asistencia = await llamar("GET", `/api/reportes/asistencia-desempeno?programaId=${programaId}`, undefined, cookie);
+  if (asistencia.status !== 200) throw new Error(`El reporte de asistencia respondió ${asistencia.status}.`);
+  if (process.env.TIMEBLOCK_DEMO_ESPERAR_SINCRONIZACION === "1") {
+    for (let intento = 0; intento < 24 && asistencia.datos.desempenoHorarios.length === 0; intento++) {
+      await new Promise((resolver) => setTimeout(resolver, 5000));
+      asistencia = await llamar("GET", `/api/reportes/asistencia-desempeno?programaId=${programaId}`, undefined, cookie);
+      if (asistencia.status !== 200) throw new Error(`El reporte de asistencia respondió ${asistencia.status}.`);
+    }
+    if (asistencia.datos.desempenoHorarios.length === 0)
+      throw new Error("La sincronización no publicó datos en ClickHouse en los 120 segundos esperados.");
+    console.log("  ok   datos históricos visibles desde ClickHouse");
+  } else {
+    console.log(`  = asistencia en ClickHouse: ${asistencia.datos.desempenoHorarios.length} filas; establece TIMEBLOCK_DEMO_ESPERAR_SINCRONIZACION=1 para esperarla.`);
+  }
+  const pdf = await fetch(`${API}/api/exportaciones/reportes/horarios-generados?programaId=${programaId}`, {
+    headers: { Cookie: cookie, Accept: "application/pdf" },
+  });
+  if (pdf.status !== 200 || pdf.headers.get("content-type")?.split(";")[0] !== "application/pdf")
+    throw new Error(`La exportación PDF del coordinador respondió ${pdf.status}.`);
+  const pdfAsistencia = await fetch(`${API}/api/exportaciones/reportes/asistencia-desempeno?programaId=${programaId}`, {
+    headers: { Cookie: cookie, Accept: "application/pdf" },
+  });
+  if (pdfAsistencia.status !== 200 || pdfAsistencia.headers.get("content-type")?.split(";")[0] !== "application/pdf")
+    throw new Error(`La exportación PDF de asistencia respondió ${pdfAsistencia.status}.`);
+  for (const [ruta, cookie, etiqueta] of [
+    ["/api/exportaciones/mis-datos", sesiones.estudiantes[ESTUDIANTES[0].nombre], "personal"],
+    ["/api/exportaciones/listados/cuentas", sesiones.admin, "administrativa de cuentas"],
+  ]) {
+    const respuesta = await fetch(`${API}${ruta}`, { headers: { Cookie: cookie, Accept: "application/pdf" } });
+    if (respuesta.status !== 200 || respuesta.headers.get("content-type")?.split(";")[0] !== "application/pdf")
+      throw new Error(`La exportación ${etiqueta} respondió ${respuesta.status}.`);
+  }
+  console.log("  ok   reportes y PDF de perfiles autorizados");
+}
+
 // ---------------------------------------------------------------------------
 // Rechazos esperados
 // ---------------------------------------------------------------------------
@@ -530,6 +735,7 @@ async function comprobarRechazos(ids) {
     {
       texto: "Bloque duplicado con otros espacios y mayúsculas",
       esperado: 409,
+      cookie: sesiones.coordinadores.luis,
       llamada: () =>
         llamar("POST", "/api/bloques", {
           descripcion: "  MODELO relacional   y álgebra RELACIONAL ",
@@ -543,6 +749,7 @@ async function comprobarRechazos(ids) {
     {
       texto: "Bloque de Optimización asociado a Computación, que no tiene esa asignatura (RII03)",
       esperado: 400,
+      cookie: sesiones.coordinadores.luis,
       llamada: () =>
         llamar(
           "PUT",
@@ -552,6 +759,7 @@ async function comprobarRechazos(ids) {
     {
       texto: "Generar un horario con un coordinador sin permiso de generación en el programa (RII01)",
       esperado: 403,
+      cookie: sesiones.coordinadores.luis,
       llamada: () =>
         llamar("POST", "/api/horarios/generar", {
           ...cuerpoGeneracion(HORARIOS[1], ids),
@@ -561,6 +769,7 @@ async function comprobarRechazos(ids) {
     {
       texto: "Generar un horario con un bloque que no está asociado al programa",
       esperado: 409,
+      cookie: sesiones.coordinadores.elena,
       llamada: () =>
         llamar("POST", "/api/horarios/generar", {
           ...cuerpoGeneracion(HORARIOS[1], ids),
@@ -570,6 +779,7 @@ async function comprobarRechazos(ids) {
     {
       texto: "Generar más imparticiones que espacios disponibles (sin solución comprobada)",
       esperado: 409,
+      cookie: sesiones.coordinadores.elena,
       llamada: () =>
         llamar("POST", "/api/horarios/generar", {
           ...cuerpoGeneracion(HORARIOS[1], ids),
@@ -580,6 +790,7 @@ async function comprobarRechazos(ids) {
     {
       texto: "La creación manual de M4 ya no existe",
       esperado: 405,
+      cookie: sesiones.coordinadores.luis,
       llamada: () => llamar("POST", "/api/horarios", {}),
     },
   ];
@@ -587,7 +798,7 @@ async function comprobarRechazos(ids) {
   console.log("Rechazos esperados");
   let fallos = 0;
   for (const caso of casos) {
-    const { status, datos } = await caso.llamada();
+    const { status, datos } = await conSesion(caso.cookie ?? sesiones.admin, caso.llamada);
     const ok = status === caso.esperado;
     if (!ok) fallos++;
     const detalle = datos?.detail ?? datos?.title ?? "";
@@ -601,9 +812,25 @@ async function comprobarRechazos(ids) {
 // ---------------------------------------------------------------------------
 
 async function main() {
+  if (!ADMIN_USUARIO || !ADMIN_CONTRASENA)
+    throw new Error("Define TIMEBLOCK_DEMO_ADMIN_USUARIO y TIMEBLOCK_DEMO_ADMIN_CONTRASENA para iniciar sesión como administrador.");
+  sesiones.admin = await iniciarSesion(ADMIN_USUARIO, ADMIN_CONTRASENA);
+  cookieActual = sesiones.admin;
   console.log(`API: ${API}\n`);
   const ids = await cargar();
   console.log(`\n${resumen.creados} registros creados y ${resumen.existentes} ya existentes.`);
+
+  console.log("\nValidación, revisión y asignación");
+  for (let i = 0; i < HORARIOS.length; i++) {
+    await asegurarAprobado(HORARIOS[i], ids.horarios[i]);
+    await asegurarAsignacionesYAsistencia(HORARIOS[i], ids.horarios[i], ids);
+  }
+
+  console.log("\nSolicitudes de cambio");
+  await asegurarSolicitudRechazada(ids);
+
+  console.log("\nReportes y exportaciones");
+  await comprobarReportesYExportaciones(ids);
 
   let fallos = 0;
   if (COMPROBAR_RECHAZOS) {
@@ -613,6 +840,8 @@ async function main() {
 
   console.log("\nHorarios de la demostración:");
   for (const id of ids.horarios) console.log(`  ${API}/api/horarios/${id}`);
+  console.log(`  período ${PERIODO}`);
+  console.log("  para incluir datos del almacén, habilita Analitica:Sincronizacion:Habilitada, usa un intervalo corto y define TIMEBLOCK_DEMO_ESPERAR_SINCRONIZACION=1.");
 
   if (fallos > 0) {
     console.error(`\n${fallos} rechazos no dieron el código esperado.`);

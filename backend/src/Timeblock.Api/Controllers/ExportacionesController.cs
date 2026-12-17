@@ -40,7 +40,7 @@ public sealed class ExportacionesController(
     private const string TipoPdf = "application/pdf";
 
     private static readonly string[] Reportes =
-        ["horarios-generados", "bloques-mas-impartidos", "horarios-validados", "comparacion-programas"];
+        ["horarios-generados", "bloques-mas-impartidos", "horarios-validados", "comparacion-programas", "asistencia-desempeno"];
 
     private static readonly string[] Recursos =
         ["personas", "cuentas", "programas", "asignaturas", "aulas", "matriculas"];
@@ -65,6 +65,7 @@ public sealed class ExportacionesController(
         [FromQuery] Guid? coordinadorId,
         [FromQuery] DateOnly? desde,
         [FromQuery] DateOnly? hasta,
+        [FromQuery] Guid? horarioId,
         [FromQuery] Guid[] programaIds,
         [FromQuery] string? ordenarPor,
         [FromQuery] string? direccion,
@@ -118,6 +119,15 @@ public sealed class ExportacionesController(
                 ReporteOrden orden = ReporteOrdenResolver.Resolver(ordenarPor, direccion, ReporteColumnas.ComparacionProgramas);
                 archivo = await exportaciones.ExportarComparacionProgramasAsync(
                     new ReporteComparacionProgramasFilter(solicitados, periodoAcademico, alcance, orden),
+                    incluirGraficos, contexto, ct);
+                break;
+            }
+            case "asistencia-desempeno":
+            {
+                Guid programa = programaId ?? Guid.Empty;
+                if (!await acceso.PuedeConsultarAsync(User, [programa], ct)) return Forbid();
+                archivo = await exportaciones.ExportarAsistenciaDesempenoAsync(
+                    new FiltroReporteAsistencia(programa, periodoAcademico, horarioId, desde, hasta, alcance),
                     incluirGraficos, contexto, ct);
                 break;
             }

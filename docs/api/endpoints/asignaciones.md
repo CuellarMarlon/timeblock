@@ -1,6 +1,6 @@
 # Asignaciones de horarios
 
-**Requisitos relacionados:** RF23, RF24, RI21 y RII08 (M6-15, #96). RF25 y RI22 se cubren en parte con la consulta por estudiante.
+**Requisitos relacionados:** RF23–RF25, RI21–RI22 y RII08.
 **Convenciones comunes:** [Contrato de la API](../contrato-api.md). **Reglas:** [Reglas de horarios](../../reglas/reglas-negocio-m6.md#4-asignación-a-estudiantes).
 
 Una asignación relaciona un estudiante con un horario durante una vigencia. Se guarda en `HORARIO_ESTUDIANTE` (§7.2.16) con la clave `(idEstudiante, idHorario, fechaAsignacion)`. Las asignaciones cerradas se conservan: forman el historial de RI21.
@@ -53,12 +53,27 @@ Cerrar (`200 OK`) devuelve la asignación. Los listados devuelven el mismo objet
   "estudianteId": "uuid",
   "horarioId": "uuid",
   "programaId": "uuid",
+  "programaNombre": "Nombre del programa",
   "periodoAcademico": "2026-2027",
   "fechaAsignacion": "2026-11-02T09:30:00Z",
   "fechaFinAsignacion": "2026-11-05T09:30:00Z",
   "vigente": false
 }
 ```
+
+En los listados `programaNombre` identifica el programa del horario. La respuesta
+de cierre puede devolverlo como `null`, porque no necesita consultar el catálogo.
+
+### Detalle del horario propio
+
+`GET /api/mis-horarios/{horarioId}` permite al estudiante autenticado consultar
+un horario que figura en su historial de asignaciones, incluidas las cerradas.
+La identidad se obtiene de la sesión: si no existe asignación propia responde
+`403` antes de leer el horario. Sin sesión responde `401`; otros perfiles no
+acceden a esta ruta. La respuesta incluye nombre y período del programa, y las
+clases con asignatura, bloque, fecha, horas, aula y edificio; no incluye otros
+estudiantes ni asistencia. Un horario histórico sin clases devuelve una lista
+vacía. El listado y el detalle son independientes de la matrícula actual.
 
 ## Vigencia
 

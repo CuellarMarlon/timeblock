@@ -45,6 +45,7 @@ public sealed class ReportesEndpointsTests : IClassFixture<TimeblockApiFactory>
             {
                 services.Replace(ServiceDescriptor.Scoped<IReportesRepository>(_ => _reportes));
                 services.Replace(ServiceDescriptor.Scoped<IReportesAsistenciaRepository>(_ => _asistencia));
+                services.Replace(ServiceDescriptor.Scoped<IRepositorioAsistenciaAnalitica>(_ => _asistencia));
                 services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new RelojFijo(Ahora)));
                 services.Replace(ServiceDescriptor.Scoped<IActorActual>(
                     _ => new ActorDeReportes(actor, _programaA, _programaB)));
@@ -97,12 +98,14 @@ public sealed class ReportesEndpointsTests : IClassFixture<TimeblockApiFactory>
             Task.FromResult(false);
     }
 
-    private sealed class FakeReportesAsistenciaRepository : IReportesAsistenciaRepository
+    private sealed class FakeReportesAsistenciaRepository : IReportesAsistenciaRepository, IRepositorioAsistenciaAnalitica
     {
         public IReadOnlyList<CeldaAsistenciaReporte> Celdas { get; set; } = [];
         public IReadOnlyList<GrupoSolicitanteCelda> Grupos { get; set; } = [];
         public AlcanceReporte? UltimoAlcance { get; private set; }
         public Task<bool> ExisteProgramaAsync(Guid programaId, CancellationToken ct) => Task.FromResult(true);
+        public Task<ReportesAsistenciaResultado> ObtenerReportesAsync(FiltroReporteAsistencia filtro, CancellationToken ct) =>
+            new ReportesAsistenciaService(this).ObtenerAsync(filtro, ct);
         public Task<IReadOnlyList<CeldaAsistenciaReporte>> ObtenerCeldasAsync(FiltroReporteAsistencia filtro, CancellationToken ct)
         { UltimoAlcance = filtro.Alcance; return Task.FromResult(Celdas); }
         public Task<IReadOnlyList<GrupoSolicitanteCelda>> CompararSolicitantesAsync(FiltroReporteAsistencia filtro, CancellationToken ct) => Task.FromResult(Grupos);

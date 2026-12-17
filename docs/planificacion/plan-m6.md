@@ -8,7 +8,7 @@ Propuesta nueva para la [issue #69](https://github.com/CuellarMarlon/timeblock/i
 - [Revisión de cobertura de M5](../revisiones/cobertura-diseno-m5.md): fotografía del cierre de M4, no inventario actualizado.
 - [Bajas y eliminación de M4](../revisiones/bajas-y-eliminacion-m4.md), de #66.
 
-**Estado:** las 30 tareas están creadas en el [proyecto de GitHub](https://github.com/users/CuellarMarlon/projects/2), con estado Backlog. La sección 7 relaciona los identificadores `M6-xx` con las issues reales y la sección 8 registra el reparto inicial. Las prioridades, estimaciones y calendario aún deben acordarse y el equipo puede ajustar los responsables. Crear una issue para una tarea no significa que la funcionalidad ya esté implementada.
+**Estado de planificación original:** las 30 tareas se propusieron y asignaron en GitHub; esta sección conserva dependencias y alcance de la propuesta, no el estado vivo del tablero. Al 17-12-2026 las tareas M6-01–M6-25 y M6-27–M6-30 están cerradas; la integración, demostración y cierre M6-26 (#107) sigue abierta mientras se completa la rama local `integracion/cierre-m6`. La evidencia actual se mantiene en [la matriz de cierre](../revisiones/cierre-m6.md) y [la demostración M6](../demos/demo-m6.md).
 
 ## 1. Punto de partida
 
@@ -16,7 +16,7 @@ En M4 existen personas, perfiles, autorizaciones, catálogos, matrículas, bloqu
 
 La migración `ProtegerVigenciaHorario` de #66 bloquea la autorización al crear un horario y protege los horarios existentes ante cambios que los invaliden. `HorarioRepositoryIntegrationTests.CrearHorarioYModificarAutorizacion_Concurrentes_NoInvalidanHorario` cubre los dos órdenes de esa carrera. No se han vuelto a ejecutar esas pruebas para preparar este plan. Por su parte, `TimeblockDbContext` todavía consulta y luego inserta las fechas que faltan; la carrera de alta de `FECHA` sigue necesitando comprobación y corrección.
 
-La issue [#77](https://github.com/CuellarMarlon/timeblock/issues/77) se actualizó como M6-01, conservando su historial y responsable. La protección de RII01 fue abordada por #66; el alta concurrente de `FECHA` sigue pendiente de comprobar y corregir.
+La issue [#77](https://github.com/CuellarMarlon/timeblock/issues/77) se actualizó como M6-01, conservando su historial y responsable. La protección de RII01 fue abordada por #66; el alta concurrente de `FECHA` se corrigió en M6-01 con `INSERT ... ON CONFLICT` y pruebas.
 
 Las fechas de los hitos M6–M8 estaban vencidas al preparar este documento; deben confirmarse con el equipo antes de establecer un calendario real.
 
@@ -160,7 +160,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Implementar cancelación autorizada y motivo obligatorio para coordinador; impedir cancelar una ya resuelta y proteger carrera entre cancelación y resolución.
 - Al aprobar, cerrar la asignación anterior y crear la nueva en una transacción, conservando la relación con los horarios y comprobando conflictos. Probar fallos a mitad y concurrencia.
 
-**M6-21 — ESQUEMA_LLAVE y referencias restantes** · §6.9.2 y §7.2.21; depende de las relaciones de M6-13, M6-14, M6-15 y M6-19. **Implementado:** referencias completas y análisis en [ESQUEMA_LLAVE en M6](../revisiones/esquema-llave-m6.md); la forma de alimentarla queda pendiente de acuerdo.
+**M6-21 — ESQUEMA_LLAVE y referencias restantes** · §6.9.2 y §7.2.21; depende de las relaciones de M6-13, M6-14, M6-15 y M6-19. **Implementado:** referencias completas; para cierre de M6 se acordó conservar vacía la tabla y no inventar combinaciones. Ver [ESQUEMA_LLAVE en M6](../revisiones/esquema-llave-m6.md).
 
 - Conservar la relación física y su clave. Revisar qué referencias pueden expresarse con claves completas; no asumir que una fecha aislada identifica una asignación.
 - Analizar y documentar el significado y alimentación de sus filas antes de crear operaciones o datos. Probar las restricciones efectivamente acordadas; no afirmar pérdida nula de datos reales solo porque la tabla exista.
@@ -181,7 +181,7 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Implementar desempeño por horario y complejidad, correlación entre complejidad y asistencia por programa, los diez bloques con mayor inasistencia y la comparación de solicitantes con sus grupos en los mismos programas y períodos.
 - Documentar tasas, denominadores, tratamiento de tardanzas y ausencias justificadas, registros faltantes y correlaciones sin datos suficientes. Respetar RI27 y los permisos antes de agregar; probar cada informe con datos conocidos.
 
-**M6-24 — Tablas, gráficos y exportación PDF** · RF43–RF45, RI40; depende de M6-04 y los contratos de M6-23 y M6-29. **Backend implementado** para los reportes de M6-23 (ordenación, gráficos y PDF), los listados que cada perfil puede consultar y la vista personal; contrato en [Tablas, gráficos y exportación a PDF](../api/endpoints/reportes-tablas-graficos-pdf.md). Pendiente: la interfaz y los reportes de asistencia de M6-29.
+**M6-24 — Tablas, gráficos y exportación PDF** · RF43–RF45, RI40; depende de M6-04 y los contratos de M6-23 y M6-29. **Implementado e integrado en el cierre local:** ordenación, tablas, gráficos, exportaciones por perfil y PDF de asistencia; contrato en [Tablas, gráficos y exportación a PDF](../api/endpoints/reportes-tablas-graficos-pdf.md). Evidencia de cierre en [la matriz](../revisiones/cierre-m6.md).
 
 - Presentar reportes en tablas y gráficos; permitir ordenar cada columna y explicar el alcance de la ordenación si hay paginación.
 - Exportar únicamente información consultable por el usuario: vistas personales del estudiante, información académica autorizada de coordinador y jefe, e información administrativa permitida del administrador. Probar cada perfil, filtros y accesos directos.
@@ -191,12 +191,12 @@ Cada tarea incluye backend, persistencia, API o frontend según corresponda, doc
 - Diseñar e implementar almacenamiento independiente en ClickHouse para ocupación de aulas y asistencia histórica por bloque, franja, edificio y período.
 - Documentar las claves de origen y el nivel de detalle de los datos; probar consultas agregadas sobre ejemplos conocidos y mantener desacoplado el modelo operacional.
 
-**M6-30 — Sincronización del histórico analítico** · RF46, RI41, RNF02, §7.4; depende de M6-07, M6-17 y M6-25. **Implementado:** carga periódica completa, lotes, versiones, staging/publicación atómica y registro de estado/error descritos en [Modelo analítico en ClickHouse](../analitica/modelo-almacen-clickhouse.md).
+**M6-30 — Sincronización del histórico analítico** · RF46, RI41, RNF02, §7.4; depende de M6-07, M6-17 y M6-25. **Implementado y probado E2E:** carga completa, lotes, versiones, staging/publicación atómica, estado/error y consultas ClickHouse descritos en [Modelo analítico en ClickHouse](../analitica/modelo-almacen-clickhouse.md) y `scripts/clickhouse/test-sync.sh`.
 
 - Implementar una sincronización periódica de ocupación y asistencia que conserve la correspondencia con el origen y registre última actualización y errores.
 - Probar cargas completas, reintentos y reprocesamiento sin duplicados, fallos y consultas agregadas de los datos sincronizados.
 
-**M6-26 — Integración, demostración y cierre de M6** · todos los bloques; depende de las funcionalidades anteriores.
+**M6-26 — Integración, demostración y cierre de M6** · todos los bloques; depende de las funcionalidades anteriores. Evidencia en [cierre-m6.md](../revisiones/cierre-m6.md) y [demo-m6.md](../demos/demo-m6.md); la demo automatizada pasó con bases temporales PostgreSQL/ClickHouse. La issue #107 se cierra al integrar la rama local en `develop`.
 
 - Preparar datos y recorrido reproducible por cuentas y perfiles: generación semestral, validación, revisión, asignación, asistencia, solicitud, reportes y sincronización.
 - Ejecutar pruebas de backend y frontend, integración con PostgreSQL y ClickHouse y un recorrido completo; registrar versiones, resultados, limitaciones y correcciones.

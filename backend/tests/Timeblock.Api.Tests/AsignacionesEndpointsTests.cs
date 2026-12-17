@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using Timeblock.Api.Authentication;
 using Timeblock.Api.Tests.Support;
 using Timeblock.Application.Asignaciones;
+using Timeblock.Application.Horarios;
 using Timeblock.Application.Tests.Asignaciones;
 using Timeblock.Domain.Asignaciones;
 using Timeblock.Domain.Horarios;
@@ -49,10 +50,12 @@ public sealed class AsignacionesEndpointsTests : IClassFixture<TimeblockApiFacto
             .CreateClient();
 
     /// <summary>Cliente autenticado solo con el rol de estudiante.</summary>
-    private HttpClient CrearClienteEstudiante(Guid estudianteId) =>
+    private HttpClient CrearClienteEstudiante(Guid estudianteId, FakeHorarioRepository? horarios = null) =>
         _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             {
                 services.Replace(ServiceDescriptor.Scoped<IAsignacionRepository>(_ => _repositorio));
+                if (horarios is not null)
+                    services.Replace(ServiceDescriptor.Scoped<IHorarioRepository>(_ => horarios));
                 services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new RelojFijo(Ahora)));
                 services.Replace(ServiceDescriptor.Scoped<IActorActual>(_ => new ActorDePrueba(estudianteId)));
                 services.AddAuthentication()
@@ -65,6 +68,22 @@ public sealed class AsignacionesEndpointsTests : IClassFixture<TimeblockApiFacto
                 });
             }))
             .CreateClient();
+
+    [Fact]
+    public async Task MiHorario_DeniegaHorariosAjenosAntesDeConsultarSuDetalle()
+    {
+        Guid propietario = await AsignarAlHorario(_repositorio.AgregarEstudianteMatriculado(_programa), _horario);
+        var horarios = new FakeHorarioRepository();
+        using HttpClient ajeno = CrearClienteEstudiante(Guid.NewGuid(), horarios);
+        using HttpResponseMessage denegado = await ajeno.GetAsync($"/api/mis-horarios/{_horario.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, denegado.StatusCode);
+        Assert.Equal(0, horarios.Consultas);
+
+        using HttpClient propio = CrearClienteEstudiante(propietario, horarios);
+        using HttpResponseMessage inexistente = await propio.GetAsync($"/api/mis-horarios/{_horario.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
+        Assert.True(horarios.Consultas > 0);
+    }
 
     private async Task<Guid> AsignarAlHorario(Guid estudiante, HorarioAsignable horario)
     {

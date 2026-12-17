@@ -26,6 +26,7 @@ public sealed class ReportesOrdenGraficosExportacionEndpointsTests : IClassFixtu
 
     private readonly TimeblockApiFactory _factory;
     private readonly FakeReportesRepository _reportes = new();
+    private readonly FakeReportesAsistenciaRepository _reportesAsistencia = new();
     private readonly Guid _programaA = Guid.NewGuid();
     private readonly Guid _programaB = Guid.NewGuid();
     private readonly Guid _coordinador = Guid.NewGuid();
@@ -50,6 +51,8 @@ public sealed class ReportesOrdenGraficosExportacionEndpointsTests : IClassFixtu
         HttpClient cliente = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             {
                 services.Replace(ServiceDescriptor.Scoped<IReportesRepository>(_ => _reportes));
+                services.Replace(ServiceDescriptor.Scoped<IReportesAsistenciaRepository>(_ => _reportesAsistencia));
+                services.Replace(ServiceDescriptor.Scoped<IRepositorioAsistenciaAnalitica>(_ => _reportesAsistencia));
                 services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new RelojFijo(Ahora)));
                 // El coordinador de las pruebas atiende el programa A, pero no el B.
                 services.Replace(ServiceDescriptor.Scoped<IActorActual>(_ => new ActorDePrueba(actor, _programaA)));
@@ -94,6 +97,21 @@ public sealed class ReportesOrdenGraficosExportacionEndpointsTests : IClassFixtu
         public Task<bool> AtiendeEstudianteAsync(Guid estudianteId, CancellationToken ct) => Task.FromResult(false);
 
         public Task<bool> ComparteProgramaAsync(Guid coordinadorId, CancellationToken ct) => Task.FromResult(false);
+    }
+
+    private sealed class FakeReportesAsistenciaRepository : IReportesAsistenciaRepository, IRepositorioAsistenciaAnalitica
+    {
+        public FiltroReporteAsistencia? UltimoFiltro { get; private set; }
+        public Task<bool> ExisteProgramaAsync(Guid programaId, CancellationToken ct) => Task.FromResult(true);
+        public Task<ReportesAsistenciaResultado> ObtenerReportesAsync(FiltroReporteAsistencia filtro, CancellationToken ct)
+        {
+            UltimoFiltro = filtro;
+            return Task.FromResult(new ReportesAsistenciaResultado([], [], [], []));
+        }
+        public Task<IReadOnlyList<CeldaAsistenciaReporte>> ObtenerCeldasAsync(FiltroReporteAsistencia filtro, CancellationToken ct)
+        { UltimoFiltro = filtro; return Task.FromResult<IReadOnlyList<CeldaAsistenciaReporte>>([]); }
+        public Task<IReadOnlyList<GrupoSolicitanteCelda>> CompararSolicitantesAsync(FiltroReporteAsistencia filtro, CancellationToken ct)
+        { UltimoFiltro = filtro; return Task.FromResult<IReadOnlyList<GrupoSolicitanteCelda>>([]); }
     }
 
     private static void AssertProblema(HttpResponseMessage respuesta, HttpStatusCode esperado)
@@ -239,7 +257,8 @@ public sealed class ReportesOrdenGraficosExportacionEndpointsTests : IClassFixtu
             $"horarios-generados?programaId={_programaA}",
             $"bloques-mas-impartidos?programaId={_programaA}",
             $"horarios-validados?coordinadorId={_coordinador}",
-            $"comparacion-programas?programaIds={_programaA}&programaIds={_programaB}"
+            $"comparacion-programas?programaIds={_programaA}&programaIds={_programaB}",
+            $"asistencia-desempeno?programaId={_programaA}&periodoAcademico=2026-2027&desde=2026-09-01&hasta=2026-12-31"
         ];
 
         foreach (string ruta in rutas)
@@ -248,6 +267,23 @@ public sealed class ReportesOrdenGraficosExportacionEndpointsTests : IClassFixtu
             Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
             Assert.Equal("application/pdf", respuesta.Content.Headers.ContentType?.MediaType);
         }
+    }
+
+    [Fact]
+    public async Task ExportarAsistencia_ConservaFiltrosYAlcanceDelPrograma()
+    {
+        using HttpClient coordinador = Cliente(_coordinador, "coordinador");
+        using HttpResponseMessage pdf = await coordinador.GetAsync(
+            $"/api/exportaciones/reportes/asistencia-desempeno?programaId={_programaA}&periodoAcademico=2026-2027&horarioId={Guid.NewGuid()}&desde=2026-09-01");
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(_programaA, _reportesAsistencia.UltimoFiltro!.ProgramaId);
+        Assert.False(_reportesAsistencia.UltimoFiltro.Alcance!.EsGlobal);
+        Assert.Equal("2026-2027", _reportesAsistencia.UltimoFiltro.PeriodoAcademico);
+
+        using HttpResponseMessage ajeno = await coordinador.GetAsync(
+            $"/api/exportaciones/reportes/asistencia-desempeno?programaId={_programaB}");
+        AssertProblema(ajeno, HttpStatusCode.Forbidden);
     }
 
     [Fact]

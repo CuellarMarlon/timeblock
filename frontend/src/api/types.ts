@@ -28,4 +28,7 @@ export interface PageParams {
 }
 
 /** Valores admitidos en la cadena de consulta. Los `undefined` y `null` se omiten. */
-export type QueryParams = Record<string, string | number | boolean | null | undefined>;
+export type QueryParams = Record<
+  string,
+  string | number | boolean | readonly string[] | null | undefined
+>;

@@ -122,6 +122,19 @@ franja, edificio y período, y que `sin_registro` se mantenga separado de
 `ausentes`. Los datos de prueba usan un `id_horario` aleatorio y se eliminan al
 finalizar.
 
+Para verificar el recorrido real PostgreSQL → ETL → ClickHouse con bases de
+pruebas aisladas (incluye primera carga, publicación atómica, fallo del destino,
+preservación de la foto publicada, recuperación e idempotencia), ejecutar:
+
+```bash
+bash scripts/clickhouse/test-sync.sh
+```
+
+El script crea bases temporales únicas de PostgreSQL y ClickHouse, aplica las
+migraciones y el modelo, ejecuta una prueba de API con sesiones reales y elimina
+ambas bases temporales al terminar. Requiere los servicios Compose iniciados y
+las herramientas .NET de pruebas restauradas.
+
 ## Sincronización periódica (M6-30, #111)
 
 La sincronización incluye las imparticiones completas de horarios `APROBADO`,
@@ -149,6 +162,18 @@ a PostgreSQL falla antes de registrar el error, el HostedService deja la
 excepción en el log de la API. El HostedService continúa con el siguiente ciclo
 tras un fallo; el writer reintenta las operaciones idempotentes ante respuestas
 HTTP transitorias.
+
+Los agregados históricos para RF38, RF40 y RF41 se consultan desde ClickHouse;
+PostgreSQL aporta solo nombres de dimensiones para presentar resultados. RF42
+permanece en PostgreSQL por depender de las solicitudes y del grupo actual. La
+prueba `bash scripts/clickhouse/test-sync.sh` recorre la carga real y consulta el
+reporte a través de la API usando el snapshot ClickHouse.
+
+En esas consultas ClickHouse calcula los agregados por horario/complejidad, la
+correlación de Pearson y el ranking top-10. PostgreSQL no vuelve a recorrer las
+filas individuales de asistencia para esos tres informes. El reporte RF42
+conserva en PostgreSQL el cruce entre solicitud, estudiante y grupo actual; el
+almacén no guarda identidades ni grupos.
 
 Los filtros de origen incluyen solo imparticiones completas de horarios
 `APROBADO`, que es el estado final que permite las asignaciones de estudiantes.

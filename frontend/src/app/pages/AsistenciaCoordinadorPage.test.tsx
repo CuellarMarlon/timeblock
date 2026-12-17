@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "../../api/errors";
 import { AsistenciaCoordinadorPage } from "./AsistenciaCoordinadorPage";
@@ -74,12 +74,10 @@ describe("AsistenciaCoordinadorPage", () => {
     preparar();
     render(<AsistenciaCoordinadorPage />);
 
-    expect(
-  await screen.findByText("Ausente", { selector: "span.badge--ausente" }),
-).toBeInTheDocument();
-    expect(
-  screen.getByText("Sin registrar", { selector: "span.badge--sinRegistro" }),
-).toBeInTheDocument();
+    const filaAna = (await screen.findByText("Ana Pérez")).closest("tr")!;
+    const filaLuis = screen.getByText("Luis Gómez").closest("tr")!;
+    expect(within(filaAna).getByText("Ausente", { selector: ".badge" })).toBeInTheDocument();
+    expect(within(filaLuis).getByText("Sin registrar", { selector: ".badge" })).toBeInTheDocument();
     expect(screen.getByText("Anatomía · Bloque 1 · 2026-12-15")).toBeInTheDocument();
   });
 

@@ -118,6 +118,8 @@ inicializar un volumen ClickHouse nuevo. Para aplicarlo a un volumen existente,
 ejecuta `bash scripts/clickhouse/apply-model.sh`; la granularidad, claves y
 prueba con datos conocidos están en
 [`docs/analitica/modelo-almacen-clickhouse.md`](docs/analitica/modelo-almacen-clickhouse.md).
+Con PostgreSQL y ClickHouse locales iniciados, `bash scripts/clickhouse/test-sync.sh`
+ejecuta además una integración ETL de extremo a extremo en bases temporales aisladas.
 
 La API ejecuta la sincronización histórica solo cuando se habilita explícitamente.
 Configura la contraseña de ClickHouse fuera del repositorio y activa el ciclo
@@ -132,6 +134,10 @@ Antes de iniciar la API, aplica las migraciones PostgreSQL según la sección
 [Migraciones](#migraciones). El último intento, la última carga exitosa, filas y
 error quedan registrados en `SINCRONIZACION_ANALITICA`; las excepciones también
 se registran en el log de la API.
+
+Las exportaciones PDF de datos personales y listados se encuentran en la ruta
+`/exportaciones` para los perfiles autenticados. Los reportes académicos y sus
+PDF permanecen restringidos a coordinadores y jefes de departamento.
 
 Para detener los servicios sin borrar los datos:
 
@@ -170,7 +176,7 @@ frontend usa otro origen, agregarlo a esa lista. Fuera de desarrollo no se
 autoriza ningún origen externo hasta configurarlo, por ejemplo con la variable
 de entorno `Cors__AllowedOrigins__0`.
 
-REVISAR ESTO Con el perfil `https`, la API redirige el tráfico HTTP a HTTPS, lo que impide
+Con el perfil `https`, la API redirige el tráfico HTTP a HTTPS, lo que impide
 las solicitudes CORS al puerto HTTP. Para el frontend local usa el perfil
 `http` o la URL `https://localhost:7161`.
 

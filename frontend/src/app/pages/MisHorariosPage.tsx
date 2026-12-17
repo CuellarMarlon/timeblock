@@ -1,6 +1,6 @@
 import { useCallback, useId, useState } from "react";
 import { ApiError } from "../../api/errors";
-import { listarAsignacionesDeEstudiante } from "../../api/asignaciones";
+import { listarAsignacionesDeEstudiante, obtenerMiHorario } from "../../api/asignaciones";
 import { useApiQuery } from "../../api/useApiQuery";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { LoadingIndicator } from "../components/LoadingIndicator";
@@ -15,6 +15,7 @@ const PAGE_SIZE = 20;
 
 function Asignaciones({ estudianteId }: { estudianteId: string }) {
   const [page, setPage] = useState(1);
+  const [horarioId, setHorarioId] = useState<string | null>(null);
   const cargar = useCallback(
     (signal: AbortSignal) =>
       listarAsignacionesDeEstudiante(estudianteId, {}, { page, pageSize: PAGE_SIZE }, signal),
@@ -34,23 +35,33 @@ function Asignaciones({ estudianteId }: { estudianteId: string }) {
           <table className="table">
             <thead>
               <tr>
+                <th scope="col">Programa</th>
                 <th scope="col">Periodo académico</th>
                 <th scope="col">Asignado</th>
                 <th scope="col">Fin</th>
                 <th scope="col">Estado</th>
+                <th scope="col">Detalle</th>
               </tr>
             </thead>
             <tbody>
               {pagina.items.map((a) => (
                 <tr key={`${a.horarioId}-${a.fechaAsignacion}`}>
+                  <td>{a.programaNombre ?? a.programaId}</td>
                   <td>{a.periodoAcademico}</td>
                   <td>{formatearFechaHora(a.fechaAsignacion)}</td>
                   <td>{a.fechaFinAsignacion ? formatearFechaHora(a.fechaFinAsignacion) : "—"}</td>
                   <td>{a.vigente ? "Vigente" : "Cerrada"}</td>
+                  <td>
+                    <button type="button" onClick={() => setHorarioId(a.horarioId)}>
+                      Ver horario
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+
+          {horarioId && <Detalle horarioId={horarioId} />}
 
           <Pagination
             label="Paginación de mis horarios"
@@ -60,6 +71,55 @@ function Asignaciones({ estudianteId }: { estudianteId: string }) {
             onPageChange={setPage}
           />
         </div>
+      )}
+    </QueryContent>
+  );
+}
+
+function Detalle({ horarioId }: { horarioId: string }) {
+  const cargar = useCallback(
+    (signal: AbortSignal) => obtenerMiHorario(horarioId, signal),
+    [horarioId],
+  );
+  const horario = useApiQuery(cargar);
+  return (
+    <QueryContent query={horario} onRetry={horario.reload} loadingLabel="Cargando horario…">
+      {(detalle) => (
+        <section aria-label="Detalle de mi horario">
+          <h2>
+            {detalle.programaNombre} · {detalle.periodoAcademico}
+          </h2>
+          {detalle.clases.length === 0 ? (
+            <p>No hay clases programadas.</p>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Asignatura</th>
+                  <th>Bloque</th>
+                  <th>Fecha</th>
+                  <th>Hora</th>
+                  <th>Aula</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detalle.clases.map((clase, indice) => (
+                  <tr key={`${clase.fecha}-${indice}`}>
+                    <td>{clase.asignatura}</td>
+                    <td>{clase.bloque}</td>
+                    <td>{clase.fecha}</td>
+                    <td>
+                      {clase.horaInicio && clase.horaFin
+                        ? `${clase.horaInicio}–${clase.horaFin}`
+                        : "—"}
+                    </td>
+                    <td>{clase.aulaId ? `${clase.edificio ?? ""} · ${clase.aulaId}` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
       )}
     </QueryContent>
   );

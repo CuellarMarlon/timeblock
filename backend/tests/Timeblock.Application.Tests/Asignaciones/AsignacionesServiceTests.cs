@@ -38,6 +38,21 @@ public sealed class AsignacionesServiceTests
     // ---------------------------------------------------------------- Asignar
 
     [Fact]
+    public async Task TieneAsignacion_ExigeEstudianteYHorarioYConservaElHistorial()
+    {
+        Guid estudiante = _repositorio.AgregarEstudianteMatriculado(_programa);
+        await Asignar(_horario.Id, estudiante);
+        HorarioAsignable otro = _repositorio.AgregarHorario(_programa);
+        Assert.True(await Servicio().TieneAsignacionAsync(estudiante, _horario.Id, CancellationToken.None));
+        Assert.False(await Servicio().TieneAsignacionAsync(Guid.NewGuid(), _horario.Id, CancellationToken.None));
+        Assert.False(await Servicio().TieneAsignacionAsync(estudiante, otro.Id, CancellationToken.None));
+
+        await Servicio(Ahora.AddDays(1)).CerrarAsync(
+            _horario.Id, estudiante, new CerrarAsignacionCommand(_coordinador), CancellationToken.None);
+        Assert.True(await Servicio(Ahora.AddDays(2)).TieneAsignacionAsync(estudiante, _horario.Id, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Asignar_AVariosMatriculados_CreaUnaAsignacionAbiertaPorEstudiante()
     {
         Guid ana = _repositorio.AgregarEstudianteMatriculado(_programa);
